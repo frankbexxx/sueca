@@ -1,88 +1,55 @@
-# SUECA Project Guidelines
+# SUECÃO — instruções do Copilot
 
-**SUECA** is a multiplayer Portuguese card game implemented as a web app (React/TypeScript frontend + Python FastAPI AI engine).
+Ler primeiro [AGENTS.md](../AGENTS.md), [docs/INDEX.md](../docs/INDEX.md) e [docs/product/DEVELOPMENT_RULES.md](../docs/product/DEVELOPMENT_RULES.md). Em conflito, prevalecem esses documentos e a decisão do autor.
 
-## Project Structure
+A Release 01 são quatro jogos solo: Sueca, Hearts, Spades e King. A stack é React, TypeScript, Phaser e Capacitor. O gestor de pacotes do frontend é npm. A IA desta release é local. A entrada multiplayer fica visível, indisponível e com o texto «Brevemente», sem autenticação nem ligações.
 
-- **`frontend/`** — React/TypeScript web app (game, menus, UI)
-- **`sueca-ai/`** — Python AI engine (move generation, heuristics) + FastAPI backend
-- **`docs/`** — Complete documentation, guides, and status
-- **`arquivo/`** — Card images, icons, game assets
+## Estrutura
 
-Detailed architecture: [docs/ESTRUTURA_PROJETO.md](docs/ESTRUTURA_PROJETO.md)
+- **`frontend/`** — aplicação React/TypeScript, menus e mesa
+- **`sueca-ai/`** — serviço Python existente e opcional; não é dependência da Release 01
+- **`backend/`** — API multiplayer preservada e fora desta release
+- **`docs/`** — documentação; o estado actual está em `docs/STATUS.md`
 
-## Core Conventions
+## Frontend
 
-### Frontend (TypeScript/React)
-- **Functional components** with co-located CSS files
-- **Custom hooks** for reusable logic (sound, language, game state)
-- **useLanguage hook** — always use for text; never hardcode strings
-- **Models not UI** — game logic lives in `models/`, not components
-- **BEM naming** for CSS; responsive mobile-first design
+- Componentes funcionais, com CSS no mesmo sítio
+- Texto através de `useLanguage`; não gravar cadeias fixas na interface
+- Regras no modelo, não na UI
+- CSS em BEM; mobile-first
+- Phaser para a mesa de jogo; React para menus e interfaces complementares
 
-See [.github/instructions/typescript-react.instructions.md](.github/instructions/typescript-react.instructions.md) for full guidelines.
+Detalhe: [.github/instructions/typescript-react.instructions.md](instructions/typescript-react.instructions.md).
 
-### Backend (Python AI Engine)
-- **Immutable GameState** — move generation returns new state, never modifies
-- **Canonical move ordering** — consistent, reproducible move generation
-- **Type hints required** — all function signatures must be fully typed
-- **Pure engine** — `engine/` has no I/O; FastAPI wraps it for HTTP
-- **Heuristics tested** — validate AI reasoning with test cases in `tests/`
+## Serviço Python existente
 
-See [.github/instructions/python-ai.instructions.md](.github/instructions/python-ai.instructions.md) for full guidelines.
+Quando a tarefa for dentro de `sueca-ai/`:
 
-## Key Commands
+- estado imutável
+- ordem canónica de jogadas
+- tipos explícitos
+- motor sem I/O; FastAPI só na camada HTTP
+- heurísticas com testes
 
-### Frontend
+Essas instruções não tornam o serviço obrigatório. Detalhe: [.github/instructions/python-ai.instructions.md](instructions/python-ai.instructions.md).
+
+## Comandos do frontend
+
 ```bash
 cd frontend
-yarn install      # Install dependencies
-yarn start        # Dev server (http://localhost:3000)
-yarn build        # Production build
-yarn test         # Run tests
+npm ci
+npm start
+npm test -- --watchAll=false
 ```
 
-### Backend
-```bash
-cd sueca-ai
-pip install -r requirements.txt  # Install dependencies
-python -m uvicorn api.main:app --reload  # Dev server (http://localhost:8000)
-pytest tests/     # Run tests
-```
+## Documentos
 
-### Deployment
-- Frontend: Vercel (see `docs/DEPLOY.md`)
-- Backend: Heroku with Procfile (see `docs/DEPLOY_AI_PRODUCTION.md`)
+| Documento | Função |
+|-----------|--------|
+| [AGENTS.md](../AGENTS.md) | Regras dos agentes |
+| [docs/INDEX.md](../docs/INDEX.md) | Índice |
+| [docs/STATUS.md](../docs/STATUS.md) | Estado actual |
+| [docs/plan/RELEASE_01_ROADMAP.md](../docs/plan/RELEASE_01_ROADMAP.md) | Roadmap activo |
+| [docs/rules/](../docs/rules/) | Regras dos quatro jogos |
 
-## Important Resources
-
-| Resource | Purpose |
-|----------|---------|
-| [docs/README.md](docs/README.md) | Documentation index |
-| [docs/STATUS.md](docs/STATUS.md) | Current project state |
-| [docs/INDEX.md](docs/INDEX.md) | Documentation index |
-| [docs/QUICKSTART.md](docs/QUICKSTART.md) | Setup and first run |
-| [docs/TESTING.md](docs/TESTING.md) | Testing strategy |
-| [rules.txt](rules.txt) | Official SUECA game rules |
-
-## Code Standards
-
-**Version**: Node.js 18+, Python 3.10+  
-**React**: 18.x  
-**FastAPI**: 0.115+  
-**TypeScript**: 4.9+  
-
-## When to Use Code Checker & Purpose Analyzer
-
-Use the **Code Checker & Purpose Analyzer** agent to review:
-- Complex game logic (move validation, trick resolution)
-- Heuristic evaluation (AI decision-making quality)
-- API contracts (request/response schemas)
-- Documentation gaps or ambiguous code
-
-Simply ask: _"Check this [file] for bugs and explain what it's doing"_
-
----
-
-**Last updated**: April 2026  
-See [CHANGELOG.md](CHANGELOG.md) for recent changes.
+**Actualizado:** 2026-12-07.

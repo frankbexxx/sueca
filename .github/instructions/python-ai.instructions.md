@@ -1,9 +1,11 @@
 ---
-description: "Use when working with Python, the AI engine, or FastAPI backend. Covers SUECA AI architecture, move generation, heuristics, and API schemas."
+description: "Use when editing the existing optional sueca-ai service. It is not a Release 01 dependency. Covers that service's architecture, move generation, heuristics, and API schemas."
 applyTo: "sueca-ai/**/*.py"
 ---
 
 # SUECA Python & AI Engine Guidelines
+
+Serviço existente e opcional. Não é dependência da Release 01. Estas instruções aplicam-se a `sueca-ai/` quando esse serviço for editado.
 
 ## Project Architecture
 

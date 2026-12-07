@@ -1,82 +1,119 @@
-# Documentação SUECÂO — índice
+# SUECÃO — Índice documental
 
-**Começar aqui:** [STATUS.md](STATUS.md) (estado e prioridades) · [README.md](../README.md) (raiz do repo)
+**Data:** 2026-12-07. Mapa de leitura. Não apaga nem move documentos existentes.
 
----
+Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 
-## Núcleo (plano actual)
+## Documentação estratégica activa
 
-| Doc | Uso |
-|-----|-----|
-| **[plan/ROADMAP_TO_RELEASE.md](plan/ROADMAP_TO_RELEASE.md)** | **Canonical live release roadmap** |
-| [plan/roadmap-snapshots/ROADMAP_SUECAO_VERSAO_1.pdf](plan/roadmap-snapshots/ROADMAP_SUECAO_VERSAO_1.pdf) | Current printable wall snapshot |
-| [plan/roadmap-snapshots/README.md](plan/roadmap-snapshots/README.md) | Snapshot history / rules |
-| [STATUS.md](STATUS.md) | Estado actual, prioridades, próximos passos *(stale vs code — prefer ROADMAP_TO_RELEASE)* |
-| [plan/PLAN_GLOBAL.md](plan/PLAN_GLOBAL.md) | Plano mestre |
-| [plan/ROADMAP_REBASE_SEPTEMBER_2026.md](plan/ROADMAP_REBASE_SEPTEMBER_2026.md) | September rebase inventory (superseded for release tracking) |
-| [plan/prompts/implementation-prompts.md](plan/prompts/implementation-prompts.md) | Ordem P0–P8 |
-| [ASSET_PACK_RESEARCH.md](ASSET_PACK_RESEARCH.md) | Critérios compra packs (itch.io) |
-| [ASSETS.md](ASSETS.md) | Integração cartas/UX no repo |
-| [DESIGN_HANDOFF.md](DESIGN_HANDOFF.md) | Export → `map-card-pack`, tokens |
-| [RELEASE_CHECK.md](RELEASE_CHECK.md) | Checklist antes de release |
+| Documento | Função |
+|-----------|--------|
+| [product/PRODUCT_VISION.md](product/PRODUCT_VISION.md) | Visão aprovada em 2026-12-07 |
+| [product/RELEASE_01_SCOPE.md](product/RELEASE_01_SCOPE.md) | Âmbito e requisitos da Release 01 |
+| [product/DEVELOPMENT_RULES.md](product/DEVELOPMENT_RULES.md) | Regras de desenvolvimento, RULE 01, RULE AI-01, RULE-AI-02 |
+| [../AGENTS.md](../AGENTS.md) | Regras persistentes dos agentes |
+| [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) | Estrutura de fases da Release 01 |
+| [STATUS.md](STATUS.md) | Estado actual do projecto |
 
-## Android + Play Store
+`DEVELOPMENT_RULES.md` não substitui automaticamente regras mais antigas do repositório, de `.github/` ou de `docs/ai/`.
 
-| Doc | Uso |
-|-----|-----|
-| [ANDROID_SIGNING.md](ANDROID_SIGNING.md) | Keystore, AAB |
-| [ANDROID_PUBLICATION_REQUIREMENTS.md](ANDROID_PUBLICATION_REQUIREMENTS.md) | Requisitos Google |
-| [GOOGLE_PLAY_STORE_LISTING.md](GOOGLE_PLAY_STORE_LISTING.md) | Textos listagem |
-| [MOBILE_AUDIT.md](MOBILE_AUDIT.md) | Smoke 360×800 |
-| [MOBILE_TESTING_GUIDE.md](MOBILE_TESTING_GUIDE.md) | Testes em dispositivo |
-| [OFFLINE.md](OFFLINE.md) | Offline + Capacitor |
+## Requisitos da Release 01
 
-## Prompts de implementação (activos)
+O âmbito e a tabela R01–R19 estão em [product/RELEASE_01_SCOPE.md](product/RELEASE_01_SCOPE.md). A secção 5 desse ficheiro é um instantâneo de auditoria, não o estado Git depois de F0.1–F0.3.
 
-| | |
-|--|--|
-| [P0-assets](plan/prompts/P0-assets.md) | Packs cartas + UX |
-| [P1-spades-hearts](plan/prompts/P1-spades-hearts.md) | Regras |
-| [P3-mobile-chrome](plan/prompts/P3-mobile-chrome.md) | Mobile UX |
-| [P4-capacitor](plan/prompts/P4-capacitor.md) | Android AAB |
-| [P5-backend-mp](plan/prompts/P5-backend-mp.md) | **Backend obrigatório** |
-| [P6-monetization](plan/prompts/P6-monetization.md) | Adiado |
-| [P7-play-compliance](plan/prompts/P7-play-compliance.md) | Legal / listing |
-| [P8-qa-release](plan/prompts/P8-qa-release.md) | QA + CI |
+A fase em curso está em [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
 
-## Deploy
+## Regras funcionais dos jogos
 
-| Doc | Uso |
-|-----|-----|
-| [DEPLOY.md](DEPLOY.md) | Vercel / Netlify (CRA) |
-| [DEPLOY_QUICKSTART.md](DEPLOY_QUICKSTART.md) | Deploy rápido |
-| [DEPLOY_RENDER.md](DEPLOY_RENDER.md) | Migração Render (opcional) |
-| [COMO_PARTILHAR.md](COMO_PARTILHAR.md) | Partilhar com amigos |
+| Documento | Jogo |
+|-----------|------|
+| [rules/sueca.md](rules/sueca.md) | Sueca |
+| [rules/hearts.md](rules/hearts.md) | Hearts |
+| [rules/spades.md](rules/spades.md) | Spades |
+| [rules/king.md](rules/king.md) | King |
+| [rules/king-scoring-examples.md](rules/king-scoring-examples.md) | Exemplos de pontuação do King |
 
-## Regras e copy
+A variante histórica «King simplificado» está arquivada em [_archives/rules/king-simplified.md](_archives/rules/king-simplified.md).
 
-| Doc | Uso |
-|-----|-----|
-| [rules/sueca.md](rules/sueca.md) | Sueca PT · modo normal |
-| [rules/spades.md](rules/spades.md) | Spades PT · modo normal |
-| [rules/hearts.md](rules/hearts.md) | Hearts US · modo normal |
-| [rules/king.md](rules/king.md) | King PT · modo normal |
-| [TEXTOS_ECRAN.md](TEXTOS_ECRAN.md) | Textos UI |
-| [PRIVACY_POLICY_TEMPLATE.md](PRIVACY_POLICY_TEMPLATE.md) | **SUPERSEDED** — use [legal/PRIVACY_POLICY.md](legal/PRIVACY_POLICY.md) |
-| [TERMS_OF_SERVICE_TEMPLATE.md](TERMS_OF_SERVICE_TEMPLATE.md) | **SUPERSEDED** — use [legal/TERMS_OF_USE.md](legal/TERMS_OF_USE.md) |
-| [legal/README.md](legal/README.md) | Legal index (Privacy, Terms, Play v1 posture, assets) |
+## Arquitectura e regras da IA
 
-## Outros
+Entrada: [ai/README.md](ai/README.md).
 
-| Doc | Uso |
-|-----|-----|
-| [TESTING.md](TESTING.md) | Testes gerais |
-| [SETUP.md](SETUP.md) / [QUICKSTART.md](QUICKSTART.md) | Setup dev |
-| [ESTRUTURA_PROJETO.md](ESTRUTURA_PROJETO.md) | Estrutura código |
-| [backend/README.md](../backend/README.md) | API P5 |
-| [sueca-ai/README.md](../sueca-ai/README.md) | IA Python (congelada) |
-| [_archives/README.md](_archives/README.md) | Docs históricos |
+| Documento | Função |
+|-----------|--------|
+| [ai/active/ROADMAP_AI.md](ai/active/ROADMAP_AI.md) | Fases históricas da camada de inteligência |
+| [ai/active/IMPLEMENTATION_PLAN_AI.md](ai/active/IMPLEMENTATION_PLAN_AI.md) | Plano operacional anterior |
+| [ai/active/CARD_INTELLIGENCE_STATUS_REPORT.md](ai/active/CARD_INTELLIGENCE_STATUS_REPORT.md) | Estado consolidado anterior |
+| [ai/active/design/PHASE0_INVENTORY.md](ai/active/design/PHASE0_INVENTORY.md) | Inventário Fase 0 |
+| [ai/active/specs/FASE_1_METRICAS.md](ai/active/specs/FASE_1_METRICAS.md) | Catálogo de métricas |
+| [ai/repo-review/rules/README.md](ai/repo-review/rules/README.md) | Regras de revisão do repositório |
 
----
+A direcção actual é RULE AI-01 e RULE-AI-02 em [product/DEVELOPMENT_RULES.md](product/DEVELOPMENT_RULES.md): camada comum, sem reescrita obrigatória antes da Release 01. O serviço `sueca-ai/` e as instruções em [.github/instructions/python-ai.instructions.md](../.github/instructions/python-ai.instructions.md) descrevem o motor Python antigo.
 
-**Última actualização:** Maio 2026
+## Auditorias históricas
+
+| Documento | Função |
+|-----------|--------|
+| [audits/2026-12-07_COPILOT_RETOMA_01.md](audits/2026-12-07_COPILOT_RETOMA_01.md) | Auditoria Copilot da retoma |
+| [audits/2026-12-07_CURSOR_RETOMA_02.md](audits/2026-12-07_CURSOR_RETOMA_02.md) | Auditoria técnica Cursor |
+| [audits/2026-12-07_CURSOR_RETOMA_03.md](audits/2026-12-07_CURSOR_RETOMA_03.md) | Alinhamento de produto |
+| [audits/TECH_DEBT_AUDIT_REPORT.md](audits/TECH_DEBT_AUDIT_REPORT.md) | Dívida técnica anterior |
+| [audits/TECH_DEBT_ATTACK_PLAN.md](audits/TECH_DEBT_ATTACK_PLAN.md) | Plano anterior sobre essa dívida |
+| [sueca-table-audit/00_index.md](sueca-table-audit/00_index.md) | Auditoria de geometria da Sueca |
+
+Nenhuma destas auditorias valida, por si, partidas completas, competência da IA ou a aplicação Android.
+
+## Roadmaps anteriores
+
+São referência histórica. O roadmap activo da Release 01 é [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md). A frase de `ROADMAP_TO_RELEASE.md` que se declara canónico descreve o estado de 2026-09-24.
+
+| Documento | Função |
+|-----------|--------|
+| [plan/ROADMAP_TO_RELEASE.md](plan/ROADMAP_TO_RELEASE.md) | Roadmap de entrega de 2026-09-24 |
+| [plan/ROADMAP_REBASE_SEPTEMBER_2026.md](plan/ROADMAP_REBASE_SEPTEMBER_2026.md) | Inventário do rebase de Setembro |
+| [plan/roadmap-snapshots/README.md](plan/roadmap-snapshots/README.md) | Instantâneos impressos |
+| [plan/PLAN_GLOBAL.md](plan/PLAN_GLOBAL.md) | Plano mestre anterior |
+| [plan/PRODUCT_ESSENTIALS.md](plan/PRODUCT_ESSENTIALS.md) | Essenciais de produto anteriores |
+| [plan/PRODUCT_BACKLOG.md](plan/PRODUCT_BACKLOG.md) | Backlog anterior |
+| [plan/ROADMAP_GAMEPLAY_UX_2026.md](plan/ROADMAP_GAMEPLAY_UX_2026.md) | Gameplay e UX |
+| [plan/prompts/implementation-prompts.md](plan/prompts/implementation-prompts.md) | Ordem antiga P0–P8 |
+
+## Documentação técnica e legal
+
+| Documento | Função |
+|-----------|--------|
+| [../README.md](../README.md) | Entrada do repositório |
+| [../CHANGELOG.md](../CHANGELOG.md) | Registo de alterações |
+| [README.md](README.md) | Índice documental anterior |
+| [SETUP.md](SETUP.md) | Setup |
+| [QUICKSTART.md](QUICKSTART.md) | Arranque rápido |
+| [TESTING.md](TESTING.md) | Testes |
+| [ESTRUTURA_PROJETO.md](ESTRUTURA_PROJETO.md) | Estrutura do código |
+| [OFFLINE.md](OFFLINE.md) | Offline e Capacitor |
+| [ANDROID_SIGNING.md](ANDROID_SIGNING.md) | Assinatura Android, sem segredos neste índice |
+| [FIREBASE_MULTIPLAYER.md](FIREBASE_MULTIPLAYER.md) | Multiplayer Firebase, fora da Release 01 activa |
+| [ASSETS.md](ASSETS.md) | Integração de cartas |
+| [RELEASE_CHECK.md](RELEASE_CHECK.md) | Checklist antiga de release |
+| [legal/README.md](legal/README.md) | Privacidade, termos, postura Play e proveniência |
+| [../.github/copilot-instructions.md](../.github/copilot-instructions.md) | Instruções GitHub Copilot |
+| [../.github/instructions/typescript-react.instructions.md](../.github/instructions/typescript-react.instructions.md) | Convenções TypeScript e React |
+| [../.github/agents/code-checker.agent.md](../.github/agents/code-checker.agent.md) | Agente de revisão |
+
+Arquivo histórico: [_archives/README.md](_archives/README.md).
+
+Os modelos [PRIVACY_POLICY_TEMPLATE.md](PRIVACY_POLICY_TEMPLATE.md) e [TERMS_OF_SERVICE_TEMPLATE.md](TERMS_OF_SERVICE_TEMPLATE.md) estão substituídos pelos textos em `legal/`.
+
+## Resolução dos conflitos de 2026-12-07
+
+| ID | Decisão documental | Implementação futura | Validação pendente |
+|----|--------------------|----------------------|--------------------|
+| 01 Landscape | Landscape funcional no smartphone. O bloqueio artificial sai durante F2. | Sim, em F2. O código não muda nesta consolidação. | Sim, até o landscape funcional ser observado. |
+| 02 Roadmap | `plan/RELEASE_01_ROADMAP.md` é o roadmap activo. Os anteriores são históricos. | Não. | Não. |
+| 03 README e prompts | As prioridades actuais estão no README. P5, P6 e a ordem antiga ficam históricos ou adiados, com o conteúdo técnico preservado. | Não, nesta fase. | Não. |
+| 04 Multiplayer | Entrada visível e indisponível, com a indicação «Brevemente». Sem autenticação nem ligações na Release 01. | Sim. O soft-hide antigo não é a postura desta release. | Sim, até a entrada ser observada nesses termos. |
+| 05 Copilot | `.github/copilot-instructions.md` alinhado com `AGENTS.md`: React, TypeScript, Phaser, Capacitor, npm, quatro jogos solo e IA local. | Não. | Não. |
+| 06 Licença | `LICENSE` e `NOTICE` mantêm-se intactos, por decisão do autor. | A verificação dos direitos de distribuição é obrigatória antes da publicação. | Sim. Código de terceiros, fontes, imagens, baralhos, música, efeitos sonoros e restantes assets não estão declarados como validados. |
+| 07 Instantâneo Git | A secção 5 de `RELEASE_01_SCOPE.md` permanece como registo histórico. `STATUS.md` é o estado actual. | Não. | Não. |
+| 08 PostgreSQL | Preservado. Não se elimina nem se classifica como obsoleto sem evidência. | Não. | Uma classificação futura exige prova. |
+| 09 Session is full | Investigação adiada para a futura fase multiplayer. | Sim, fora da Release 01. | Sim, quando essa fase existir. |
+| 10 IA remota | A Release 01 usa IA exclusivamente local. O serviço remoto existente mantém-se. | Sim, durante F3. | Sim, até se provar que o jogo não depende do serviço. |

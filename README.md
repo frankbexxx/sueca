@@ -1,29 +1,33 @@
 # SUECÂO — Sueca e variantes (React + Android)
 
-**Branch activa:** `v2-main` · **Estado:** [docs/STATUS.md](docs/STATUS.md) · **Índice docs:** [docs/INDEX.md](docs/INDEX.md)
+**Branch activa:** `release/01-solo` · **Estado:** [docs/STATUS.md](docs/STATUS.md) · **Índice:** [docs/INDEX.md](docs/INDEX.md) · **Regras dos agentes:** [AGENTS.md](AGENTS.md)
 
 ## O que é
 
-Jogo de cartas português **Sueca** (40 cartas) + variantes **Spades, Hearts, King** na mesma app. IA local, UI web e destino **Google Play (AAB)** via Capacitor.
+Quatro jogos solo na mesma app: **Sueca**, **Hearts**, **Spades** e **King**. React, TypeScript, Phaser e Capacitor. IA local. Destino da Release 01: Google Play. PT e EN. Gratuito, sem anúncios e sem contas.
+
+A entrada multiplayer fica visível e indisponível, com a indicação «Brevemente». Não há autenticação nem ligações multiplayer nesta release.
 
 ## Prioridades agora
 
-1. **Play Store AAB** — assets comerciais (packs itch.io) + assinatura Android  
-2. **Backend P5** (multiplayer) — deploy preferencial **Render**  
-3. **Web** — produção em Vercel hoje; migração Render opcional → [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)  
-4. **Adiado:** monetização (P6), IA externa Python
+1. **Release 01 solo** — roadmap activo em [docs/plan/RELEASE_01_ROADMAP.md](docs/plan/RELEASE_01_ROADMAP.md). F0.4 está fechada. F0.5 ainda não começou.
+2. **IA local** — o serviço `sueca-ai` existe e não é dependência desta release.
+3. **Adiado:** backend multiplayer (P5), deploy web, monetização (P6) e investigação de «Session is full».
+
+Os prompts P0–P8 e os roadmaps anteriores são referência histórica: [docs/plan/prompts/implementation-prompts.md](docs/plan/prompts/implementation-prompts.md).
 
 ## Documentação (núcleo)
 
 | Doc | Para quê |
 |-----|----------|
-| [docs/STATUS.md](docs/STATUS.md) | Estado e próximos passos |
-| [docs/plan/PLAN_GLOBAL.md](docs/plan/PLAN_GLOBAL.md) | Plano mestre |
-| [docs/ASSET_PACK_RESEARCH.md](docs/ASSET_PACK_RESEARCH.md) | Comprar packs cartas/UX |
-| [docs/RELEASE_CHECK.md](docs/RELEASE_CHECK.md) | Checklist release |
-| [docs/plan/prompts/implementation-prompts.md](docs/plan/prompts/implementation-prompts.md) | Tarefas P0–P8 |
+| [docs/STATUS.md](docs/STATUS.md) | Estado actual |
+| [docs/plan/RELEASE_01_ROADMAP.md](docs/plan/RELEASE_01_ROADMAP.md) | Roadmap activo |
+| [docs/product/PRODUCT_VISION.md](docs/product/PRODUCT_VISION.md) | Visão |
+| [docs/product/RELEASE_01_SCOPE.md](docs/product/RELEASE_01_SCOPE.md) | Âmbito |
+| [docs/product/DEVELOPMENT_RULES.md](docs/product/DEVELOPMENT_RULES.md) | Regras de desenvolvimento |
+| [AGENTS.md](AGENTS.md) | Regras dos agentes |
 
-Histórico: [docs/_archives/](docs/_archives/)
+Histórico: [docs/_archives/](docs/_archives/) e [docs/plan/ROADMAP_TO_RELEASE.md](docs/plan/ROADMAP_TO_RELEASE.md).
 
 ## Dev rápido
 
@@ -47,8 +51,9 @@ Ver [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md).
 
 ## Deploy web
 
-- **Actual:** [frontend-mu-five-18.vercel.app](https://frontend-mu-five-18.vercel.app) — Vercel Root Directory = `frontend`  
-- **Guia:** [docs/DEPLOY.md](docs/DEPLOY.md) · [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)
+Não é prioridade da Release 01. Os guias antigos continuam em [docs/DEPLOY.md](docs/DEPLOY.md) e [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).
+
+- **Registo anterior:** [frontend-mu-five-18.vercel.app](https://frontend-mu-five-18.vercel.app) — Vercel Root Directory = `frontend`
 
 ```bash
 cd ~/projects/sueca
@@ -62,9 +67,9 @@ sueca/
 ├── README.md           # Este hub
 ├── docs/               # Documentação activa + _archives/
 ├── frontend/           # CRA + Capacitor
-├── backend/            # API multiplayer (P5)
+├── backend/            # API multiplayer, preservada e fora da Release 01
 ├── tools/              # map-card-pack.mjs, placeholders
-└── sueca-ai/           # IA Python (congelada)
+└── sueca-ai/           # Serviço Python existente, não obrigatório
 ```
 
 ## Regras Sueca (resumo)

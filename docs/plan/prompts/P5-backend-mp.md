@@ -1,5 +1,7 @@
 # Prompt P5 — Backend multiplayer
 
+**Adiado para uma fase multiplayer futura.** Não é trabalho da Release 01. O conteúdo técnico abaixo fica preservado.
+
 > **Obrigatório** antes de release com multiplayer. Preferência deploy: **Render** (alinhado com outros projectos). Ver [DEPLOY_RENDER.md](../../DEPLOY_RENDER.md).
 
 ## Objetivo

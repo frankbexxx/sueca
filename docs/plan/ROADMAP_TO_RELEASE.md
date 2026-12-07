@@ -1,5 +1,7 @@
 # SUECÃO — ROADMAP TO RELEASE
 
+**Referência histórica desde 2026-12-07.** O roadmap activo da Release 01 é [RELEASE_01_ROADMAP.md](RELEASE_01_ROADMAP.md). O texto abaixo conserva o acompanhamento de 2026-09-24, incluindo a frase em que este ficheiro se declarava canónico.
+
 **Canonical release-tracking document.**
 Supersedes `ROADMAP_REBASE_SEPTEMBER_2026.md` for **delivery tracking** (that file remains historical).
 

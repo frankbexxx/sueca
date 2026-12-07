@@ -1,5 +1,7 @@
 # Prompt P6 — Monetização leve
 
+**Adiado.** Fora da Release 01. O conteúdo técnico abaixo fica preservado.
+
 > **Estado: ADIADO** — após AAB / internal track. Ver [STATUS.md](../../STATUS.md).
 
 ## Objetivo

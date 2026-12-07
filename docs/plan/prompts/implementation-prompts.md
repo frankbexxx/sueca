@@ -1,5 +1,7 @@
 # SUECÂO — Prompts de implementação
 
+**Histórico em relação à Release 01.** O plano activo é [../RELEASE_01_ROADMAP.md](../RELEASE_01_ROADMAP.md). As ordens abaixo ficam preservadas como referência técnica. P5 e o deploy web não são trabalho actual. P6 permanece adiado.
+
 **Plano:** [PLAN_GLOBAL.md](../PLAN_GLOBAL.md) · **Estado:** [STATUS.md](../../STATUS.md)
 
 ## Ordem activa — Shell navigation (N1–N7)

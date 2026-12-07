@@ -1,59 +1,64 @@
-# SUECÂO — Estado actual
+# SUECÃO — Estado actual
 
-**Última actualização:** 2026-10-04 · Branch `v2-main`
+**Data:** 2026-12-07
 
-## Prioridade
+## Objectivo actual
 
-| # | Objectivo | Estado |
-|---|-----------|--------|
-| 1 | **App shell + regras completas** | Em curso — [PRODUCT_ESSENTIALS.md](plan/PRODUCT_ESSENTIALS.md) |
-| 2 | **Play Store AAB** (Android) | **Gate:** essentials completos → [ANDROID_SIGNING.md](ANDROID_SIGNING.md) |
-| 3 | **P5 Backend + multiplayer** | Após 1.º AAB offline; `backend/` no repo |
-| 4 | **Assets** | Hazmat + DOBO integrados — [ASSETS.md](ASSETS.md) |
-| 5 | **Deploy web** | Vercel — [DEPLOY_RENDER.md](DEPLOY_RENDER.md) |
+Preparar a Release 01: Android, quatro jogos solo, PT e EN, gratuito, sem anúncios, sem contas, IA local. Visão em [product/PRODUCT_VISION.md](product/PRODUCT_VISION.md). Âmbito em [product/RELEASE_01_SCOPE.md](product/RELEASE_01_SCOPE.md).
 
-**Adiado:** P6 monetização · verso vermelho IAP · IA externa · iOS · novos jogos
+## Branch activa
 
-**Backlog completo:** [plan/PRODUCT_BACKLOG.md](plan/PRODUCT_BACKLOG.md)
+`release/01-solo`
 
-## Produto
+HEAD e `v2-main`: `715a57c948534e18939fc7d318b6dfc19f0bbc54`
 
-- **Jogos:** Sueca, Hearts, Spades, King (offline vs bots)
-- **Navegação alvo:** 4 tabs — Início · Jogar · Regras · Mais
-- **Cartas:** Hazmat PNG; verso Blue na mesa
-- **UI DOBO:** menus e modais
-- **IA:** só local no 1.º AAB
+## Baseline
 
-## Sueca portrait geometry (V3) — baseline actual
+O commit `715a57c948534e18939fc7d318b6dfc19f0bbc54` é a baseline solo da Release 01. Existir código nesta baseline não significa que os jogos ou o Android estejam validados.
 
-| Item | Estado |
-|------|--------|
-| **Sueca portrait V3** canonical geometry | **Implementado** (Phaser / canonical path only) |
-| Runtime validation @ ~390×844 | **Concluída** — [sueca-table-audit/runtime-v3-validation/](sueca-table-audit/runtime-v3-validation/) |
-| Baseline | V3 aceite como geometria portrait actual da Sueca SOLO Phaser |
-| Multiplayer / DOM Sueca | Continua em geometria **DEFAULT** (sem V3) |
-| Landscape | **DEFAULT** / inalterado |
-| Outros jogos (Hearts / Spades / King) | **DEFAULT** (sem regressão de layout) |
+## Preservação
 
-Audit packages: [sueca-table-audit/](sueca-table-audit/) (CURRENT diagrams + proposed-comparison V1/V2/V3 + runtime screenshots).
+O multiplayer interrompido está preservado, não validado.
 
-### Bugs visuais conhecidos (adiados — pós-deploy smoke)
+- Branch: `preserve/multiplayer-step1c-20261207`
+- Commit: `064aa326f83b01961bfbdc2be8d4299df31b4854`
 
-Não corrigidos neste slice; smoke em produção depois:
+Preservar o trabalho é distinto de o aceitar como comportamento da Release 01. Essa branch não é a linha de desenvolvimento da Release 01.
 
-1. **Continue CTA** — aparece na zona visual errada / overlap com HUD em vez da action/status band.
-2. **HUD top-right crowding** — `ELES` + Pausa auto + pause/pin/ellipsis apertados.
+## Backups
 
-## Próximos passos (ordem)
+Os backups de 2026-12-07 foram verificados em `E:\SUECAO_BACKUP\2026-12-07` e `G:\SUECAO_BACKUP\2026-12-07`. Incluem o projecto Android sem a chave em claro, o bundle Git, documentação de produto e auditoria, e o arquivo `suecao-signing-backup.7z`.
 
-1. Deploy / smoke produção Sueca portrait (registar CTA + HUD crowding)
-2. Follow-up visual: Continue CTA placement + top-right HUD chrome
-3. Shell + dashboard + PlaySetup (sem scroll monolítico)
-4. Fechar regras + testes por jogo (Sueca → Hearts → Spades → King)
-5. Stats locais + continuar partida
-6. `npm run release:android` + internal track
-7. P5 Render + multiplayer
+O arquivo de assinatura está cifrado. A password não está no backup nem nesta documentação. A recuperação da chave depende dessa password.
 
-## Histórico
+Os backups não incluem todos os assets originais não versionados. Também não incluem `node_modules`, `dist`, AVD, SDK nem Gradle global.
 
-Snapshots: `docs/_archives/snapshots/`
+## Âmbito da Release 01
+
+Solo dos quatro jogos, com IA exclusivamente local. A entrada multiplayer fica visível e indisponível, com a indicação «Brevemente», sem autenticação nem ligações. Fora do lançamento: multiplayer activo, contas, anúncios e compras.
+
+As dez contradições revistas em F0.4B estão resolvidas em [INDEX.md](INDEX.md). `LICENSE` e `NOTICE` mantêm-se intactos. Os direitos de distribuição ainda não estão validados.
+
+## Progresso da F0
+
+| Passo | Estado |
+|-------|--------|
+| F0.1 | PASS |
+| F0.2 | PASS |
+| F0.3 | PASS |
+| F0.4 | PASS |
+| F0.5 | PENDING |
+
+## Trabalho pendente
+
+F0.5 ainda não começou. F1 a F7 estão planeadas, sem tarefas detalhadas aprovadas.
+
+Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto.
+
+A investigação dos requisitos actuais da Google Play está por fazer. A verificação dos direitos de distribuição é obrigatória antes da publicação e ainda não tem evidência.
+
+Notas visuais já registadas e ainda sem aceitação de produto: posição do Continuar e densidade do HUD no canto superior direito.
+
+## Roadmap
+
+[plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md)
