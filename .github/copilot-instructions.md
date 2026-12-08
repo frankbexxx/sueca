@@ -17,7 +17,11 @@ A Release 01 são quatro jogos solo: Sueca, Hearts, Spades e King. A stack é Re
 - Texto através de `useLanguage`; não gravar cadeias fixas na interface
 - Regras no modelo, não na UI
 - CSS em BEM; mobile-first
-- Phaser para a mesa de jogo; React para menus e interfaces complementares
+- Phaser é o único renderer de gameplay em desenvolvimento activo
+- React cobre menus, HUD, modais, overlays e acessibilidade
+- O renderer DOM de gameplay está descontinuado: preservar o código, o fallback e o multiplayer existente, sem os evoluir e sem corrigir os seus defeitos visuais
+- Não retomar o renderer DOM sem autorização do autor
+- A validação visual dos quatro jogos usa Phaser
 
 Detalhe: [.github/instructions/typescript-react.instructions.md](instructions/typescript-react.instructions.md).
 
@@ -52,4 +56,4 @@ npm test -- --watchAll=false
 | [docs/plan/RELEASE_01_ROADMAP.md](../docs/plan/RELEASE_01_ROADMAP.md) | Roadmap activo |
 | [docs/rules/](../docs/rules/) | Regras dos quatro jogos |
 
-**Actualizado:** 2026-12-07.
+**Actualizado:** 2026-12-08.

@@ -14,7 +14,7 @@ Parent de F0.4: `b6ac7fa56d6f9b485b8f189734ed5678127b8f7e`
 
 `v2-main`: `715a57c948534e18939fc7d318b6dfc19f0bbc54`
 
-A correcção do Continuar de fim de vaza entra no commit que segue `b6ac7fa`.
+F1.0D, Continuar de fim de vaza: `7913db27b36fcc1b938a94de4f16fa416e4c0383`. Este alinhamento de renderer segue esse commit.
 
 ## Baseline
 
@@ -62,11 +62,13 @@ F0 está integralmente concluída. F0.5 inclui o restauro do frontend, a baselin
 | F1.0A | PASS |
 | F1.0B | IMPLEMENTED / AUTHOR ACCEPTED |
 | F1.0C | PASS |
-| F1.0D | Consolidação neste commit |
+| F1.0D | PASS |
+| F1.0E | PASS |
+| F1.0F | Consolidação neste commit |
 
-O autor aceitou visual e funcionalmente o Continuar nos quatro jogos, no renderer Phaser. A suite frontend reportada em F1.0B foi 2106 testes, PASS. Testes automáticos não substituem essa aceitação.
+F1.0 está integralmente concluída. O autor aceitou visual e funcionalmente o Continuar nos quatro jogos, no renderer Phaser. A suite frontend reportada em F1.0B foi 2106 testes, PASS. Testes automáticos não substituem essa aceitação.
 
-Foram observados problemas de geometria no renderer DOM. A origem desses problemas não ficou demonstrada. O tratamento do renderer DOM fica para F2.
+Foram observados problemas de geometria no renderer DOM. A origem não ficou demonstrada. Esse renderer está descontinuado: não se investe na correcção desses defeitos. O código, o fallback e as dependências do multiplayer existente preservam-se. A remoção do fallback avalia-se em F2, com evidência de estabilidade.
 
 ## Validação visual
 
@@ -76,7 +78,7 @@ Identificar URL, renderer, resolução e perfil geométrico. Comparar antes e de
 
 F1 além de F1.0, e F2 a F7, continuam planeadas.
 
-Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2; tratar a geometria do renderer DOM em F2; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto.
+Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2, no Phaser; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto. Não há tarefa de melhoria visual do renderer DOM.
 
 A investigação dos requisitos actuais da Google Play está por fazer. A verificação dos direitos de distribuição é obrigatória antes da publicação e ainda não tem evidência.
 

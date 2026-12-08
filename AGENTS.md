@@ -1,6 +1,6 @@
 # SUECÃO — Regras dos agentes
 
-**Data:** 2026-12-07. Texto curto de governo. O conteúdo completo está nos documentos de origem. Não cria regras funcionais dos jogos.
+**Data:** 2026-12-08. Texto curto de governo. O conteúdo completo está nos documentos de origem. Não cria regras funcionais dos jogos.
 
 Antes de alterar o projecto, ler [docs/INDEX.md](docs/INDEX.md) e a documentação aplicável: visão, âmbito da Release 01, regras de desenvolvimento, regras do jogo em causa e, quando a tarefa for de IA, `docs/ai/`.
 
@@ -32,7 +32,7 @@ Origem: [docs/product/DEVELOPMENT_RULES.md](docs/product/DEVELOPMENT_RULES.md), 
 
 ## Separação de responsabilidades
 
-Separar motor e regras, IA, apresentação, persistência e estatísticas, e multiplayer. Uma autoridade de regras por jogo. A UI não duplica essas regras. Phaser é o renderer de gameplay em vista. React cobre menus e interfaces complementares. Não retirar o DOM enquanto a substituição não estiver validada.
+Separar motor e regras, IA, apresentação, persistência e estatísticas, e multiplayer. Uma autoridade de regras por jogo. A UI não duplica essas regras. Phaser é o único renderer de gameplay em desenvolvimento activo. React cobre menus, HUD, modais, overlays e acessibilidade. O renderer DOM de gameplay está descontinuado: o código, o fallback e as dependências do multiplayer existente preservam-se e não se evoluem. Preservar não é manter nem evoluir. Não investir em defeitos visuais desse renderer. Não o confundir com React. A remoção do fallback avalia-se em F2, com evidência de estabilidade. Nenhum agente retoma esse renderer sem autorização do autor. A apresentação, a geometria, as animações e a interacção de gameplay usam Phaser. A validação visual dos quatro jogos usa Phaser.
 
 ## Desenvolvimento incremental
 

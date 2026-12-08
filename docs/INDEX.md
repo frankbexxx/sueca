@@ -1,6 +1,6 @@
 # SUECÃO — Índice documental
 
-**Data:** 2026-12-07. Mapa de leitura. Não apaga nem move documentos existentes.
+**Data:** 2026-12-08. Mapa de leitura. Não apaga nem move documentos existentes.
 
 Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 
@@ -22,6 +22,8 @@ Começar pela documentação estratégica activa. As dez contradições revistas
 O âmbito e a tabela R01–R19 estão em [product/RELEASE_01_SCOPE.md](product/RELEASE_01_SCOPE.md). A secção 5 desse ficheiro é um instantâneo de auditoria, não o estado Git depois de F0.1–F0.3.
 
 A fase em curso está em [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
+
+Phaser é o único renderer de gameplay em desenvolvimento activo. O renderer DOM está descontinuado: o código preserva-se e não se evolui. React continua a cobrir menus, HUD, modais, overlays e acessibilidade. A validação visual dos quatro jogos usa Phaser. [plan/PHASER_ANDROID_VALIDATION_2026.md](plan/PHASER_ANDROID_VALIDATION_2026.md) é um relatório histórico de 2026-09-07 e não descreve a omissão actual.
 
 ## Regras funcionais dos jogos
 

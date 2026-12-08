@@ -1,5 +1,9 @@
 # Phaser Android / Capacitor validation · 2026
 
+> **Histórico — 2026-09-07.** Este relatório descreve a validação dessa data. A afirmação de que o DOM era a omissão no Android e de que o Phaser só arrancava com `?renderer=phaser` pertence a esse momento. Não é a política actual. A política actual está em [AGENTS.md](../../AGENTS.md): Phaser é o único renderer de gameplay em desenvolvimento activo; o renderer DOM está descontinuado e o código preserva-se sem evolução.
+
+
+
 **Date:** 2026-09-07  
 **Baseline commit (pre-F tweaks):** `3f28471` `feat(renderer): improve phaser sueca table ux`  
 **Scope:** Sueca solo Phaser via Capacitor Android debug APK. DOM remains default. Phaser only with `?renderer=phaser` (activated in WebView via Chrome DevTools Protocol navigation).
