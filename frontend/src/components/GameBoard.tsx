@@ -98,6 +98,7 @@ import { useSceneGeometryAuthority } from '../hooks/useSceneGeometryAuthority';
 import { resolveGeometryLayoutProfile } from '../scene/geometryLayoutProfile';
 import { sceneGeometryResultKey } from '../scene/sceneGeometryEquality';
 import {
+  actionStatusRectShellStyle,
   hudRectShellStyle,
   sceneFrameHostStyle
 } from '../runtime/canonicalScenePlacement';
@@ -334,6 +335,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     : undefined;
   const sceneHostStyle = supportedSceneGeometry
     ? sceneFrameHostStyle(supportedSceneGeometry)
+    : undefined;
+  const actionShellStyle = supportedSceneGeometry
+    ? actionStatusRectShellStyle(supportedSceneGeometry)
     : undefined;
 
   const applyRemoteState = useCallback((remoteState: GameState) => {
@@ -2199,6 +2203,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         gameState={gameState}
         variant={gameVariant}
         flowOverlayActive={flowOverlayActive}
+        shellStyle={actionShellStyle}
         onContinueTrick={() => {
           if (!gameAdapter || !gameState.waitingForTrickEnd) return;
           if (isJoiner) {

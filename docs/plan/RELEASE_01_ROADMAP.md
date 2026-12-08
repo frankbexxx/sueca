@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-07. **Estado:** estrutura aprovada pelo autor.
+**Data:** 2026-12-08. **Estado:** F0 concluída; F1.0 aceite.
 
 Este ficheiro regista as fases. Não é calendário, não tem estimativas e não acrescenta tarefas ou critérios que o autor ainda não aprovou. O detalhe de cada fase será definido pelo autor e pelo ChatGPT.
 
@@ -10,8 +10,8 @@ Os roadmaps anteriores permanecem no repositório como referência histórica. V
 
 | Fase | Nome | Estado |
 |------|------|--------|
-| F0 | Preservação e baseline | Em curso, até F0.5 |
-| F1 | Validação funcional dos quatro jogos | Planeada |
+| F0 | Preservação e baseline | Concluída |
+| F1 | Validação funcional dos quatro jogos | F1.0 aceite; o resto por definir |
 | F2 | Geometria e experiência de jogo | Planeada |
 | F3 | Inteligência artificial | Planeada |
 | F4 | Persistência e dados | Planeada |
@@ -29,15 +29,30 @@ F1 a F7 estão nomeadas e planeadas. O seu conteúdo ainda não está aprovado.
 | F0.2 | PASS | Backups verificados em `E:\SUECAO_BACKUP\2026-12-07` e `G:\SUECAO_BACKUP\2026-12-07` |
 | F0.3 | PASS | Branch local `release/01-solo` a partir de `715a57c948534e18939fc7d318b6dfc19f0bbc54` |
 | F0.4 | PASS | Fundação documental e resolução dos dez conflitos |
-| F0.5 | PENDING | Ainda não definida |
+| F0.5 | PASS | Restauro do frontend, baseline visual e APK debug |
 
-F0 preserva trabalho e fixa a baseline. Não valida os jogos nem a aplicação Android.
+F0 está integralmente concluída. Preserva trabalho e fixa a baseline. Não valida, por si, os jogos nem a aplicação Android.
+
+## F1.0 — Continuar de fim de vaza
+
+| Passo | Estado | Registo |
+|-------|--------|---------|
+| F1.0A | PASS | Diagnóstico do Continuar partilhado |
+| F1.0B | AUTHOR ACCEPTED | Barra colocada em `actionStatusRect` |
+| F1.0C | PASS | Diagnóstico da rejeição visual intermédia |
+| F1.0D | PASS | Consolidação, documentação e commit local |
+
+O autor aceitou a correcção nos quatro jogos, em Phaser. A suite reportada foi 2106 testes, PASS. Essa suite não é a aceitação visual.
+
+Problemas de geometria DOM foram observados. A origem não ficou demonstrada. O renderer DOM trata-se em F2.
+
+Validação visual: identificar URL, renderer, resolução e perfil; comparar antes e depois em condições equivalentes; observar a mesa completa; não confundir testes automáticos com aceitação visual.
 
 ## Decisões já aprovadas
 
 O detalhe interno de F1–F7 continua por aprovar. Estas decisões já têm fase:
 
-- F2 retira o bloqueio artificial de landscape no smartphone. O código não muda em F0.
+- F2 retira o bloqueio artificial de landscape no smartphone e trata a geometria do renderer DOM. O código desses pontos não muda em F1.0.
 - F3 garante IA exclusivamente local na Release 01 e preserva o serviço remoto existente.
 - A entrada multiplayer da Release 01 fica visível, indisponível e com a indicação «Brevemente», sem autenticação nem ligações. A investigação de «Session is full» fica para a fase multiplayer futura.
 - PostgreSQL permanece. Não se elimina nem se classifica como obsoleto sem evidência.

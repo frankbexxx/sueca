@@ -58,6 +58,19 @@ export function hudRectShellStyle(geometry: SceneGeometry): CSSProperties {
 }
 
 /**
+ * Trick-end action chrome (Continuar / Pausa auto).
+ * Sits in actionStatusRect: above the scene host, below the HUD and decision sheets.
+ */
+export function actionStatusRectShellStyle(geometry: SceneGeometry): CSSProperties {
+  return {
+    ...sceneLocalRectShellStyle(geometry, geometry.actionStatusRect),
+    zIndex: 20,
+    overflow: 'hidden',
+    pointerEvents: 'auto'
+  };
+}
+
+/**
  * Step 3C — large decision sheet overlay envelope (decisionSheetRect).
  * Exterior fills the canonical zone; content max-width is presentation-only.
  */

@@ -29,10 +29,24 @@ describe('GameBoard Step 3A canonical scene contracts', () => {
   it('applies canonical HUD + sceneFrame host styles from supported geometry', () => {
     expect(boardTsx).toContain('hudRectShellStyle');
     expect(boardTsx).toContain('sceneFrameHostStyle');
+    expect(boardTsx).toContain('actionStatusRectShellStyle');
+    expect(boardTsx).toContain('shellStyle={actionShellStyle}');
     expect(boardTsx).toContain('game-board--canonical-scene');
     expect(boardTsx).toContain('data-hud-rect="canonical"');
     expect(boardTsx).toContain('data-scene-frame="canonical"');
     expect(boardTsx).toContain('scene-geometry-unsupported');
+  });
+
+  it('places trick Continue in the canonical action band, not the sticky flow', () => {
+    expect(boardCss).toMatch(
+      /\.action-buttons-bar\.action-buttons-bar--canonical[\s\S]*position:\s*absolute/
+    );
+    expect(boardCss).toMatch(
+      /\.action-buttons-bar\.action-buttons-bar--canonical[\s\S]*min-height:\s*0/
+    );
+    expect(boardCss).toMatch(
+      /\.action-buttons-bar\.action-buttons-bar--canonical[\s\S]*overflow:\s*hidden/
+    );
   });
 
   it('neutralizes sheet-driven Phaser host sizing under canonical scene', () => {

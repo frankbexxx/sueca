@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, type CSSProperties } from 'react';
 import { GameState, GameVariant } from '../types/game';
 import { useLanguage } from '../i18n/useLanguage';
 import { TRICK_AUTO_CONTINUE_SECONDS } from '../constants/gameConstants';
@@ -14,13 +14,16 @@ interface GameActionsProps {
   onContinueTrick: () => void;
   /** Hearts pass / Spades bid / King festa — hide board Continue chrome. */
   flowOverlayActive?: boolean;
+  /** Canonical actionStatusRect placement. Absent while geometry is measuring. */
+  shellStyle?: CSSProperties;
 }
 
 export const GameActions: React.FC<GameActionsProps> = ({
   gameState,
   variant,
   onContinueTrick,
-  flowOverlayActive = false
+  flowOverlayActive = false,
+  shellStyle
 }) => {
   const { t } = useLanguage();
   const [autoPause, setAutoPause] = useState(() => loadAutoPauseTrick());
@@ -62,11 +65,23 @@ export const GameActions: React.FC<GameActionsProps> = ({
     });
   }, []);
 
+  const canonical = shellStyle != null;
+  const slotClass = `action-buttons-bar action-buttons-bar--slot${
+    canonical ? ' action-buttons-bar--canonical' : ''
+  }`;
+
   if (!showChrome) {
     // Flow overlays (Spades bid / Hearts pass / festa) own the bottom band —
     // do not reserve an empty action-slot that creates dead space under the dock.
     if (flowOverlayActive) return null;
-    return <div className="action-buttons-bar action-buttons-bar--slot" aria-hidden="true" />;
+    return (
+      <div
+        className={slotClass}
+        style={shellStyle}
+        data-action-status-rect={canonical ? 'canonical' : undefined}
+        aria-hidden="true"
+      />
+    );
   }
 
   const continueLabel =
@@ -76,9 +91,11 @@ export const GameActions: React.FC<GameActionsProps> = ({
 
   return (
     <div
-      className={`action-buttons-bar action-buttons-bar--slot${
+      className={`${slotClass}${
         showContinueCta ? ' action-buttons-bar--waiting' : ' action-buttons-bar--idle'
       }`}
+      style={shellStyle}
+      data-action-status-rect={canonical ? 'canonical' : undefined}
     >
       <div className="action-buttons-group">
         {showContinueCta ? (

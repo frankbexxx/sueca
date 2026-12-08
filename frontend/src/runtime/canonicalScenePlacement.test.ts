@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeAuthoritativeSceneGeometry } from './computeAuthoritativeSceneGeometry';
 import {
+  actionStatusRectShellStyle,
   decisionSheetRectShellStyle,
   hudRectShellStyle,
   resolveSuecaRitualCanonicalZone,
@@ -68,6 +69,33 @@ describe('canonicalScenePlacement', () => {
     expect(decisionSheetRectShellStyle(a.result.geometry)).toEqual(
       decisionSheetRectShellStyle(b.result.geometry)
     );
+  });
+
+  it('maps actionStatusRect into shell coordinates below the HUD', () => {
+    const computed = computeAuthoritativeSceneGeometry(
+      {
+        width: 390,
+        height: 844,
+        safeInsets: { top: 0, right: 0, bottom: 0, left: 0 }
+      },
+      'suecaPortraitV3'
+    );
+    expect(computed.ok).toBe(true);
+    if (!computed.ok || !computed.result.supported) return;
+    const g = computed.result.geometry;
+    const style = actionStatusRectShellStyle(g);
+    expect(g.actionStatusRect.y).toBeCloseTo(792, 5);
+    expect(g.actionStatusRect.height).toBeCloseTo(52, 5);
+    expect(style.position).toBe('absolute');
+    expect(style.left).toBe(g.sceneFrame.x + g.actionStatusRect.x);
+    expect(style.top).toBe(g.sceneFrame.y + g.actionStatusRect.y);
+    expect(style.width).toBe(g.actionStatusRect.width);
+    expect(style.height).toBe(g.actionStatusRect.height);
+    expect(style.overflow).toBe('hidden');
+    expect(style.pointerEvents).toBe('auto');
+    expect(style.zIndex).toBe(20);
+    expect(Number(style.zIndex)).toBeLessThan(Number(hudRectShellStyle(g).zIndex));
+    expect(Number(style.zIndex)).toBeGreaterThan(Number(sceneFrameHostStyle(g).zIndex));
   });
 
   it('maps decisionSheetRect into shell coordinates from SceneGeometry only', () => {

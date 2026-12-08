@@ -1,6 +1,6 @@
 # SUECÃO — Estado actual
 
-**Data:** 2026-12-07
+**Data:** 2026-12-08
 
 ## Objectivo actual
 
@@ -10,7 +10,11 @@ Preparar a Release 01: Android, quatro jogos solo, PT e EN, gratuito, sem anúnc
 
 `release/01-solo`
 
-HEAD e `v2-main`: `715a57c948534e18939fc7d318b6dfc19f0bbc54`
+Parent de F0.4: `b6ac7fa56d6f9b485b8f189734ed5678127b8f7e`
+
+`v2-main`: `715a57c948534e18939fc7d318b6dfc19f0bbc54`
+
+A correcção do Continuar de fim de vaza entra no commit que segue `b6ac7fa`.
 
 ## Baseline
 
@@ -47,17 +51,36 @@ As dez contradições revistas em F0.4B estão resolvidas em [INDEX.md](INDEX.md
 | F0.2 | PASS |
 | F0.3 | PASS |
 | F0.4 | PASS |
-| F0.5 | PENDING |
+| F0.5 | PASS |
+
+F0 está integralmente concluída. F0.5 inclui o restauro do frontend, a baseline visual e o APK debug. A baseline visual foi aceite com reservas; a reserva do Continuar ficou resolvida em F1.0.
+
+## F1.0 — Continuar de fim de vaza
+
+| Passo | Estado |
+|-------|--------|
+| F1.0A | PASS |
+| F1.0B | IMPLEMENTED / AUTHOR ACCEPTED |
+| F1.0C | PASS |
+| F1.0D | Consolidação neste commit |
+
+O autor aceitou visual e funcionalmente o Continuar nos quatro jogos, no renderer Phaser. A suite frontend reportada em F1.0B foi 2106 testes, PASS. Testes automáticos não substituem essa aceitação.
+
+Foram observados problemas de geometria no renderer DOM. A origem desses problemas não ficou demonstrada. O tratamento do renderer DOM fica para F2.
+
+## Validação visual
+
+Identificar URL, renderer, resolução e perfil geométrico. Comparar antes e depois em condições equivalentes. Observar a mesa completa, não apenas o componente. Não confundir testes automáticos com aceitação visual.
 
 ## Trabalho pendente
 
-F0.5 ainda não começou. F1 a F7 estão planeadas, sem tarefas detalhadas aprovadas.
+F1 além de F1.0, e F2 a F7, continuam planeadas.
 
-Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto.
+Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2; tratar a geometria do renderer DOM em F2; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto.
 
 A investigação dos requisitos actuais da Google Play está por fazer. A verificação dos direitos de distribuição é obrigatória antes da publicação e ainda não tem evidência.
 
-Notas visuais já registadas e ainda sem aceitação de produto: posição do Continuar e densidade do HUD no canto superior direito.
+Nota visual ainda sem aceitação de produto: densidade do HUD no canto superior direito.
 
 ## Roadmap
 

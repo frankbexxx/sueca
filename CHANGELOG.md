@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Trick continue placement
+- Place the shared trick-end Continue and auto-pause bar in the canonical `actionStatusRect`.
+- Author accepted the correction on Sueca, Hearts, Spades and King, Phaser renderer.
+- Frontend suite reported with that change: 2106 tests, PASS. Automated tests are not visual acceptance.
+- DOM geometry problems were observed. Their origin was not demonstrated. DOM renderer follow-up is F2.
+
 ### Sueca portrait geometry V3
 - Adopt approved Sueca Phaser portrait V3 canonical geometry (`layoutProfile: suecaPortraitV3`).
 - DOM / multiplayer Sueca and all landscape / other-variant layouts remain on DEFAULT geometry.
 - Audit package + runtime validation screenshots under `docs/sueca-table-audit/`.
-- Deferred visual follow-ups: Continue CTA placement; top-right HUD/chrome crowding.
+- Deferred visual follow-up: top-right HUD/chrome crowding.
 
 ## [0.1.0-alpha] - 2025-12
 

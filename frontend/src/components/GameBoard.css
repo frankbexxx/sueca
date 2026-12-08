@@ -1114,6 +1114,48 @@
   align-items: center;
 }
 
+/* Canonical actionStatusRect. Beats the narrow-phone sticky rule by specificity. */
+.action-buttons-bar.action-buttons-bar--canonical {
+  position: absolute;
+  bottom: auto;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  align-items: stretch;
+  z-index: 20;
+  pointer-events: auto;
+}
+
+.action-buttons-bar--canonical .action-buttons-group {
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  gap: 6px;
+}
+
+.action-buttons-bar--canonical .action-continue-btn,
+.action-buttons-bar--canonical .action-continue-placeholder {
+  min-height: 0;
+  height: 100%;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  justify-content: center;
+}
+
+.action-buttons-bar--canonical .action-continue-btn__hint {
+  font-size: 0.62em;
+  line-height: 1;
+}
+
+.action-buttons-bar--canonical .action-auto-pause-btn {
+  min-height: 0;
+  max-height: 100%;
+  padding: 2px 8px;
+  align-self: center;
+}
+
 .action-buttons-bar--waiting {
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.18));
 }
