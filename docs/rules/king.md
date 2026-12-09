@@ -6,11 +6,13 @@ Produto irmão: King Sintético (`king-pt-synthetic`). A variante histórica «K
 
 ## Estrutura
 
-- 4 jogadores **individuais**; partida **zero-sum** (1300 neg + 1300 pos)
+- 4 jogadores **individuais**; a soma dos quatro no fim da partida é zero (1300 negativos e 1300 positivos)
 - **10 jogos:** 6 negativos fixos + 4 festas (uma por jogador)
 - Viragem **K♥** define ordem de festas; primeiro a jogar no 1.º negativo = oposto a quem tirou K♥
 
 ## Fase negativa (sem trunfo)
+
+Não se abre de Copas, havendo outro naipe, apenas em Não Fazer Copas, Não Fazer o King e no Negativo Sintético. Se a mão for só Copas, pode abrir-se de Copas. O Rei de Copas joga-se na primeira oportunidade legal nos negativos em que essa obrigação existe. O fim antecipado só se propõe quando a penalização do contrato já foi toda atribuída.
 
 | # | Contrato | Penalização | Total |
 |---|----------|-------------|-------|
@@ -24,19 +26,26 @@ Produto irmão: King Sintético (`king-pt-synthetic`). A variante histórica «K
 ## Festas (fase positiva)
 
 - Ordem = ordem de jogo (começa quem tirou K♥)
-- **Positiva:** +25/vaza (325 total)
-- **Negativa (nulos):** cada jogador `325 − 75×vazas`; total da festa = 325
+- **Positiva:** +25/vaza (325 total), mais a transferência da oferta quando exista
+- **Negativa (nulos):** cada jogador parte de 325 e desconta 75 por vaza; a transferência da oferta entra uma vez nessa base; total da festa = 325
 - **Leilão sempre primeiro** (3 licitadores); **13 cartas distribuídas** antes do leilão
 - Se **todos passarem**, o beneficiário decide (trunfo / sem trunfo / nulos / 4×3×3)
-- Se houver **qualquer oferta** (mesmo 1 positiva), o beneficiário **negocia e pode aceitar**
+- Se houver **qualquer oferta**, há negociação. A oferta final aceite não desce.
 
-## Leilão
+## Leilão e negociação
 
-- Preferência sequencial (jogador a seguir ao beneficiário); equivalência **3 positivas = 1 nulo**
-- Positivo: oferta 1–8 vazas; **transferência fixa** `oferta × 25` do comprador para o beneficiário; as vazas reais de todos continuam a contar (+25 cada); total da festa = 325
-- Nulo: ajuste inicial (+475 beneficiário, +175 leiloado para 2 nulos) ou equivalente no fim
-- **8 ou nulos**: beneficiário pode forçar 8 positivas; se oferecidas, é obrigado a aceitar
-- Proibição de puxar Copas (com outro naipe); obrigação de jogar K♥ na 1.ª oportunidade legal (negativos relevantes)
+Decisão do autor de 2026-12-09. O motor ainda não a cumpre. Este texto não inicia a implementação.
+
+- No leilão é permitido aumentar a oferta de forma estratégica.
+- Na negociação final, a oferta pode aumentar e não pode diminuir.
+- A oferta final aceite é irrevogável.
+- O comprador escolhe Positivas ou Nulos, qualquer que seja o tipo da oferta aceite.
+- Se a oferta aceite for de 8 positivas, não pode escolher Nulos.
+- Preferência sequencial, pelo jogador a seguir ao beneficiário. A equivalência em vigor é 3 positivas = 1 nulo. A introdução de três Nulos, a equivalência especial de três Nulos e o direito de opção sobre ofertas anteriores continuam por decidir. Não se adoptam regras de outras variantes.
+- A transferência depende só do valor da oferta final aceite e aplica-se uma vez. Positivas: `oferta × 25`. Nulos: `oferta × 75`. A modalidade escolhida depois não altera esse valor.
+- Festa em positivas: as vazas reais valem +25 e a transferência soma-se uma vez. Total da festa = 325.
+- Festa em nulos: a base é 325 por jogador, mais ou menos a transferência, e cada vaza desconta 75. Oferta de 5 positivas jogada em Nulos: transferência 125; bases 450, 200, 325 e 325. Oferta de 2 nulos jogada em Nulos: transferência 150; bases 475 e 175 para beneficiário e comprador.
+- **8 ou nulos:** o beneficiário pode exigir 8 positivas. Se essa oferta existir, fica aceite e não se joga em Nulos.
 
 ## UI
 
@@ -50,4 +59,4 @@ Produto irmão: King Sintético (`king-pt-synthetic`). A variante histórica «K
 
 ## Detalhe contabilístico
 
-Ver exemplos numéricos em [`king-scoring-examples.md`](king-scoring-examples.md) (festa negativa, leilão).
+Ver exemplos numéricos em [`king-scoring-examples.md`](king-scoring-examples.md), incluindo a oferta positiva jogada em Nulos.

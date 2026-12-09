@@ -1,0 +1,5 @@
+
+
+A IA do Suecão não deve ser tratada apenas como bot de jogo.
+Deve ser uma camada global de inteligência para jogos de cartas, capaz de raciocinar sobre regras, contexto, risco, memória e aprendizagem.
+Os bots existentes podem continuar a existir como fallback ou executores, mas a decisão estratégica deve tender para uma camada comum.

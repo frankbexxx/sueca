@@ -1,6 +1,6 @@
 # SUECÃO — Estado actual
 
-**Data:** 2026-12-08
+**Data:** 2026-12-09
 
 ## Objectivo actual
 
@@ -68,7 +68,11 @@ F0 está integralmente concluída. F0.5 inclui o restauro do frontend, a baselin
 
 F1.0 está integralmente concluída. O autor aceitou visual e funcionalmente o Continuar nos quatro jogos, no renderer Phaser. A suite frontend reportada em F1.0B foi 2106 testes, PASS. Testes automáticos não substituem essa aceitação.
 
-Foram observados problemas de geometria no renderer DOM. A origem não ficou demonstrada. Esse renderer está descontinuado: não se investe na correcção desses defeitos. O código, o fallback e as dependências do multiplayer existente preservam-se. A remoção do fallback avalia-se em F2, com evidência de estabilidade.
+## F1 — Levantamento e roadmap
+
+F1.1 a F1.4 estão consolidadas. F1.5 fecha o inventário, a arquitectura e o roadmap, em [audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md](audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md). F1 fica concluída como levantamento. Nenhum jogo está aceite para publicação. F2 não está iniciada.
+
+Foram observados problemas de geometria no renderer DOM. A origem não ficou demonstrada. Esse renderer está descontinuado: não se investe na correcção desses defeitos. O código, o fallback e as dependências do multiplayer existente preservam-se. A remoção do fallback avalia-se em F4, com evidência de estabilidade.
 
 ## Validação visual
 
@@ -76,9 +80,11 @@ Identificar URL, renderer, resolução e perfil geométrico. Comparar antes e de
 
 ## Trabalho pendente
 
-F1 além de F1.0, e F2 a F7, continuam planeadas.
+F2 a F7 estão aprovadas em [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) e não estão iniciadas. A sequência anterior, com geometria em F2 e IA em F3, foi substituída em 2026-12-09.
 
-Implementação futura já decidida: retirar o bloqueio artificial de landscape em F2, no Phaser; garantir IA exclusivamente local em F3, preservando o serviço remoto; adiar «Session is full» para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto. Não há tarefa de melhoria visual do renderer DOM.
+Implementação futura já decidida: fundação funcional em F2, incluindo o empate individual do King e as regras D1 e F1; persistência em F3; geometria, apresentação e retirada do bloqueio artificial de landscape em F4, no Phaser; IA local e competente em F5, preservando o serviço remoto e sem o tornar obrigatório; acabamento em F6; validação e publicação em F7. O nível Especialista fica para uma release posterior. «Session is full» adia-se para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto. Não há tarefa de melhoria visual do renderer DOM.
+
+D1 e F1 do King estão aprovadas e ainda não estão no motor. Três Nulos, a sua equivalência especial e o direito de opção continuam por decidir. O distribuidor do Spades também.
 
 A investigação dos requisitos actuais da Google Play está por fazer. A verificação dos direitos de distribuição é obrigatória antes da publicação e ainda não tem evidência.
 

@@ -11,7 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Place the shared trick-end Continue and auto-pause bar in the canonical `actionStatusRect`.
 - Author accepted the correction on Sueca, Hearts, Spades and King, Phaser renderer.
 - Frontend suite reported with that change: 2106 tests, PASS. Automated tests are not visual acceptance.
-- DOM geometry problems were observed. Their origin was not demonstrated. DOM renderer follow-up is F2.
+- DOM geometry problems were observed. Their origin was not demonstrated. DOM renderer follow-up is F4, after the 2026-12-09 roadmap.
+
+### F1 close
+- Consolidate F1.1–F1.4, the integrated inventory and the approved architecture.
+- Replace the provisional F2–F7 order. Functional foundation, persistence, geometry, local competent AI, finish, then publication validation.
+- Record the King auction, negotiation and transfer decisions of 2026-12-09 in the King analysis addendum. Author originals are unchanged.
+- No game is accepted for publication. F2 is not started.
 
 ### Sueca portrait geometry V3
 - Adopt approved Sueca Phaser portrait V3 canonical geometry (`layoutProfile: suecaPortraitV3`).

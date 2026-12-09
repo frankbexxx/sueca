@@ -1,0 +1,32 @@
+Queres uma IA de decisão para jogos de cartas, reutilizável no Suecão:
+
+Suecão Card AI
+→ entende regras
+→ avalia mão
+→ avalia contexto da ronda
+→ decide jogada legal
+→ adapta estratégia por jogo
+→ explica a decisão se necessário
+
+A arquitetura certa seria:
+
+Card AI Core
+├─ Legal Move Engine
+├─ Hand Evaluator
+├─ Trick/Round Context Evaluator
+├─ Risk/Reward Scorer
+├─ Memory of Played Cards
+├─ Strategy Profiles
+└─ Game Adapters
+   ├─ Sueca
+   ├─ Hearts
+   ├─ Spades
+   └─ King
+
+Primeira rule técnica para isto:
+
+RULE AI-01 — IA de cartas, não bot por jogo
+
+A IA deve ser desenhada como motor genérico de decisão para jogos de cartas.
+Cada jogo fornece regras, objetivos, pontuação e restrições através de adapters.
+A IA não deve duplicar lógica específica por jogo, exceto estratégia própria inevitável.

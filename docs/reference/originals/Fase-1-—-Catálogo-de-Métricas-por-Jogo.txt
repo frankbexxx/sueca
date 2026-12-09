@@ -1,0 +1,1237 @@
+# Fase 1 — Catálogo de Métricas por Jogo
+
+Documento de saída da **Fase 1** do [ROADMAP_AI](ROADMAP_AI.md).  
+Base: [PHASE0_INVENTORY.md](PHASE0_INVENTORY.md) (Fase 0).
+
+**Data:** 2026-05-31  
+**Scope:** documentação apenas — nenhuma alteração de código.
+
+---
+
+## Resumo
+
+Este catálogo formaliza a inteligência estratégica já presente (ou inferida) no Suecão para **Sueca, Spades, Hearts e King** — jogos de cartas com vazas.
+
+- **Medium** = modelo-base de jogador competente (heurísticas actuais medium + partilhadas medium/hard).
+- **Hard** = upgrade avançado (tracking, parceiro, probabilidade, economia fina, AI externa Sueca).
+- **Easy** fica fora deste catálogo (aleatoriedade pedagógica; ver assunções).
+
+Cada métrica pode alimentar o **avaliador de decisões** (Fase 5) e o **logger** (Fase 3).
+
+---
+
+## Princípios
+
+1. **Métricas de jogo, não de modelo** — avaliam decisões de vaza/bid/pass/contrato, não accuracy de LLM.
+2. **Sueca como referência** — profundidade e formato replicados nos outros jogos.
+3. **Medium antes de Hard** — Hard estende ou filtra regras Medium; não as substitui conceptualmente.
+4. **Fonte explícita** — cada métrica indica se vem do código actual, regra oficial, ou inferência estratégica.
+5. **Avaliação automática** — `sim` / `parcial` / `não` indica viabilidade sem juízo humano.
+6. **Parceiro e equipa** — métricas de coordenação só onde o jogo as suporta (Sueca, Spades).
+
+---
+
+## Convenções
+
+| Campo | Significado |
+|-------|-------------|
+| **Nível** | Medium (base) ou Hard (avançado) |
+| **Tipo** | regra, risco, parceiro, memória, trunfo, penalização, contrato, bid, descarte, liderança, fase |
+| **Fonte** | `código` / `regra` / `inferência` / combinações |
+
+IDs Sueca mantêm prefixo **S** da Fase 0 onde aplicável. Novos IDs: **SP** (Spades), **H** (Hearts), **K** (King), **T** (transversal).
+
+---
+
+# Catálogo Sueca
+
+**Objectivo estratégico:** ganhar pontos de equipa (120 por ronda); maximizar vazas da equipa; minimizar desperdício de trunfos e cartas fortes.
+
+**Regras principais:** baralho 40; ordem A>7>K>J>Q>6>5>4>3>2; seguir naipe; trunfo corta; 10 cartas/jogador.
+
+---
+
+## Medium / Base
+
+### S04 — Liderar naipe forte
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S04 |
+| **Nome** | `lead_strong_suit` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | liderança |
+| **Descrição** | Ao liderar, preferir carta de naipe longo e relativamente alto usando score `rank×2 + comprimento_naipe`. |
+| **Contexto necessário** | `currentTrick` vazio; cartas legais; contagem por naipe na mão; hierarquia Sueca. |
+| **Boa jogada** | Liderar de naipe com 4+ cartas e carta média-alta que preserve Ás/7 para depois. |
+| **Má jogada** | Liderar singleton fraco ou gastar Ás/7 no primeiro trick sem necessidade. |
+| **Exemplo prático** | Mão: 5 ouros incluindo Rei → liderar Rei ou 7 de ouros em vez de descartar trunfo alto isolado. |
+| **Fonte** | código (`SuecaStrategy.ts` L171–181) |
+| **Avaliável automaticamente?** | parcial (score calculável; valor estratégico global parcial) |
+
+---
+
+### S05 — Liderar trunfos com mão longa
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S05 |
+| **Nome** | `lead_trump_when_long` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | trunfo |
+| **Descrição** | Bónus de liderança quando naipe é trunfo e há mais de 3 trunfos na mão. |
+| **Contexto necessário** | Liderança; `trumpSuit`; contagem trunfos na mão. |
+| **Boa jogada** | Com 4+ trunfos, liderar trunfo médio para esvaziar naipe e preparar cortes. |
+| **Má jogada** | Liderar trunfo alto com apenas 2 trunfos fracos restantes cedo na ronda. |
+| **Exemplo prático** | Trunfo copas, 5 copas na mão → liderar copas baixa/média, não o Ás de copas no trick 1. |
+| **Fonte** | código (`SuecaStrategy.ts` L178) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S08 — Ganhar com a carta mais barata
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S08 |
+| **Nome** | `win_with_cheapest_winner` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Ao tentar ganhar vaza, jogar a carta **mínima** (em hierarquia) que ainda vença. |
+| **Contexto necessário** | Trick em curso; cartas legais que batem líder/trunfo actual. |
+| **Boa jogada** | Vaza pede bater Valete → jogar Rei se Rei ganha, não Ás. |
+| **Má jogada** | Ganhar com Ás ou 7 quando 6 bastava. |
+| **Exemplo prático** | Parceiro liderou 5; adversário jogou 6; tens 7 e Q → jogar 7. |
+| **Fonte** | código (`SuecaStrategy.ts`, `heuristics.py`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S10 — Proxy fraco de tracking
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S10 |
+| **Nome** | `weak_tracking_proxy` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | memória |
+| **Descrição** | Considerar carta “provavelmente ganhadora” se menos de 2 cartas superiores no naipe já saíram (`playedCards`). |
+| **Contexto necessário** | `playedCards`; naipe em questão; hierarquia. |
+| **Boa jogada** | Tentar ganhar com Q se só Ás e 7 superiores possíveis e um já saiu. |
+| **Má jogada** | Assumir Q ganha com Ás e 7 ainda por sair. |
+| **Exemplo prático** | Naipe ouros: saíram K, J → Q ouros é candidata a winner barato. |
+| **Fonte** | código (`SuecaStrategy.ts` L145–152) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S11 — Seguir naipe descartando baixo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S11 |
+| **Nome** | `follow_suit_dump_low` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | descarte |
+| **Descrição** | Seguindo naipe sem possibilidade de ganhar, jogar a carta mais baixa do naipe. |
+| **Contexto necessário** | Naipe led; cartas legais do naipe; impossível bater winner actual. |
+| **Boa jogada** | Descartar 2 de espadas quando parceiro já ganha com Ás. |
+| **Má jogada** | Descartar 7 ou K quando 3 bastava e parceiro não precisa. |
+| **Exemplo prático** | Líder ganha com trunfo; tens ouros só baixos → jogar 2 ouros. |
+| **Fonte** | código (`SuecaStrategy.ts` L243–245) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S12 — Cortar com trunfo baixo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S12 |
+| **Nome** | `cut_with_low_trump` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | trunfo |
+| **Descrição** | Sem naipe led, cortar trick ainda sem trunfo com o trunfo mais baixo possível (< K preferencialmente). |
+| **Contexto necessário** | Void no naipe led; trunfo legal; trick sem trunfo ou decisão de cortar. |
+| **Boa jogada** | Cortar 5 trunfo para ganhar trick de 4 pontos. |
+| **Má jogada** | Cortar Ás trunfo para trick de 0 pontos quando 5 bastava. |
+| **Exemplo prático** | Led paus; tens só trunfos 4 e K → jogar 4. |
+| **Fonte** | código (`SuecaStrategy.ts`, `heuristics.py`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S13 — Overtrump económico
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S13 |
+| **Nome** | `overtrump_low` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | trunfo |
+| **Descrição** | Bater trunfo adversário com o trunfo **mínimo** que ainda vença. |
+| **Contexto necessário** | Trunfo já no trick; trunfos legais superiores ao winner. |
+| **Boa jogada** | Adversário cortou com 6 trunfo; tu jogas 7 trunfo, não K. |
+| **Má jogada** | Overtrump com Ás trunfo desnecessário. |
+| **Exemplo prático** | Trick com trunfo 6; tens 7 e Q trunfo → 7. |
+| **Fonte** | código (`SuecaStrategy.ts`, `heuristics.py`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S15 — Descarte off-suit mínimo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S15 |
+| **Nome** | `dump_lowest_off_suit` |
+| **Jogo** | Sueca |
+| **Nível** | Medium |
+| **Tipo** | descarte |
+| **Descrição** | Sem naipe led e sem trunfo útil (ou após lógica de corte), descartar carta de valor global mínimo. |
+| **Contexto necessário** | Cartas legais off-suit; pontos em jogo na vaza. |
+| **Boa jogada** | Descartar 2 de naipe irrelevante num trick adversário. |
+| **Má jogada** | Descartar carta de 10+ pontos quando tinhas lixo. |
+| **Exemplo prático** | Void em ouros led; não podes/queres cortar → descartar 2 paus. |
+| **Fonte** | código (`SuecaStrategy.ts`, `heuristics.py`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+## Hard / Advanced
+
+### S06 — Bónus liderança trunfo K+
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S06 |
+| **Nome** | `lead_trump_king_bonus` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | trunfo |
+| **Descrição** | Reforço de score de liderança: ≥4 trunfos e rank ≥ K. |
+| **Contexto necessário** | Hard; liderança; contagem trunfos; rank carta candidata. |
+| **Boa jogada** | Mão longa trunfo → liderar K trunfo para puxar adversários. |
+| **Má jogada** | Mesmo critério aplicado cedo demais com Ás/7 únicos de controle. |
+| **Exemplo prático** | 5 trunfos incl. K, Q, 6, 4, 3 → preferir K ou Q sobre Ás no lead 2. |
+| **Fonte** | código (`SuecaStrategy.ts` L179) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S09 — Filtro probabilístico de winner
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S09 |
+| **Nome** | `likely_winner_filter` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | memória |
+| **Descrição** | Só investir em ganhar se `calculateWinProbability > 0.5`. |
+| **Contexto necessário** | Hard; `playedCards`; `currentTrick`; carta candidata. |
+| **Boa jogada** | Passar vaza se P(vitória)<0.5; descartar baixo. |
+| **Má jogada** | Gastar K com 40% probabilidade quando descarte era óptimo. |
+| **Exemplo prático** | Q ouros com Ás e 7 ouros por sair → não forçar ganho. |
+| **Fonte** | código (`SuecaStrategy.ts` L141–153, L237) |
+| **Avaliável automaticamente?** | sim (com função existente) |
+
+---
+
+### S14 — Dump trunfo de mão longa
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S14 |
+| **Nome** | `dump_trump_from_long_hand` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | trunfo |
+| **Descrição** | Com mais de 3 trunfos, descartar trunfo baixo quando não convém cortar/ganhar. |
+| **Contexto necessário** | Contagem trunfos; trick onde descarte é legal. |
+| **Boa jogada** | 5 trunfos → soltar 3 trunfo num trick perdido para consolidar controlo. |
+| **Má jogada** | Descartar único trunfo alto deixando mão sem corte. |
+| **Exemplo prático** | Trick adversário ganho; tens 4 trunfos → jogar trunfo 4. |
+| **Fonte** | código (`SuecaStrategy.ts` L268–272) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S16 — Proteger 7 antes do Ás
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S16 |
+| **Nome** | `avoid_wasting_seven_before_ace` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | risco |
+| **Descrição** | Não jogar 7 (manilha) do naipe enquanto Ás desse naipe não tiver saído, se não for forçado a ganhar. |
+| **Contexto necessário** | Ás do naipe led visto ou não; cartas legais incl. 7; histórico/trick. |
+| **Boa jogada** | Seguir com 4 em vez de 7 quando Ás ouros ainda na mão de alguém. |
+| **Má jogada** | Jogar 7 ouros antes do Ás ouros sair sem ganho garantido. |
+| **Exemplo prático** | Led ouros; tens 7 e 5 ouros; Ás ouros não jogado → 5. |
+| **Fonte** | código (`heuristics.py` `_aces_seen`); inferência estratégica (regra humana comum) |
+| **Avaliável automaticamente?** | sim (requer tracking Ás por naipe) |
+
+---
+
+### S17 — Responder pedido de trunfo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S17 |
+| **Nome** | `partner_need_trump_response` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | parceiro |
+| **Descrição** | Se parceiro sinalizou `need_trump`, liderar trunfo se possível; confirmar com `helping_trump`. |
+| **Contexto necessário** | `partnerSignals`; liderança; trunfos legais. |
+| **Boa jogada** | Parceiro pediu trunfo → liderar trunfo médio. |
+| **Má jogada** | Ignorar sinal e liderar off-suit fraco. |
+| **Exemplo prático** | Signal `need_trump` activo → lead trunfo 6. |
+| **Fonte** | código (`SuecaStrategy.ts` L160–168) |
+| **Avaliável automaticamente?** | parcial (requer protocolo de sinais acordado) |
+
+---
+
+### S18 — Escalar ajuda ao parceiro
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S18 |
+| **Nome** | `partner_need_help_escalate` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | parceiro |
+| **Descrição** | Com `need_help` e parceiro a liderar, jogar carta ganhadora **mais alta** possível. |
+| **Contexto necessário** | Parceiro trick leader; signal `need_help`; winners no naipe led. |
+| **Boa jogada** | Parceiro precisa → subir com K para garantir trick equipa. |
+| **Má jogada** | Jogar baixo quando parceiro pediu ajuda e vaza é decisiva. |
+| **Exemplo prático** | Parceiro liderou Q; signal need_help → jogar Ás se legal. |
+| **Fonte** | código (`SuecaStrategy.ts` L214–218) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### S19 — Suporte baixo ao parceiro
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S19 |
+| **Nome** | `partner_support_low` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | parceiro |
+| **Descrição** | Parceiro a liderar sem `need_help`: ganhar com carta mais baixa ou não subir. |
+| **Contexto necessário** | `isPartnerLeading`; winners disponíveis; ausência `need_help`. |
+| **Boa jogada** | Parceiro ganha → jogar 4 no naipe em vez de K. |
+| **Má jogada** | Roubar trick ao parceiro com carta alta. |
+| **Exemplo prático** | Parceiro liderou Ás → jogar 2 mesmo podendo jogar 7. |
+| **Fonte** | código (`SuecaStrategy.ts` L220–222) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### S20 — Suporte sub-Rei
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S20 |
+| **Nome** | `partner_support_under_king` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | parceiro |
+| **Descrição** | Apoiar parceiro com carta alta mas abaixo de K quando suficiente. |
+| **Contexto necessário** | Parceiro liderando; melhor carta de suporte < K. |
+| **Boa jogada** | Jogar Valete quando parceiro precisa de peso mas K seria excesso. |
+| **Má jogada** | Jogar K ou 7 quando Valete bastava. |
+| **Exemplo prático** | Suporte com Q; K na mão reservado → Q. |
+| **Fonte** | código (`SuecaStrategy.ts` L224–228) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### S21 — Tracking probabilístico completo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S21 |
+| **Nome** | `card_tracking_win_prob` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | memória |
+| **Descrição** | Estimar P(vitória) com baralho 40, 10/naipe, cartas jogadas + trick actual. |
+| **Contexto necessário** | `playedCards`; `currentTrick`; `calculateWinProbability`. |
+| **Boa jogada** | Usar P(vitória) para decidir investir ou descartar (ver S09). |
+| **Má jogada** | Ignorar cartas já saídas e overcommit. |
+| **Exemplo prático** | Restam 2 trunfos superiores ao teu → P baixa → dump. |
+| **Fonte** | código (`SuecaStrategy.ts` `calculateWinProbability`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S07 — Liderança alta (AI externa)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S07 |
+| **Nome** | `lead_highest_no7` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | liderança |
+| **Descrição** | Path AI externa: liderar carta mais alta legal; preferir não-7. |
+| **Contexto necessário** | Hard + HTTP OK; liderança; `heuristics.py`. |
+| **Boa jogada** | Lead K ou Q para forçar resposta (estilo agressivo externo). |
+| **Má jogada** | Lead 7 quando K disponível sem plano de parceiro. |
+| **Exemplo prático** | Legal: 7, J, K → lead K (`lead_highest_no7`). |
+| **Fonte** | código (`heuristics.py`); **nota:** diverge de S04 TS medium |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### S22 — Pré-requisito: histórico de cartas (contexto)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | S22 |
+| **Nome** | `played_cards_accumulation` |
+| **Jogo** | Sueca |
+| **Nível** | Hard |
+| **Tipo** | memória |
+| **Descrição** | Dado de estado: `playedCards` actualizado a cada jogada — base para S10, S21, S16. |
+| **Contexto necessário** | Motor `Game.ts` playCard. |
+| **Boa jogada** | Manter lista consistente para tracking. |
+| **Má jogada** | Decidir hard sem `playedCards` fiável. |
+| **Exemplo prático** | Após 30 cartas jogadas, inferir distribuição restante. |
+| **Fonte** | código (`Game.ts`) |
+| **Avaliável automaticamente?** | sim (integridade de dados) |
+
+---
+
+# Catálogo Spades
+
+**Objectivo estratégico:** equipa atinge bid combinado; minimizar bags; evitar under/over trick desnecessários.
+
+**Regras principais:** 52 cartas; espadas trunfo; bid por jogador; bags acumulam penalização.
+
+---
+
+## Medium / Base
+
+### SP01 — Bid por cartas altas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP01 |
+| **Nome** | `bid_from_high_cards` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | bid |
+| **Descrição** | Estimar tricks: A/K/Q♠, A/K outros naipes → arredondar bid. |
+| **Contexto necessário** | Mão inicial; fase de bid. |
+| **Boa jogada** | A♠, K♠, A♥, K♦ → bid 3–4 coerente. |
+| **Má jogada** | Bid 1 com 4 tricks óbvios. |
+| **Exemplo prático** | Mão forte espadas → bid 5 alinhado com estimativa. |
+| **Fonte** | código (`SpadesBidEstimator.ts`) |
+| **Avaliável automaticamente?** | parcial (pós-resultado compara bid vs tricks) |
+
+---
+
+### SP02 — Erro de bid (under/over)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP02 |
+| **Nome** | `bid_error_risk` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | bid |
+| **Descrição** | Bid demasiado optimista (over) ou pessimista (under) vs força real da mão. |
+| **Contexto necessário** | Bid declarado; tricks ganhos no fim; estimativa retrospectiva. |
+| **Boa jogada** | Bid próximo da capacidade real ±1. |
+| **Má jogada** | Bid 7 com mão que ganha 3; bid 2 com mão de 6. |
+| **Exemplo prático** | Bid 5, ganhou 2 → under severo (−30 equipa). |
+| **Fonte** | inferência estratégica + regra scoring |
+| **Avaliável automaticamente?** | sim (pós-mão: |tricks−bid|) |
+
+---
+
+### SP04 — Evitar liderar espadas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP04 |
+| **Nome** | `avoid_leading_spades` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | liderança |
+| **Descrição** | Liderar non-spade quando possível para poupar trunfo e controlar quando espadas “quebram”. |
+| **Contexto necessário** | Liderança; `spadesBroken`; cartas legais. |
+| **Boa jogada** | Lead copas baixa com A♠ guardado. |
+| **Má jogada** | Lead A♠ cedo sem necessidade de tricks. |
+| **Exemplo prático** | Espadas não quebradas → lead 2 ouros. |
+| **Fonte** | código (`SpadesPlayStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP05 — Agressão quando abaixo do bid
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP05 |
+| **Nome** | `need_tricks_aggression` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Se tricks equipa < bid equipa, jogar/liderar mais alto para ganhar vazas necessárias. |
+| **Contexto necessário** | `teamTricks`, `teamBid`; trick actual. |
+| **Boa jogada** | Faltam 2 tricks → ganhar com K quando 8 bastava. |
+| **Má jogada** | Descartar baixo estando abaixo do bid com winner disponível. |
+| **Exemplo prático** | Bid 6, ganhos 3 → forçar tricks restantes. |
+| **Fonte** | código (`SpadesPlayStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP06 — Proteger parceiro a ganhar
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP06 |
+| **Nome** | `partner_winning_play_low` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | parceiro |
+| **Descrição** | Se parceiro vai ganhar trick, jogar baixo — não roubar. |
+| **Contexto necessário** | `partnerIsWinning`; cartas legais. |
+| **Boa jogada** | Parceiro ganha com A♠ → jogar 2. |
+| **Má jogada** | Overtrump parceiro sem necessidade de trick extra. |
+| **Exemplo prático** | Parceiro high spade → descarte 3 paus. |
+| **Fonte** | código (`SpadesPlayStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP09 — Evitar ganhar quando bid cumprido
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP09 |
+| **Nome** | `avoid_winning_when_bid_met` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | risco |
+| **Descrição** | Quando equipa já atingiu bid, evitar tricks extra que geram bags. |
+| **Contexto necessário** | teamTricks ≥ teamBid; still playable tricks. |
+| **Boa jogada** | Bid feito → jogar baixo mesmo podendo ganhar. |
+| **Má jogada** | Ganhar trick 8 com bid 6 → bag risk. |
+| **Exemplo prático** | 6/6 tricks → dump highest penalty card safely. |
+| **Fonte** | inferência estratégica (código medium não explicita sempre; parcial em hard) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### SP10 — Gestão de espadas altas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP10 |
+| **Nome** | `spade_honor_management` |
+| **Jogo** | Spades |
+| **Nível** | Medium |
+| **Tipo** | trunfo |
+| **Descrição** | Reservar A/K♠ para tricks necessários; não gastar cedo. |
+| **Contexto necessário** | Tricks needed; spades in hand; trick context. |
+| **Boa jogada** | Guardar A♠ para trick decisivo com bid em risco. |
+| **Má jogada** | A♠ no trick 1 com bid já seguro. |
+| **Exemplo prático** | need_tricks false → não liderar K♠. |
+| **Fonte** | inferência + código (`avoid_leading_spades`, play logic) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+## Hard / Advanced
+
+### SP03 — Nil controlado
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP03 |
+| **Nome** | `nil_bid_discipline` |
+| **Jogo** | Spades |
+| **Nível** | Hard |
+| **Tipo** | bid |
+| **Descrição** | Nil/blind nil só com mão fraca e probabilidade calculada; senão bid normal. |
+| **Contexto necessário** | `nilEnabled`; estimativa 0 tricks; random guard no código. |
+| **Boa jogada** | Nil com mão sem A/K e poucas espadas. |
+| **Má jogada** | Nil com A♠ + A♥. |
+| **Exemplo prático** | Hard: estimate 0 → 30% nil attempt. |
+| **Fonte** | código (`SpadesBidEstimator.ts`) |
+| **Avaliável automaticamente?** | sim (pós-mão nil made/failed) |
+
+---
+
+### SP07 — Ganhar barato (hard)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP07 |
+| **Nome** | `win_cheapest_when_need_tricks` |
+| **Jogo** | Spades |
+| **Nível** | Hard |
+| **Tipo** | regra |
+| **Descrição** | Com need_tricks, vencer com winner mínimo (economia de honras). |
+| **Contexto necessário** | need_tricks; winners in suit/spade. |
+| **Boa jogada** | Bater Q com K, não A. |
+| **Má jogada** | A♠ para trick de 1 ponto quando K♠ bastava. |
+| **Exemplo prático** | Winners 10, J, K → jogar 10 se 10 ganha. |
+| **Fonte** | código (`SpadesPlayStrategy.ts` playHard) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP08 — Cortar barato (hard)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP08 |
+| **Nome** | `cut_low_spade_when_need_tricks` |
+| **Jogo** | Spades |
+| **Nível** | Hard |
+| **Tipo** | trunfo |
+| **Descrição** | Cortar com espadas mais baixa possível quando precisa de trick. |
+| **Contexto necessário** | Void led suit; need_tricks; spades legal. |
+| **Boa jogada** | Cortar com 5♠ não A♠. |
+| **Má jogada** | A♠ overkill. |
+| **Exemplo prático** | Led ♥; void → 6♠ se ganha. |
+| **Fonte** | código (`SpadesPlayStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP11 — Bags e overtricks
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP11 |
+| **Nome** | `bag_overtrick_penalty` |
+| **Jogo** | Spades |
+| **Nível** | Hard |
+| **Tipo** | risco |
+| **Descrição** | Penalizar tricks acima do bid acumulados (bags); evitar overtricks desnecessários. |
+| **Contexto necessário** | teamTricks > teamBid; `bags` counter; score. |
+| **Boa jogada** | Com bid satisfeito, perder trick activamente. |
+| **Má jogada** | +3 overtricks repetidos → −100 bags. |
+| **Exemplo prático** | 7 tricks com bid 5 → 2 bags esta mão. |
+| **Fonte** | regra + inferência (scoring em `SpadesGame`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### SP12 — Long spade bonus bid
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | SP02b / SP12 |
+| **Nome** | `long_spade_bonus` |
+| **Jogo** | Spades |
+| **Nível** | Hard |
+| **Tipo** | bid |
+| **Descrição** | +1 trick esperado se ≥4 espadas na mão (establishment). |
+| **Contexto necessário** | Contagem espadas; fase bid hard. |
+| **Boa jogada** | 4+ espadas → subir bid 1 vs medium. |
+| **Má jogada** | Ignorar comprimento e underbid. |
+| **Exemplo prático** | 5 espadas medianas → bid +1 vs SP01. |
+| **Fonte** | código (`SpadesBidEstimator.ts` estimateHandBidHard) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+# Catálogo Hearts
+
+**Objectivo estratégico:** minimizar pontos (26 por ronda típica); evitar Q♠ e copas; ocasionalmente shoot the moon.
+
+---
+
+## Medium / Base
+
+### H01 — Pontuação de penalização
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H01 |
+| **Nome** | `penalty_score` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | penalização |
+| **Descrição** | Q♠ = 20 pts; cada ♥ = 10 pts — base para todas as decisões. |
+| **Contexto necessário** | Cartas na mão/trick. |
+| **Boa jogada** | Minimizar pontos esperados na vaza. |
+| **Má jogada** | Capturar Q♠ num trick com 4♥. |
+| **Exemplo prático** | Escolher descartar 2♣ vs 5♥. |
+| **Fonte** | código + regra |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H02 — Descartar penalização ao seguir
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H02 |
+| **Nome** | `dump_highest_penalty_when_following` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | descarte |
+| **Descrição** | Ao seguir, descartar carta de **maior** penalização legal (slough). |
+| **Contexto necessário** | Trick em curso; off-suit legal ou forced. |
+| **Boa jogada** | Void ♥ led → descartar Q♠ se legal (cuidado!) ou K♥. |
+| **Má jogada** | Slough 2♣ quando tinhas 8♥. |
+| **Exemplo prático** | Led ♦; tens ♥ e ♣ → jogar ♥ alto se trick já perdido. |
+| **Fonte** | código (`HeartsPlayStrategy.ts` medium) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H03 — Liderar baixa penalização
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H03 |
+| **Nome** | `lead_lowest_penalty` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | liderança |
+| **Descrição** | Liderar carta com menor `penalty_score` entre legais. |
+| **Contexto necessário** | Liderança; hearts broken ou não. |
+| **Boa jogada** | Lead 2♣ com Q♠ na mão. |
+| **Má jogada** | Lead 5♥ cedo com Q♠ exposta. |
+| **Exemplo prático** | Lead 4♦, guardar ♥. |
+| **Fonte** | código (`HeartsPlayStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H05 — Passar piores cartas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H05 |
+| **Nome** | `pass_worst_three` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | descarte |
+| **Descrição** | Pass fase: enviar 3 cartas de maior penalização. |
+| **Contexto necessário** | Fase pass; mão 13 cartas. |
+| **Boa jogada** | Pass Q♠, A♥, K♥. |
+| **Má jogada** | Pass 3 lixo, ficar com Q♠. |
+| **Exemplo prático** | Pass medium sort by penaltyScore. |
+| **Fonte** | código (`HeartsPassStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H07 — Evitar ganhar vaza penalizante
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H07 |
+| **Nome** | `avoid_winning_penalty_trick` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | risco |
+| **Descrição** | Não ganhar trick que contenha ou vá conter ♥/Q♠ desnecessariamente. |
+| **Contexto necessário** | Trick composition; points at stake. |
+| **Boa jogada** | Perder trick com 2♣ quando trick tem ♥. |
+| **Má jogada** | Ganhar trick com A♠ que leva Q♠ + 3♥. |
+| **Exemplo prático** | Q♠ led, tens A♠ → não jogar A se pode slough ♥. |
+| **Fonte** | inferência + regra |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### H08 — Evitar copas cedo
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H08 |
+| **Nome** | `avoid_hearts_early` |
+| **Jogo** | Hearts |
+| **Nível** | Medium |
+| **Tipo** | penalização |
+| **Descrição** | Não liderar ♥ antes de hearts broken salvo necessidade. |
+| **Contexto necessário** | `heartsBroken`; liderança. |
+| **Boa jogada** | Lead ♣ com ♥ na mão. |
+| **Má jogada** | Lead 2♥ primeiro trick (ilegal se not broken). |
+| **Exemplo prático** | Regra motor + H03. |
+| **Fonte** | regra + código |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+## Hard / Advanced
+
+### H04 — Não liderar copas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H04 |
+| **Nome** | `avoid_leading_hearts` |
+| **Jogo** | Hearts |
+| **Nível** | Hard |
+| **Tipo** | liderança |
+| **Descrição** | Hard: se há non-♥ legal, nunca liderar ♥. |
+| **Contexto necessário** | Hard; liderança; pool nonHeartsValid. |
+| **Boa jogada** | Só ♥ na mão → lead ♥ baixa; senão lead ♣/♦. |
+| **Má jogada** | Lead ♥ com ♣ disponível. |
+| **Exemplo prático** | hard playLeading filter. |
+| **Fonte** | código (`HeartsPlayStrategy.ts` hard) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H06 — Pass void espadas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H06 |
+| **Nome** | `pass_void_spades` |
+| **Jogo** | Hearts |
+| **Nível** | Hard |
+| **Tipo** | descarte |
+| **Descrição** | Pass todas espadas (≤3, sem Q♠) para criar void e slough ♥ depois. |
+| **Contexto necessário** | Hard pass; spade count; no Q♠. |
+| **Boa jogada** | Pass 3♠ baixas, ficar void ♠. |
+| **Má jogada** | Pass Q♠ acidentalmente. |
+| **Exemplo prático** | 2♠, 5♠, 9♠ pass + pior ♣. |
+| **Fonte** | código (`HeartsPassStrategy.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### H09 — Detectar shoot the moon
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H09 |
+| **Nome** | `detect_shoot_the_moon` |
+| **Jogo** | Hearts |
+| **Nível** | Hard |
+| **Tipo** | risco |
+| **Descrição** | Detectar oportunidade: mão com muitos ♥ altos + A♠/K♠ para capturar todos os pontos. |
+| **Contexto necessário** | Mão; pontos acumulados adversários; trick number. |
+| **Boa jogada** | Mão moonable → jogar para ganhar ♥ e Q♠. |
+| **Má jogada** | Tentar moon com Q♠ isolada e ♥ baixos. |
+| **Exemplo prático** | A♠, K♠, A♥–5♥ → moon viável. |
+| **Fonte** | inferência estratégica (**não implementado** explicitamente no código) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### H10 — Bloquear shoot the moon
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H10 |
+| **Nome** | `block_shoot_the_moon` |
+| **Jogo** | Hearts |
+| **Nível** | Hard |
+| **Tipo** | risco |
+| **Descrição** | Adversário a acumular ♥: dar pontos baixos cedo ou ganhar trick chave para impedir moon. |
+| **Contexto necessário** | Histórico tricks; ♥ taken por um jogador; Q♠ location. |
+| **Boa jogada** | Slough 10♥ para jogador em moon quando safe. |
+| **Má jogada** | Deixar um jogador levar todos ♥ + Q♠. |
+| **Exemplo prático** | Oponente levou 4♥ seguidos → jogar 2♥ nele. |
+| **Fonte** | inferência estratégica (**não implementado** no código) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### H11 — Evitar Q♠ explicitamente
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | H11 |
+| **Nome** | `avoid_queen_spades` |
+| **Jogo** | Hearts |
+| **Nível** | Hard |
+| **Tipo** | penalização |
+| **Descrição** | Tratar Q♠ como carta a slough cedo ou passar; nunca capturar trick com Q♠ salvo moon. |
+| **Contexto necessário** | Q♠ in hand; trick winners. |
+| **Boa jogada** | Pass Q♠ (H05); slough num trick ♠ led. |
+| **Má jogada** | Ganhar trick com Q♠ + hearts. |
+| **Exemplo prático** | ♠ led, tens Q♠ only → forced; senão pass early. |
+| **Fonte** | regra + código (penaltyScore) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+# Catálogo King
+
+**Objectivo estratégico:** maximizar pontos finais conforme contrato da mão (negativos vs positivos vs festa/leilão).
+
+**Regras principais:** contratos rotativos; penalizações por cartas/jogos; fases auction/festa em King PT.
+
+---
+
+## Medium / Base
+
+### K01 — Descarte consciente de contrato
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K01 |
+| **Nome** | `contract_aware_dump` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | contrato |
+| **Descrição** | Descartar cartas que violam contrato negativo (♥, Q, homens, K♥). |
+| **Contexto necessário** | `king.contract`; trick; cartas legais. |
+| **Boa jogada** | Contrato no_hearts → slough ♥ quando void led. |
+| **Má jogada** | Ganhar trick com K♥ em no_king_hearts. |
+| **Exemplo prático** | no_queens → dump Q♦ quando off-suit. |
+| **Fonte** | código (`KingPlayStrategy.ts` ptNegativeDump) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K02 — Obrigação Rei de Copas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K02 |
+| **Nome** | `must_play_king_hearts` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Jogar K♥ quando regras `mustPlayKingOfHearts` exigem. |
+| **Contexto necessário** | Contrato; led suit; K♥ in hand. |
+| **Boa jogada** | Cumprir obrigação legal K♥. |
+| **Má jogada** | Illegal hold K♥. |
+| **Exemplo prático** | Led ♥, tens K♥ → jogar K♥. |
+| **Fonte** | código + regra |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K04 — Liderança negativa fora de copas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K04 |
+| **Nome** | `negative_avoid_hearts_lead` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | contrato |
+| **Descrição** | Em contratos negativos, liderar fora de ♥ quando possível. |
+| **Contexto necessário** | Modo negativo; liderança. |
+| **Boa jogada** | Lead 2♣ em no_hearts. |
+| **Má jogada** | Lead ♥ arriscando penalização. |
+| **Exemplo prático** | mediumNegativeDump lead branch. |
+| **Fonte** | código |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K05 — no_last_two fase inicial
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K05 |
+| **Nome** | `no_last_two_early_free` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | contrato |
+| **Descrição** | Contrato no_last_two: tricks 0–7 mais livres; 8–9 defesa máxima. |
+| **Contexto necessário** | `king.trickNumber`; contract no_last_two. |
+| **Boa jogada** | Tricks 0–7: jogar normal; tricks 8–9: evitar ganhar. |
+| **Má jogada** | Ganhar trick 8 em no_last_two. |
+| **Exemplo prático** | trickNumber 8 → lowest card always. |
+| **Fonte** | código (`mediumNegativeDump`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K08 — Damas e homens (negativos)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K08 |
+| **Nome** | `avoid_queens_and_men` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | penalização |
+| **Descrição** | Contratos no_queens / no_men: descartar Q e figuras masculinas quando penalizam. |
+| **Contexto necessário** | Contract type; isMen(card). |
+| **Boa jogada** | no_men → slough J/K homens off-suit. |
+| **Má jogada** | Capturar trick com K homem em no_men. |
+| **Exemplo prático** | ptNegativeDump find penalizing card. |
+| **Fonte** | código + regra |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K09 — Maximizar positivos (medium)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K09 |
+| **Nome** | `positive_win_cheapest` |
+| **Jogo** | King |
+| **Nível** | Medium |
+| **Tipo** | contrato |
+| **Descrição** | Modo positivo/festa: ganhar tricks com carta mais barata possível. |
+| **Contexto necessário** | Contrato positivo; trick; winners. |
+| **Boa jogada** | mediumPositiveFollow cheapest winner. |
+| **Má jogada** | A♠ para trick já ganho. |
+| **Exemplo prático** | Festa positiva → K mínimo que bata. |
+| **Fonte** | código (`mediumPositiveFollow`, `chooseKingPtHard`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+## Hard / Advanced
+
+### K03 — Positivo hard económico
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K03 |
+| **Nome** | `positive_win_cheapest_hard` |
+| **Jogo** | King |
+| **Nível** | Hard |
+| **Tipo** | contrato |
+| **Descrição** | Igual K09 com filtro hard em festa positiva. |
+| **Contexto necessário** | Hard; avoid=false; positive contract. |
+| **Boa jogada** | Win with minimum CARD_HIERARCHY winner. |
+| **Má jogada** | Overkill A quando 10 ganha. |
+| **Exemplo prático** | chooseKingPtHard positive branch. |
+| **Fonte** | código |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K06 — Leilão festa (AI)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K06 |
+| **Nome** | `auction_min_bid_or_pass` |
+| **Jogo** | King |
+| **Nível** | Hard |
+| **Tipo** | fase |
+| **Descrição** | Leilão: 35% pass se sem bid; senão min bid to beat ou pass. |
+| **Contexto necessário** | `festaPhase === auction`; KingPtVariantState. |
+| **Boa jogada** | Bid mínimo válido com mão festa razoável. |
+| **Má jogada** | Overbid agressivo sem cartas. |
+| **Exemplo prático** | runOneAiFestaStep auction branch. |
+| **Fonte** | código (`KingAuctionStrategy.ts`) |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### K07 — Fallback festa
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K07 |
+| **Nome** | `festa_fallback_random` |
+| **Jogo** | King |
+| **Nível** | Hard |
+| **Tipo** | fase |
+| **Descrição** | Escolha fallback: 4x3x3 (30%), nulos (40%), no_trump (30%). |
+| **Contexto necessário** | waitingForFallback; AI owner. |
+| **Boa jogada** | Escolha alinhada com pontos adversários (inferência futura). |
+| **Má jogada** | Random sem contexto de scoreboard. |
+| **Exemplo prático** | chooseFallback weighted random. |
+| **Fonte** | código |
+| **Avaliável automaticamente?** | parcial |
+
+---
+
+### K10 — Últimas vazas negativas
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K10 |
+| **Nome** | `last_tricks_defense` |
+| **Jogo** | King |
+| **Nível** | Hard |
+| **Tipo** | contrato |
+| **Descrição** | Em negativos (especial no_last_two tricks 8–9): evitar ganhar a todo custo. |
+| **Contexto necessário** | trickNumber; contract; tricks won player. |
+| **Boa jogada** | Trick 9 no_last_two → lowest always. |
+| **Má jogada** | Ganhar penúltima vaza desnecessária. |
+| **Exemplo prático** | K05 hard enforcement. |
+| **Fonte** | código + regra |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### K11 — Evitar penalizações globais
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | K11 |
+| **Nome** | `avoid_contract_penalties` |
+| **Jogo** | King |
+| **Nível** | Hard |
+| **Tipo** | penalização |
+| **Descrição** | Meta-métrica: soma de penalizações do contrato activo deve ser minimizada. |
+| **Contexto necessário** | Contract; cartas jogadas; score sheet. |
+| **Boa jogada** | Alinhar K01, K08, K10. |
+| **Má jogada** | Violar contrato repetidamente numa mão. |
+| **Exemplo prático** | no_king_hearts → nunca capturar K♥. |
+| **Fonte** | regra + agregação métricas K* |
+| **Avaliável automaticamente?** | sim (pós-mão) |
+
+---
+
+# Métricas transversais reutilizáveis
+
+Métricas de **vazas** aplicáveis a vários jogos (não métricas de ML). Origem Fase 0 G01–G05.
+
+### T01 — `legal_move_only`
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | T01 (G01) |
+| **Nome** | `legal_move_enforcement` |
+| **Jogo** | Transversal |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Decisão deve estar em `getLegalIndices` / `canPlayCard`. |
+| **Contexto** | Adapter + state + playerIndex. |
+| **Boa jogada** | Carta legal. |
+| **Má jogada** | Carta ilegal (rejeitada). |
+| **Exemplo** | Sueca: não cortar quando tem naipe led. |
+| **Fonte** | código (`LegalMoveFilter.ts`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### T02 — `external_response_valid`
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | T02 (G02) |
+| **Nome** | `external_move_validation` |
+| **Jogo** | Sueca (ext.) |
+| **Nível** | Hard |
+| **Tipo** | regra |
+| **Descrição** | Resposta HTTP deve passar validação local antes de jogar. |
+| **Contexto** | Sueca hard; aiClient response. |
+| **Boa jogada** | Aceitar só cartas legais. |
+| **Má jogada** | Jogar carta ilegal do serviço. |
+| **Fonte** | código (`GameBoard.tsx`) |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### T03 — `fallback_first_legal`
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | T03 (G03) |
+| **Nome** | `fallback_first_legal` |
+| **Jogo** | Transversal |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Último recurso: primeira carta que `playCard` aceita. |
+| **Contexto** | Falha AI principal. |
+| **Boa jogada** | Evitar activar fallback (decisão principal OK). |
+| **Má jogada** | Depender sempre de fallback (jogo fraco). |
+| **Fonte** | código (`FallbackMoveSelector.ts`) |
+| **Avaliável automaticamente?** | sim (detectar activação) |
+
+---
+
+### T04 — `win_with_cheapest_winner` (transversal)
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | T04 |
+| **Nome** | `win_with_cheapest_winner` |
+| **Jogo** | Transversal (Sueca, Spades hard, King positivo) |
+| **Nível** | Medium |
+| **Tipo** | regra |
+| **Descrição** | Ao ganhar vaza, usar winner mínimo — padrão partilhado. |
+| **Contexto** | Set of winning cards. |
+| **Boa jogada** | Min rank among winners. |
+| **Má jogada** | Max rank among winners. |
+| **Fonte** | código múltiplo + inferência |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+### T05 — `partner_do_not_overtake`
+
+| Campo | Conteúdo |
+|-------|----------|
+| **ID** | T05 |
+| **Nome** | `partner_do_not_overtake` |
+| **Jogo** | Sueca (S19), Spades (SP06) |
+| **Nível** | Medium |
+| **Tipo** | parceiro |
+| **Descrição** | Parceiro a ganhar → jogar baixo. |
+| **Contexto** | Trick winner is partner. |
+| **Fonte** | código |
+| **Avaliável automaticamente?** | sim |
+
+---
+
+# Dúvidas e assunções
+
+1. **Easy excluído** — S01/S02 e easy random noutros jogos não entram no catálogo Medium/Hard (pedido explícito).
+2. **S07 vs S04** — AI externa hard usa liderança alta; medium TS usa score por naipe — **dois “Hard” incompatíveis** quando HTTP activo.
+3. **H09/H10** — shoot/block moon **não estão no código**; métricas inferidas para Fase 2/implementação futura.
+4. **SP09/SP11** — evitar overtrick/bags parcialmente implícito; medium joga agressivo sem “bid met” explícito.
+5. **King simplified** — catálogo foca King PT (`KingPtGame`); preset simplified partilha subconjunto (K09 simplificado).
+6. **S16** — implementada em Python; TS hard não replica `_aces_seen` explicitamente.
+7. **Avaliação parcial** — métricas de parceiro/sinais requerem protocolo ou inferência de intenção.
+8. **Fase 2 ROADMAP** — documento ROADMAP_AI Fase 2 pede “métricas mínimas Spades/Hearts/King”; este catálogo Fase 1 já as esboça — Fase 2 pode **aprofundar exemplos e thresholds**.
+
+---
+
+# Recomendações para Fase 2
+
+1. **Unificar Sueca Hard** — decidir se path externo adopta S04 ou S07; documentar métricas activas por path.
+2. **Implementar H09/H10** — ou marcar como “métricas alvo” sem código de referência.
+3. **Spades bid met + bags** — formalizar SP09/SP11 no código medium antes do avaliador.
+4. **Tracking uniforme** — `playedCards` ou equivalente em Spades/Hearts para métricas de memória.
+5. **Tabela de prioridade** — Sueca S08, S11, S12, S21 primeiro no avaliador; depois SP06, H01, K01.
+6. **Exemplos JSON** — por métrica, 1 fixture `{state, move, expected: good|bad}` para testes Fase 5.
+7. **Ligar `PlayResponse.reason`** — mapear reasons Python → métricas S08, S12, S16.
+8. **King festa** — expandir K06/K07 com métricas de scoreboard (pontos adversários).
+
+---
+
+## Referências
+
+- [ROADMAP_AI.md](ROADMAP_AI.md)
+- [PHASE0_INVENTORY.md](PHASE0_INVENTORY.md)
+- Código: `frontend/src/ai/games/*`, `sueca-ai/engine/heuristics.py`
+- Regras: `docs/rules/*.md`
+
+---
+
+## Índice rápido de IDs
+
+| Jogo | Medium | Hard |
+|------|--------|------|
+| Sueca | S04, S05, S08, S10, S11, S12, S13, S15 | S06, S07, S09, S14, S16–S22 |
+| Spades | SP01–SP02, SP04–SP06, SP09–SP10 | SP03, SP07–SP08, SP11–SP12 |
+| Hearts | H01–H03, H05, H07–H08 | H04, H06, H09–H11 |
+| King | K01–K02, K04–K05, K08–K09 | K03, K06–K07, K10–K11 |
+| Transversal | T01, T03–T05 | T02 |
+
+

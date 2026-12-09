@@ -1,0 +1,428 @@
+Regras do KING — Variante Portuguesa Clássica do Autor
+Documento consolidado em PT-PT, baseado na variante portuguesa clássica jogada pelo autor. Esta versão preserva a nomenclatura tradicional/tasqueira, mas formaliza as regras para implementação em app/engine.
+──────────────────────────────────────────────────
+1. Enquadramento
+O King é um jogo de vazas para 4 jogadores, jogado com baralho francês de 52 cartas, sem jokers.
+Cada jogador recebe 13 cartas.
+A partida completa tem:
+●	10 jogos
+○	6 jogos negativos
+○	4 jogos positivos, também chamados festas
+●	Total negativo: -1300 pontos
+●	Total positivo: +1300 pontos
+●	Soma final global: 0 pontos
+A soma de todos os jogadores, no final da partida, deve ser sempre zero.
+──────────────────────────────────────────────────
+2. Hierarquia das cartas
+A ordem das cartas, da mais alta para a mais baixa, é:
+Ás > Rei > Dama > Valete > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3 > 2
+Não há empates, porque cada carta existe uma única vez.
+──────────────────────────────────────────────────
+ 
+3. Terminologia
+Termo formal	Termo de mesa / tasqueiro	Significado
+Jogo	Ronda	Cada uma das 10 partes da partida
+Vaza	Fazer vaza	Conjunto de 4 cartas jogadas, uma por jogador
+Mão	Cartas na mão	As 13 cartas de cada jogador
+Dealer	Quem dá cartas	Jogador que distribui
+Beneficiário	Dono da festa	Jogador que recebe o benefício num jogo positivo
+Festa	Positivo	Cada um dos 4 jogos positivos
+Leilão	Ofertas	Fase em que os outros 3 jogadores oferecem vazas
+Contrato	Acordo	Acordo final entre beneficiário e vencedor do leilão
+Nulos	Ir para negativos	Festa jogada em modo negativo
+Trunfo	Naipe mandante	Naipe que bate os outros
+Sem trunfo	A seco	Jogo sem naipe de trunfo
+Nota: o documento usa os termos formais, mas mantém os termos tradicionais quando ajudam a perceber o jogo.
+──────────────────────────────────────────────────
+4. Distribuição e ordem inicial
+Antes da primeira partida, decide-se a ordem através da viragem de cartas:
+1.	As cartas são distribuídas uma a uma, viradas para cima.
+2.	O jogador a quem sair o Rei de Copas será o primeiro beneficiário, ou seja, o dono da primeira festa.
+3.	Como antes das festas existem 6 jogos negativos, a ordem inicial é ajustada para que, após esses 6 jogos, o jogador que recebeu o Rei de Copas seja efectivamente o primeiro beneficiário.
+Isto significa que o primeiro jogo negativo começa no jogador oposto ao jogador a quem saiu o Rei de Copas, garantindo que a rotação chega correctamente ao primeiro beneficiário.
+──────────────────────────────────────────────────
+5. Dealer, beneficiário e primeiro jogador
+Há três papéis importantes:
+Dealer
+É o jogador que dá cartas.
+O dealer participa sempre no jogo.
+Beneficiário
+É o jogador que recebe o benefício nos jogos positivos.
+O beneficiário está imediatamente depois do dealer.
+Primeiro jogador
+É quem abre a primeira vaza do jogo.
+Nos negativos, o primeiro jogador segue a rotação normal.
+Nos positivos, o primeiro jogador pode ser escolhido pelo beneficiário ou por quem comprar a festa no leilão.
+──────────────────────────────────────────────────
+6. Regras gerais de vazas
+Em cada vaza:
+4.	O primeiro jogador puxa um naipe.
+5.	Os outros jogadores devem assistir ao naipe, se tiverem cartas desse naipe.
+6.	Se não tiverem o naipe puxado, podem baldar qualquer carta, salvo regras especiais.
+7.	Ganha a vaza:
+○	a carta mais alta do naipe puxado, se não houver trunfo;
+○	o trunfo mais alto, se houver trunfo em jogo.
+Nos jogos com trunfo:
+●	não é obrigatório cortar;
+●	não é obrigatório cortar por cima;
+●	só ganha o trunfo se for jogado legalmente por quem não tinha o naipe puxado, ou se o naipe puxado for o próprio trunfo.
+Nota comparativa: ao contrário da Espadinha, no King não há obrigação de cortar por cima.
+──────────────────────────────────────────────────
+7. Regras especiais das Copas
+Não se pode puxar Copas enquanto o jogador tiver cartas de outro naipe.
+Isto aplica-se:
+●	ao jogo de Não Fazer Copas;
+●	ao jogo de Não Fazer o King;
+●	ao King Sintético;
+●	e a qualquer situação onde esta restrição seja relevante.
+Excepção: se o jogador só tiver Copas, pode puxar Copas.
+──────────────────────────────────────────────────
+8. Obrigação de jogar o King
+No jogo de Não Fazer o King, e também no King Sintético, o jogador que tiver o Rei de Copas é obrigado a jogá-lo na primeira oportunidade legal.
+Ou seja:
+●	se não conseguir assistir ao naipe puxado;
+●	e tiver o Rei de Copas;
+●	deve jogá-lo.
+Não pode escolher livremente o receptor do King se já tiver uma oportunidade legal de o largar.
+──────────────────────────────────────────────────
+ 
+Parte I — Jogos Negativos
+9. Estrutura dos negativos
+Os 6 jogos negativos são:
+Ordem	Jogo	Pontuação
+1	Não Fazer Vazas	20 pontos por vaza
+2	Não Fazer Copas	20 pontos por Copa
+3	Não Fazer Damas	50 pontos por Dama
+4	Não Fazer Homens	30 pontos por Rei ou Valete
+5	Não Fazer o King	160 pontos pelo Rei de Copas
+6	Não Fazer as Duas Últimas	90 pontos por cada uma das duas últimas vazas
+Total negativo: 1300 pontos
+──────────────────────────────────────────────────
+10. Não Fazer Vazas
+Objectivo: fazer o menor número possível de vazas.
+Cada vaza feita vale:
+●	-20 pontos
+Total da ronda:
+●	13 vazas × 20 = -260 pontos
+──────────────────────────────────────────────────
+11. Não Fazer Copas
+Objectivo: evitar receber cartas de Copas nas vazas.
+Cada carta de Copas recebida vale:
+●	-20 pontos
+Total da ronda:
+●	13 Copas × 20 = -260 pontos
+Regra especial:
+●	não se pode puxar Copas enquanto houver outro naipe na mão.
+──────────────────────────────────────────────────
+12. Não Fazer Damas
+Objectivo: evitar receber Damas.
+Cada Dama recebida vale:
+●	-50 pontos
+Total da ronda:
+●	4 Damas × 50 = -200 pontos
+──────────────────────────────────────────────────
+13. Não Fazer Homens
+Objectivo: evitar receber Reis e Valetes.
+Cada Homem vale:
+●	Rei = -30 pontos
+●	Valete = -30 pontos
+Total da ronda:
+●	8 Homens × 30 = -240 pontos
+Nesta variante, “Homens” significa apenas Reis e Valetes.
+──────────────────────────────────────────────────
+14. Não Fazer o King
+Objectivo: evitar receber o Rei de Copas.
+O Rei de Copas vale:
+●	-160 pontos
+Regras especiais:
+●	não se pode puxar Copas enquanto houver outro naipe;
+●	quem tiver o Rei de Copas é obrigado a jogá-lo na primeira oportunidade legal.
+──────────────────────────────────────────────────
+15. Não Fazer as Duas Últimas
+Objectivo: evitar fazer as duas últimas vazas do jogo.
+Cada uma das duas últimas vazas vale:
+●	-90 pontos
+Total da ronda:
+●	2 × 90 = -180 pontos
+Se o mesmo jogador fizer as duas últimas, perde:
+●	-180 pontos
+──────────────────────────────────────────────────
+Parte II — Positivos / Festas
+16. Estrutura das festas
+Depois dos 6 negativos jogam-se 4 jogos positivos.
+Cada jogador tem direito a uma festa.
+Cada festa distribui sempre:
+●	+325 pontos
+Total das quatro festas:
+●	4 × 325 = +1300 pontos
+──────────────────────────────────────────────────
+17. O que é uma festa
+A festa é o jogo positivo em que um jogador recebe o benefício.
+O beneficiário pode:
+●	jogar positivo;
+●	jogar nulos;
+●	aceitar ofertas;
+●	vender a festa;
+●	fazer 4x3x3, quando permitido;
+●	escolher trunfo ou sem trunfo, se mantiver o benefício;
+●	escolher quem começa, se mantiver o benefício.
+A festa é o momento onde se pode dar a volta ao jogo.
+──────────────────────────────────────────────────
+18. Positivo normal
+Num positivo normal:
+●	cada vaza feita vale +25 pontos;
+●	13 vazas × 25 = +325 pontos.
+Pode ser jogado:
+●	com trunfo;
+●	sem trunfo.
+Se for sem trunfo:
+●	ganha a carta mais alta do naipe puxado;
+●	não há cortes.
+──────────────────────────────────────────────────
+19. Nulos / Ir para negativos
+Nulos são uma festa jogada em modo negativo.
+Não devem ser confundidos com os 6 jogos negativos iniciais.
+Nos nulos:
+●	cada jogador começa com +325 pontos;
+●	cada vaza feita vale -75 pontos.
+Exemplos:
+Vazas feitas	Pontuação
+0	+325
+1	+250
+2	+175
+3	+100
+4	+25
+5	-50
+13	-650
+A soma da ronda continua a ser:
+●	4 × 325 - 13 × 75 = +325 pontos
+Nulos são sempre sem trunfo.
+──────────────────────────────────────────────────
+Parte III — Leilão
+20. Abertura da festa
+O beneficiário não joga imediatamente sem leilão.
+A festa passa primeiro por uma fase de ofertas.
+Se todos passarem ou se as ofertas forem fracas, o beneficiário decide o que fazer.
+──────────────────────────────────────────────────
+21. Quem participa no leilão
+Participam no leilão apenas os outros 3 jogadores.
+O beneficiário recebe as ofertas, mas não licita contra os outros.
+──────────────────────────────────────────────────
+22. Ordem das ofertas
+As ofertas seguem a ordem normal da mesa.
+O jogador a seguir ao beneficiário tem preferência sobre os seguintes.
+A preferência é sequencial:
+8.	primeiro ofertante tem preferência sobre segundo e terceiro;
+9.	segundo ofertante tem preferência sobre terceiro.
+──────────────────────────────────────────────────
+23. Tipos de ofertas
+Há dois tipos de ofertas:
+Ofertas positivas
+O jogador oferece vazas positivas ao beneficiário.
+Exemplo:
+●	“dou 5”
+Significa que o beneficiário recebe 5 vazas positivas, independentemente do que aconteça depois.
+Ofertas negativas / nulos
+O jogador oferece vazas negativas.
+Exemplo:
+●	“dou 2 nulos”
+Significa que há uma transferência contabilística entre beneficiário e leiloado, ajustando o valor inicial da ronda.
+──────────────────────────────────────────────────
+24. Equivalência entre positivas e nulos
+A equivalência é:
+●	3 vazas positivas = 1 nulo
+Porque:
+●	3 × 25 = 75
+●	1 nulo = 75
+A ordem de força das ofertas pode ser entendida assim:
+●	1 positiva
+●	2 positivas
+●	3 positivas
+●	1 nulo
+●	4 positivas
+●	5 positivas
+●	6 positivas
+●	2 nulos
+●	7 positivas
+●	8 positivas
+●	3 nulos
+●	4 nulos
+Mais de 4 nulos não faz sentido prático, porque o jogador começaria a ronda já negativo.
+──────────────────────────────────────────────────
+25. Preferência
+A preferência pode converter o tipo de oferta, desde que respeite ou supere o valor equivalente.
+Exemplo:
+●	um jogador oferece 1 nulo;
+●	um jogador com preferência pode responder com 3 positivas.
+Nesta variante, a preferência não está limitada a copiar exactamente o mesmo tipo de oferta.
+──────────────────────────────────────────────────
+26. Aceitação e contrato
+Quando sobra apenas um vencedor do leilão, a negociação passa a ser entre:
+●	beneficiário;
+●	vencedor do leilão.
+O beneficiário pode:
+●	aceitar;
+●	recusar;
+●	negociar subida;
+●	declarar “8 ou nulos”.
+Ao aceitar, forma-se um contrato.
+──────────────────────────────────────────────────
+27. “8 ou nulos”
+O beneficiário pode dizer:
+“8 ou nulos”
+Isto obriga o adversário a oferecer 8 vazas positivas se quiser comprar a festa.
+Se o adversário oferecer 8, o beneficiário é obrigado a aceitar.
+Este é o único caso em que o beneficiário é obrigado a vender a festa.
+Se o adversário não oferecer 8, o beneficiário mantém o benefício e decide o que fazer:
+●	pode ir para nulos;
+●	pode jogar sem trunfo;
+●	pode escolher trunfo;
+●	pode decidir a melhor opção para si.
+──────────────────────────────────────────────────
+28. Direitos de quem fica com o benefício
+Quem fica com o benefício, seja o beneficiário original ou o vencedor do leilão, escolhe:
+●	se joga positivo ou nulos;
+●	se joga com trunfo ou sem trunfo, nos positivos;
+●	qual é o trunfo, se houver;
+●	quem abre a primeira vaza.
+Pode escolher qualquer jogador para começar.
+Normalmente escolhe começar ou terminar, mas pode escolher outro jogador.
+──────────────────────────────────────────────────
+29. Pagamento de ofertas positivas
+Exemplo:
+●	Norte compra a festa oferecendo 5 vazas positivas ao beneficiário.
+●	Norte só faz 3 vazas.
+●	O beneficiário recebe sempre 5 vazas.
+●	Norte recebe uma penalização equivalente às 2 vazas que falhou.
+Isto preserva a matemática da ronda.
+Sem penalização, seriam contabilizadas mais vazas do que as 13 existentes.
+Logo:
+●	o beneficiário recebe sempre o contratado;
+●	o leiloado assume o diferencial;
+●	o ajuste mantém a soma correcta.
+──────────────────────────────────────────────────
+30. Pagamento de ofertas negativas
+Exemplo:
+●	um jogador oferece 2 nulos;
+●	em termos de pontos, isso equivale a 2 × 75 = 150 pontos.
+A contabilização pode ser feita:
+●	no início da ronda;
+●	ou no final.
+O resultado deve ser exactamente o mesmo.
+Exemplo de arranque:
+●	beneficiário começa com +475;
+●	leiloado começa com +175.
+A ronda continua a preservar o total de +325 pontos.
+──────────────────────────────────────────────────
+31. 4x3x3
+O 4x3x3 é uma saída de segurança.
+Significa:
+●	4 vazas para o beneficiário;
+●	3 vazas para cada um dos outros jogadores.
+Total:
+●	4 + 3 + 3 + 3 = 13 vazas
+●	13 × 25 = 325 pontos
+O beneficiário pode fazer 4x3x3 quando o leilão falha ou quando as ofertas não chegam a 4 positivas.
+Se houver oferta de 4 vazas ou superior, o beneficiário já não pode fazer 4x3x3.
+──────────────────────────────────────────────────
+Parte IV — Scoring
+32. Invariantes matemáticos
+A engine deve preservar sempre:
+●	total dos negativos = -1300;
+●	total dos positivos = +1300;
+●	soma final global = 0;
+●	cada jogo positivo = +325;
+●	cada jogo negativo tem total fixo.
+──────────────────────────────────────────────────
+33. Tabela de pontuação
+A app deve mostrar:
+●	pontuação acumulada global;
+●	pontuação da ronda actual;
+●	breakdown por tipo de ponto;
+●	histórico dos jogos;
+●	estatísticas por jogador.
+Exemplos de breakdown:
+●	vazas feitas;
+●	Copas recebidas;
+●	Damas recebidas;
+●	Homens recebidos;
+●	King recebido;
+●	últimas vazas;
+●	contratos cumpridos/falhados;
+●	nulos feitos;
+●	festas vendidas.
+──────────────────────────────────────────────────
+Parte V — King Sintético
+34. O que é o King Sintético
+O King Sintético é uma variante mais curta e mais densa.
+Em vez de 6 jogos negativos separados, joga-se apenas 1 jogo negativo onde todos os negativos contam ao mesmo tempo.
+A partida passa a ter:
+●	1 jogo negativo sintético;
+●	4 festas;
+●	total de 5 jogos.
+──────────────────────────────────────────────────
+35. Pontuação no King Sintético
+Mantêm-se exactamente os mesmos valores:
+Evento	Pontos
+Cada vaza	-20
+Cada Copa	-20
+Cada Dama	-50
+Cada Homem	-30
+Rei de Copas	-160
+Cada uma das duas últimas vazas	-90
+Total negativo continua a ser:
+●	-1300 pontos
+──────────────────────────────────────────────────
+36. Acumulação de penalizações
+No King Sintético, tudo acumula.
+Exemplo:
+Uma vaza pode conter:
+●	Copas;
+●	Damas;
+●	Homens;
+●	Rei de Copas;
+●	e ainda ser uma das duas últimas.
+Todos os pontos negativos correspondentes contam em simultâneo.
+──────────────────────────────────────────────────
+37. Regras especiais no King Sintético
+Mantêm-se:
+●	obrigação de assistir ao naipe;
+●	proibição de puxar Copas enquanto houver outro naipe;
+●	obrigação de jogar o Rei de Copas na primeira oportunidade legal;
+●	contagem das duas últimas vazas;
+●	ausência de trunfo no negativo.
+As festas do King Sintético são iguais às festas do King clássico.
+──────────────────────────────────────────────────
+Parte VI — Notas comparativas
+38. Comparação com Sueca
+Tal como na Sueca:
+●	há vazas;
+●	há obrigação de assistir ao naipe;
+●	pode haver trunfo nos positivos.
+Mas ao contrário da Sueca:
+●	não há parceiros;
+●	o sistema de pontuação é por contratos e objectivos;
+●	há jogos negativos;
+●	o leilão é central.
+──────────────────────────────────────────────────
+39. Comparação com Espadinha
+Na Espadinha, pode haver obrigação de cortar por cima.
+No King desta variante:
+●	não és obrigado a cortar;
+●	não és obrigado a cortar por cima.
+──────────────────────────────────────────────────
+40. Comparação com Hearts
+O jogo de Não Fazer Copas lembra Hearts.
+Mas o King é mais amplo:
+●	tem 6 negativos diferentes;
+●	tem positivos;
+●	tem festas;
+●	tem leilão;
+●	tem contratos;
+●	tem equilíbrio matemático zero-sum.
+──────────────────────────────────────────────────
+Parte VII — Identidade da variante
+Este documento não pretende definir uma regra universal mundial do King.
+Define:
+As regras da variante portuguesa clássica jogada pelo autor.
+É uma versão com base familiar, universitária e portuguesa, preservando tanto a estrutura matemática como a linguagem tradicional de mesa.

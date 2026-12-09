@@ -1,0 +1,184 @@
+King — perguntas de validação extensiva
+
+A. Princípio geral
+1. O King deve ser tratado como um jogo de contratos, ou seja: a métrica principal muda conforme o contrato activo?
+sim
+2. A AI Medium deve primeiro perceber o contrato e só depois decidir carta?
+sim
+3. A AI Hard deve prever consequências a várias vazas, como na Sueca/Hearts?
+sim
+4. No King, concordas que uma “boa jogada” pode ser totalmente oposta conforme o contrato?
+Exemplo: ganhar vaza é bom num positivo, péssimo em “não fazer vazas”.
+sim
+
+
+B. Contratos negativos — visão geral
+5.Nos negativos, a regra base é sempre: evitar ganhar o que penaliza, certo?
+sim
+6.Medium deve jogar de forma defensiva e simples: evitar penalização imediata?
+sim
+7.Hard deve jogar preventivamente: evitar ficar preso mais tarde com cartas perigosas?
+sim
+8.Nos negativos, é melhor perder uma vaza cedo com uma carta alta perigosa do que guardar essa carta e ser obrigado a ganhar mais tarde?
+sim
+9.Tal como em Hearts, existe o conceito de não ficar com “meninos” na mão?
+sim
+
+
+C. Não fazer vazas
+10. Em “não fazer vazas”, Medium deve evitar ganhar qualquer vaza, mesmo que a vaza não tenha cartas especiais?
+sim
+11. Se for obrigado a ganhar, deve ganhar com a carta mais alta perigosa para se libertar dela?
+sim
+12. Hard deve tentar perceber quem está a ficar sem naipes para evitar ser apanhado?
+sim
+13. Abrir com carta baixa é quase sempre melhor?
+não, se tiveres às seco, despachas logo o às (ou qualquer carta)
+14. Ou às vezes abrir com carta alta seca é bom para descarregar perigo?
+sim
+
+
+D. Não fazer Copas
+15. Aqui a lógica é parecida com Hearts: evitar ganhar vazas com copas?
+sim
+16. Medium deve evitar liderar copas se houver alternativa?
+sim, mas no caso do king, o jogador só pode puxar a copas se for esse o único naipe na mão
+17. Hard deve tentar ficar void em copas ou noutro naipe para descartar copas?
+sim
+18. Se uma vaza de copas é inevitável, deve tentar ganhar com carta alta perigosa para limpar a mão?
+sim
+19. A AI deve contar quantas copas já saíram?
+sim, mas no king todas as cartas de pontos ficam visíveis, não as vazas, mas por exemplo, alguém apanha o 8 de copas, esse 8 fica visível ao lado desse jogador, mantendo fechadas as outras cartas da vazas.
+portanto nas copas do king, contar cartas, é contar todas as cartas, não só as copas, porque essas estão visíveis, o mesmo acontece com o não fazer homens, ou não fazer damas, em que as cartas apanhadas têm que ficar visíveis 
+
+E. Não fazer Damas
+20. As Damas devem ser tratadas como cartas perigosas principais?
+sim, em cada jogo do king, o foco principal muda, 
+21. Medium deve tentar descartar Damas sempre que estiver baldo ao naipe?
+sim
+22. Hard deve tentar forçar adversários a ficar com Damas?
+sim
+23. Se tiver várias Damas, deve livrar-se primeiro das mais altas/mais difíceis de descarregar?
+exacto, calcular probabilidades
+24. Deve evitar ganhar uma vaza onde caiu uma Dama, mesmo que a vaza pareça pequena?
+sim, no king, nos negativos, só interessa o "não fazer", o que implica não fazer vazas, copas, homens, damas, king e duas últimas
+as outras cartas não interessam no panorama final, só servem para decidir quem ganha/perde a vaza, 
+
+F. Não fazer Homens
+25. Confirmando: “Homens” são Reis e Valetes, certo?
+certo
+26. Medium deve tratar Reis e Valetes como penalização a evitar?
+sim
+27. Deve descartar Homens quando estiver baldo?
+sim
+28. Hard deve distinguir Rei mais perigoso do Valete, ou ambos são iguais em risco?
+rei é o mais perigoso, pois só tem às a cima, já o valete tem às, rei e dama
+29. Deve evitar abrir com Homem, salvo carta seca/estratégia?
+certo
+
+G. Não fazer King / Rei de Copas
+3O. Rei de Copas é sempre a carta crítica máxima neste contrato?
+sim
+31. Quem tem o Rei de Copas deve tentar descartá-lo assim que for seguro?
+é obrigado, nã há escolha
+32. Ou deve guardá-lo até conseguir metê-lo numa vaza que outro jogador ganhe?
+não pode
+33. Os outros jogadores devem tentar “caçar” o Rei de Copas?
+sempre
+34. Medium deve simplesmente evitar ganhar a vaza onde o Rei aparece?
+isso e contar cartas
+35. Hard deve contar copas e prever quando o Rei vai ser obrigado a sair?
+e ainda forçar a saída do rei para os adversários usando calculo de probabilidades, mas isto tem que ser transversal às AIs em HARD
+
+H. Não fazer últimas vazas
+36. Nas primeiras vazas, pode jogar mais livremente?
+sim, mas pensando em guardar só dois e três, ou tentando ficar com naipes únicos, 
+37. A prioridade máxima só começa perto das últimas duas vazas?
+a décima primeira também é crucial, porque é nessa vaza que se decide quem vai começar a jogar na 12 jogada
+38. Medium deve guardar cartas baixas para o fim?
+sim
+39. Hard deve planear desde cedo para não ficar com cartas altas no fim?
+sim
+40. Ganhar uma vaza cedo para controlar a mão pode ser aceitável?
+muito aceitavel
+
+I. Positivos
+41. Nos positivos, a lógica aproxima-se de Sueca/Spades: ganhar vazas/pontos?
+sim, neste caso cada vaza vale 25 pointos
+42. Medium deve ganhar com a carta mais baixa que chega?
+sim
+43. Hard deve tentar criar sequência/streak de vazas?
+sim
+44. Deve contar trunfos/cartas altas como na Sueca?
+sim
+45. Deve evitar gastar cartas altas se a vaza já está ganha?
+sim
+
+J. Festa / Leilão
+46. A festa deve ser tratada como fase estratégica separada?
+sim, é nos leilões que se decide o jogo, por exemplo, quando um jogador fez muitos pontos negativos, vai tentar sempre ir para nulos, a não ser que seja mau ir para nulos, porque em nulos as vazas valem -75 pontos.
+é normal nesta fase, o dono da festa pedir 8 ou nulos, e ás vezes mesmo que não cumprindo a oferta de oito, perde-se menos pontos do que fazer 7 ou 8 para nulos
+
+47. Medium deve escolher contratos de forma conservadora? 
+depende, se estiver atras no marcador, deve jogar agressivo
+48. Hard deve escolher contrato com base na mão, pontuação e risco dos adversários? 
+e probabilidade de ganhar consoante o trunfo ou nulos
+49. No leilão, é melhor ganhar por lance mínimo ou subir agressivamente quando a mão é muito forte?
+again, depende do interesse, a melhor aposta é a lei das probabilidades
+50. A AI deve avaliar se compensa bloquear outro jogador no leilão?
+sim, sempre
+
+K. Nulos
+51. Nos nulos, a lógica é parecida com “não fazer vazas”?
+sim
+52. Medium deve evitar qualquer vaza?
+sim
+53. Hard deve tentar criar voids e descarregar cartas perigosas?
+sim
+54. Cartas altas secas são perigos máximos?
+sim
+55. Deve contar cartas baixas restantes para saber se ainda consegue perder?
+sim
+
+L. Memória Medium vs Hard
+56. Medium deve guardar apenas cartas perigosas por contrato?
+sim
+57. Hard deve guardar todas as cartas jogadas?
+sim
+58. Hard deve inferir quem está void em cada naipe?
+sim
+59. Hard deve prever quem está carregado de cartas perigosas?
+sim
+60. Hard deve avaliar consequências a 2/3 vazas?
+sim
+
+M. Métricas comuns herdadas
+61. “Ganhar barato” aplica-se só quando ganhar é desejável, certo?
+sim
+62. “Jogar baixo” aplica-se quando queremos perder ou evitar penalização?
+em ambos
+63. “Limpar carta alta” aplica-se quando a vaza já é inevitavelmente nossa ou quando a carta alta é perigosa?
+em ambos, se a vaza é certa, descartamos sempre a que nos pode prejudicar mais, que às vezes pode não ser a mais alta,
+imagina que tens um às e um 10, de naipes diferentes, o às é único e ninguém mais tem, mas o dez ainda alguém tem um nove. neste caso a carta mais "alta" é o 10, porque o às comporta-se como se de um duque se tratasse
+64. “Criar corte/void” é métrica Hard importante no King?
+sim, sempre
+65. O King deve reutilizar métricas de Hearts para negativos e métricas de Sueca/Spades para positivos?
+sim, mas o king tem regras especificas, e nenhuma métrica se pode sobrepor a isso
+
+N. Classificação final
+66. Para King, a avaliação deve ser sempre por contrato, não global?
+sim
+67. Uma jogada deve poder ser classificada como:
+	boa / média / má
+sim
+68. E também com razão curta tipo:
+	má porque guardou Rei de Copas sem necessidade
+	boa porque descartou Dama numa vaza perdida
+	média porque evitou penalização imediata mas ficou com carta alta perigosa
+sim
+69. Queres que King Medium seja “sobreviver ao contrato actual”?
+sim
+70. E King Hard seja “planear o contrato actual + preparar consequências futuras”?
+sim
+
+REGRAS KING em anexo

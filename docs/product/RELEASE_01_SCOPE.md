@@ -11,7 +11,7 @@ Android / Google Play; quatro jogos solo (Sueca, Hearts, Spades, King); PT e EN;
 | ID | Requisito | Evidência proposta de aceitação |
 |---|---|---|
 | R01 | Quatro jogos, regras de referência, pontuação e fim de partida correctos | Contratos de regras e partidas completas observadas para cada jogo; King conforme regras do autor. |
-| R02 | Fácil, Médio, Difícil; IA local sem informação privada alheia | Auditoria das entradas de decisão, testes de isolamento, torneios automatizados, estatística e avaliação humana; limiares por definir. |
+| R02 | Fácil, Médio, Difícil; IA local, competente e sem informação privada alheia. O nível Especialista fica fora desta release. | Auditoria das entradas de decisão, testes de isolamento, torneios automatizados, estatística e avaliação humana; limiares por definir com o autor, sem número inventado. Uma jogada apenas legal não satisfaz o requisito. |
 | R03 | Offline integral, sem conta | Instalação com assets locais; arranque, jogos completos, persistência e retoma com rede desactivada. |
 | R04 | Interface coerente; portrait prioritário, landscape funcional; adaptação a tablet/desktop | Capturas e observação real de estados, orientações e tamanhos; sem bloqueio arbitrário de acesso. |
 | R05 | Primeiro toque selecciona, segundo joga; pausa manual | Testes de selecção, mudança de selecção, jogada legal/ilegal, pausa e retoma; sem jogadas involuntárias. |

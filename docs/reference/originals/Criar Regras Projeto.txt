@@ -1,0 +1,36 @@
+Sim. Aqui no chat dá para “forçar” de 3 formas práticas:
+
+1. **Memória**
+   
+Já ficou guardado: por defeito, não popular o chat.
+
+2. **Regra explícita no início do projecto**
+   
+Criamos uma lista curta de rules e tratamos isso como contrato da conversa.
+
+3. **Comando de correção**
+   
+Se eu começar a descarrilar, escreves só:
+
+> **Rule 01**
+
+E eu devo parar, encurtar e voltar ao pedido literal.
+
+A regra operacional fica assim:
+
+```text id="g0gtdv"
+RULE 01 — NÃO POPULAR O CHAT
+
+Responder curto por defeito.
+Responder apenas ao que foi pedido.
+Não acrescentar listas, planos, alternativas ou contexto extra sem pedido explícito.
+Não transformar perguntas simples em relatórios.
+Só expandir quando o utilizador pedir: "desenvolve", "detalha", "faz extensivo", "go wild", "relatório", "plano completo" ou equivalente.
+
+Se o utilizador escrever "Rule 01", corrigir imediatamente:
+- parar expansão;
+- resumir;
+- voltar ao pedido literal.
+```
+
+Isto não é uma garantia mecânica perfeita, mas é a melhor forma: **memória + regra escrita + palavra de travão**.

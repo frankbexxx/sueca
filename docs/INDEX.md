@@ -1,6 +1,6 @@
 # SUECÃO — Índice documental
 
-**Data:** 2026-12-08. Mapa de leitura. Não apaga nem move documentos existentes.
+**Data:** 2026-12-09. Mapa de leitura. Não apaga nem move documentos existentes. A sequência F2–F7 foi actualizada nesta data; a resolução de 2026-12-07 mantém-se no fundo e muda de fase onde R1 o exige.
 
 Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 
@@ -14,6 +14,8 @@ Começar pela documentação estratégica activa. As dez contradições revistas
 | [../AGENTS.md](../AGENTS.md) | Regras persistentes dos agentes |
 | [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) | Estrutura de fases da Release 01 |
 | [STATUS.md](STATUS.md) | Estado actual do projecto |
+| [audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md](audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md) | Fecho de F1: inventário, prioridades, arquitectura e decisões R1–R5 |
+| [reference/originals/](reference/originals/) | Seis originais preservados, sem alteração de nome nem de conteúdo |
 
 `DEVELOPMENT_RULES.md` não substitui automaticamente regras mais antigas do repositório, de `.github/` ou de `docs/ai/`.
 
@@ -109,7 +111,7 @@ Os modelos [PRIVACY_POLICY_TEMPLATE.md](PRIVACY_POLICY_TEMPLATE.md) e [TERMS_OF_
 
 | ID | Decisão documental | Implementação futura | Validação pendente |
 |----|--------------------|----------------------|--------------------|
-| 01 Landscape | Landscape funcional no smartphone. O bloqueio artificial sai durante F2. | Sim, em F2. O código não muda nesta consolidação. | Sim, até o landscape funcional ser observado. |
+| 01 Landscape | Landscape funcional no smartphone. O bloqueio artificial sai durante a fase de geometria. | Sim, em F4, desde 2026-12-09. O código não muda nesta consolidação. | Sim, até o landscape funcional ser observado. |
 | 02 Roadmap | `plan/RELEASE_01_ROADMAP.md` é o roadmap activo. Os anteriores são históricos. | Não. | Não. |
 | 03 README e prompts | As prioridades actuais estão no README. P5, P6 e a ordem antiga ficam históricos ou adiados, com o conteúdo técnico preservado. | Não, nesta fase. | Não. |
 | 04 Multiplayer | Entrada visível e indisponível, com a indicação «Brevemente». Sem autenticação nem ligações na Release 01. | Sim. O soft-hide antigo não é a postura desta release. | Sim, até a entrada ser observada nesses termos. |
@@ -118,4 +120,4 @@ Os modelos [PRIVACY_POLICY_TEMPLATE.md](PRIVACY_POLICY_TEMPLATE.md) e [TERMS_OF_
 | 07 Instantâneo Git | A secção 5 de `RELEASE_01_SCOPE.md` permanece como registo histórico. `STATUS.md` é o estado actual. | Não. | Não. |
 | 08 PostgreSQL | Preservado. Não se elimina nem se classifica como obsoleto sem evidência. | Não. | Uma classificação futura exige prova. |
 | 09 Session is full | Investigação adiada para a futura fase multiplayer. | Sim, fora da Release 01. | Sim, quando essa fase existir. |
-| 10 IA remota | A Release 01 usa IA exclusivamente local. O serviço remoto existente mantém-se. | Sim, durante F3. | Sim, até se provar que o jogo não depende do serviço. |
+| 10 IA remota | A Release 01 usa IA exclusivamente local e competente. O serviço remoto existente mantém-se e não é obrigatório. | Sim, durante F5, desde 2026-12-09. | Sim, até se provar que o jogo não depende do serviço. |
