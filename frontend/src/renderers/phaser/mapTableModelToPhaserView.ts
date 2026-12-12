@@ -117,6 +117,8 @@ export interface PhaserTableViewModel {
   /** Seat index that won the last completed trick (presentation). */
   lastTrickWinner: number | null;
   interactionEnabled: boolean;
+  /** Manual pause only. Auto-pause does not set this. */
+  manualPause: boolean;
   /** Hearts pass: tap toggles selection; no trick drag/play. */
   passSelectionEnabled: boolean;
   localIsActive: boolean;
@@ -466,6 +468,7 @@ export function mapTableModelToPhaserView(options: {
     waitingForTrickEnd: model.status.waitingForTrickEnd,
     lastTrickWinner: model.lastTrickWinner,
     interactionEnabled,
+    manualPause: model.status.isPaused,
     passSelectionEnabled,
     localIsActive,
     spadesBidPhase,

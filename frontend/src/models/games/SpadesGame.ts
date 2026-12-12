@@ -3,6 +3,7 @@ import { GameState, Player, AIDifficulty } from '../../types/game';
 import { chooseBlindNilPreView, chooseSpadesBid } from '../../ai/games/spades/SpadesBidEstimator';
 import { chooseSpadesCard } from '../../ai/games/spades/SpadesPlayStrategy';
 import { Deck } from '../Deck';
+import { asSeat, physicalLeftOf } from './suecaRules';
 import { trickWinnerIndex } from './trickUtils';
 import { applyHandSortToState } from '../../utils/handSort';
 import { resolvePresetId } from '../../constants/rulesPresets';
@@ -13,6 +14,7 @@ import {
 import { SpadesVariantFlow } from './variantFlowApi';
 import { recordSpadesBid } from '../../diagnostics/session';
 import { teamMatchResult } from '../matchResult';
+import { manualPauseBlocksMutation } from '../../utils/pauseGatedTimer';
 
 const WINNING_SCORE = 500;
 const BAG_PENALTY_EVERY = 10;
@@ -353,9 +355,17 @@ function nilRoundBonus(bidType: SpadesBidType, tricksTaken: number): number {
 }
 
 
+function isLegalSpadesBidValue(bid: unknown): bid is number {
+  return typeof bid === 'number' && Number.isInteger(bid) && bid >= 0 && bid <= 13;
+}
+
 export class SpadesGame extends BaseGameAdapter {
   variant = 'spades' as const;
   private state?: GameState;
+
+  constructor(private readonly openingDraw: () => number = Math.random) {
+    super();
+  }
 
   getVariantFlow(): SpadesVariantFlow {
     return {
@@ -369,8 +379,6 @@ export class SpadesGame extends BaseGameAdapter {
 
   initialize(playerNames: string[], options?: Record<string, unknown>): GameState {
     this.state = this.createRoundState(playerNames, options, 1, { team1: 0, team2: 0 }, {
-      prevDealerIndex: undefined,
-      prevBidLeaderIndex: undefined,
       waitingForBids: true,
       carriedBags: { team1: 0, team2: 0 }
     });
@@ -394,7 +402,7 @@ export class SpadesGame extends BaseGameAdapter {
 
   /** @deprecated Use submitBid sequentially. Kept for tests. */
   applyBids(playerBids: number[]): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const spades = this.recognizedSpades();
     if (!spades?.waitingForBids) return;
 
@@ -407,29 +415,31 @@ export class SpadesGame extends BaseGameAdapter {
   }
 
   submitBid(playerIndex: number, bid: number, bidType: SpadesBidType = 'normal'): boolean {
-    if (!this.state) return false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return false;
     const spades = this.recognizedSpades();
     if (!spades?.waitingForBids) return false;
     if (playerIndex !== spades.currentBidderIndex) return false;
 
     const blindPending = isBlindNilDecisionPending(spades, playerIndex);
     if (blindPending && bidType !== 'blindNil') return false;
+    if (!isLegalSpadesBidValue(bid)) return false;
 
-    let normalizedBid = Math.max(0, Math.min(13, Math.floor(bid)));
-    let normalizedType: SpadesBidType = bidType;
-
-    if (normalizedType === 'nil') {
-      if (!spades.nilEnabled) return false;
-      normalizedBid = 0;
-    } else if (normalizedType === 'blindNil') {
-      if (!blindPending) return false;
-      normalizedBid = 0;
+    let storedBid = bid;
+    let storedType: SpadesBidType;
+    if (bidType === 'nil') {
+      if (!spades.nilEnabled || bid !== 0) return false;
+      storedType = 'nil';
+    } else if (bidType === 'blindNil') {
+      if (!blindPending || bid !== 0) return false;
+      storedType = 'blindNil';
+    } else if (bidType === 'normal') {
+      storedType = 'normal';
     } else {
-      normalizedType = 'normal';
+      return false;
     }
 
-    spades.playerBids[playerIndex] = normalizedBid;
-    spades.playerBidTypes[playerIndex] = normalizedType;
+    spades.playerBids[playerIndex] = storedBid;
+    spades.playerBidTypes[playerIndex] = storedType;
     this.markBlindNilResolved(spades, playerIndex);
 
     const bidsComplete = spades.playerBids.every((value) => value !== null);
@@ -444,10 +454,10 @@ export class SpadesGame extends BaseGameAdapter {
     try {
       recordSpadesBid({
         seat: playerIndex,
-        bid: normalizedBid,
-        bidType: normalizedType,
-        nil: normalizedType === 'nil' || normalizedType === 'blindNil',
-        blindNil: normalizedType === 'blindNil',
+        bid: storedBid,
+        bidType: storedType,
+        nil: storedType === 'nil' || storedType === 'blindNil',
+        blindNil: storedType === 'blindNil',
         nilEnabled: spades.nilEnabled,
         currentBidderAfter: spades.currentBidderIndex,
         bidsComplete,
@@ -467,7 +477,7 @@ export class SpadesGame extends BaseGameAdapter {
    * including Nil, can be submitted. Blind Nil itself is no longer legal.
    */
   declineBlindNil(playerIndex: number): boolean {
-    if (!this.state) return false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return false;
     const spades = this.recognizedSpades();
     if (!spades || playerIndex !== spades.currentBidderIndex) return false;
     if (!isBlindNilDecisionPending(spades, playerIndex)) return false;
@@ -525,7 +535,7 @@ export class SpadesGame extends BaseGameAdapter {
     spades.team2Tricks = 0;
     spades.playerTricks = [0, 0, 0, 0];
 
-    const leadIndex = (this.state!.dealerIndex + 1) % 4;
+    const leadIndex = spades.bidLeaderIndex;
     this.state!.waitingForRoundStart = false;
     this.state!.currentPlayerIndex = leadIndex;
     this.state!.trickLeader = leadIndex;
@@ -539,7 +549,6 @@ export class SpadesGame extends BaseGameAdapter {
     gameScore: { team1: number; team2: number },
     roundOptions: {
       prevDealerIndex?: number;
-      prevBidLeaderIndex?: number;
       waitingForBids: boolean;
       carriedBags?: { team1: number; team2: number };
     }
@@ -552,12 +561,9 @@ export class SpadesGame extends BaseGameAdapter {
 
     const dealerIndex =
       roundOptions.prevDealerIndex === undefined
-        ? 0
-        : (roundOptions.prevDealerIndex + 1) % 4;
-    const bidLeaderIndex =
-      roundOptions.prevBidLeaderIndex === undefined
-        ? Math.floor(Math.random() * 4)
-        : (roundOptions.prevBidLeaderIndex + 1) % 4;
+        ? asSeat(Math.floor(this.openingDraw() * 4))
+        : physicalLeftOf(asSeat(roundOptions.prevDealerIndex));
+    const bidLeaderIndex = physicalLeftOf(dealerIndex);
 
     const players: Player[] = playerNames.slice(0, 4).map((name, index) => {
       const isTeam1 = index === 0 || index === 2;
@@ -578,11 +584,10 @@ export class SpadesGame extends BaseGameAdapter {
       };
     });
 
-    for (let i = 0; i < 13; i++) {
-      for (let p = 0; p < 4; p++) {
-        const card = deck.deal(1)[0];
-        if (card) players[p].hand.push(card);
-      }
+    const firstDealt = physicalLeftOf(dealerIndex);
+    for (let n = 0; n < 52; n++) {
+      const card = deck.deal(1)[0];
+      if (card) players[asSeat(firstDealt + n)].hand.push(card);
     }
 
     const waitingForBids = roundOptions.waitingForBids;
@@ -650,7 +655,16 @@ export class SpadesGame extends BaseGameAdapter {
   canPlayCard(_state: GameState, playerIndex: number, cardIndex: number): boolean {
     const s = this.state!;
     const spades = this.recognizedSpades();
-    if (!spades || spades.waitingForBids || s.waitingForRoundStart) return false;
+    if (
+      !spades ||
+      s.isGameOver ||
+      s.waitingForRoundEnd ||
+      s.waitingForGameStart ||
+      spades.waitingForBids ||
+      s.waitingForRoundStart
+    ) {
+      return false;
+    }
     const player = s.players[playerIndex];
     if (!player || cardIndex < 0 || cardIndex >= player.hand.length) return false;
     if (playerIndex !== s.currentPlayerIndex) return false;
@@ -695,6 +709,7 @@ export class SpadesGame extends BaseGameAdapter {
 
   finishTrick(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     if (!s.waitingForTrickEnd) return;
     const spades = this.recognizedSpades();
     if (!spades) return;
@@ -733,6 +748,7 @@ export class SpadesGame extends BaseGameAdapter {
   }
 
   private endRound(s: GameState): void {
+    if (s.waitingForRoundEnd || s.isGameOver || s.waitingForGameStart) return;
     const spades = this.recognizedSpades();
     if (!spades) return;
     const t1 = this.scoreTeam(spades.team1Tricks, spades.team1Bid, spades.team1Bags);
@@ -791,6 +807,7 @@ export class SpadesGame extends BaseGameAdapter {
 
   continueToNextRound(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     if (!s.waitingForRoundEnd) return;
 
     const names = s.players.map((p) => p.name);
@@ -807,7 +824,6 @@ export class SpadesGame extends BaseGameAdapter {
       gameScore,
       {
         prevDealerIndex: s.dealerIndex,
-        prevBidLeaderIndex: prev.bidLeaderIndex,
         waitingForBids: true,
         carriedBags: { team1: prev.team1Bags, team2: prev.team2Bags }
       }
@@ -815,7 +831,8 @@ export class SpadesGame extends BaseGameAdapter {
   }
 
   startRound(_state: GameState): void {
-    if (this.state) this.state.waitingForRoundStart = false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
+    this.state.waitingForRoundStart = false;
   }
 
   restoreState(state: GameState): GameState {

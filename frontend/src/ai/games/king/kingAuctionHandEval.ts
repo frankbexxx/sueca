@@ -68,7 +68,7 @@ export function estimatePositiveBidCeiling(
 }
 
 /**
- * Estimate max nulos amount (1–4) this hand can bid.
+ * Estimate max nulos amount (1–3) this hand can bid.
  * Favours voids / singles / low cards / few strong ranks.
  */
 export function estimateNullBidCeiling(

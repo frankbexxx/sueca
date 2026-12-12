@@ -9,8 +9,8 @@
  *   - activateCard
  *   - togglePassSelection
  *
- * Activation UX is intentionally source-specific (product option C):
- *   DOM: select then activate; Phaser: activate directly.
+ * Gameplay cards use one policy on every renderer: select, then activate
+ * the same card. Hearts pass keeps a single toggle and is not this policy.
  */
 
 import { playCardAndLogDecision } from '../cardIntelligence';
@@ -78,10 +78,15 @@ export interface CanonicalCardActionContext {
    */
   readonly onIllegalOrFailedPlay: () => void;
   readonly source: CanonicalCardActionSource;
+  /** DEV fixture. The card still plays; card-intelligence stores stay untouched. */
+  readonly devFixtureIsolated?: boolean;
 }
 
-/** DOM physical activation → semantic intent (preserves select-then-activate). */
-export function resolveDomHandIntent(
+/**
+ * Shared gameplay intent. Pass selection stays a single toggle.
+ * The same legal card confirms; any other legal card only replaces the selection.
+ */
+export function resolveGameplayHandIntent(
   cardIndex: number,
   selectedCard: number | null,
   isPassing: boolean
@@ -91,13 +96,30 @@ export function resolveDomHandIntent(
   return { type: 'selectCard', cardIndex };
 }
 
-/** Phaser physical activation → semantic intent (direct activate; pass toggles). */
-export function resolvePhaserHandIntent(
+/** DOM physical activation → the shared gameplay intent. */
+export function resolveDomHandIntent(
   cardIndex: number,
+  selectedCard: number | null,
   isPassing: boolean
 ): CanonicalCardAction {
-  if (isPassing) return { type: 'togglePassSelection', cardIndex };
-  return { type: 'activateCard', cardIndex };
+  return resolveGameplayHandIntent(cardIndex, selectedCard, isPassing);
+}
+
+/** Phaser tap or drop → the same gameplay intent as the accessible hand. */
+export function resolvePhaserHandIntent(
+  cardIndex: number,
+  selectedCard: number | null,
+  isPassing: boolean
+): CanonicalCardAction {
+  return resolveGameplayHandIntent(cardIndex, selectedCard, isPassing);
+}
+
+/** Empty felt cancels a gameplay selection. It does not touch Hearts pass marks. */
+export function shouldCancelSelectionOnEmptyFelt(input: {
+  readonly passSelectionEnabled: boolean;
+  readonly dragging: boolean;
+}): boolean {
+  return !input.passSelectionEnabled && !input.dragging;
 }
 
 function fail(
@@ -193,7 +215,8 @@ function commitActivateCard(
   if (
     playCardAndLogDecision(gameAdapter, currentState, playerIndex, cardIndex, {
       gameConfigMode: ctx.rulesPresetId,
-      isMultiplayer: ctx.isMultiplayerActive
+      isMultiplayer: ctx.isMultiplayerActive,
+      devFixtureIsolated: ctx.devFixtureIsolated
     })
   ) {
     ctx.playCardSound();
@@ -212,8 +235,7 @@ function commitSelectCard(
 ): CanonicalCardActionResult {
   const { gameAdapter } = ctx;
   if (!gameAdapter) return fail(action, 'no_adapter');
-  // Selection uses DOM gate policy (only DOM emits selectCard today).
-  if (!domPlayGatesOpen(ctx)) return fail(action, 'gates_closed');
+  if (!playGatesOpen(ctx)) return fail(action, 'gates_closed');
 
   const playerIndex = resolvePlayerIndex(ctx);
   const player = ctx.gameState.players[playerIndex];
@@ -238,6 +260,7 @@ function commitTogglePass(
 ): CanonicalCardActionResult {
   const { gameAdapter, heartsCtrl } = ctx;
   if (!gameAdapter || !heartsCtrl) return fail(action, 'no_adapter');
+  if (ctx.gameState.isPaused) return fail(action, 'gates_closed');
   if (!heartsCtrl.isPassing(ctx.gameState)) return fail(action, 'not_passing');
 
   const toggled = heartsCtrl.togglePassCardIfPassing(
@@ -286,13 +309,13 @@ export function handleDomCardPhysicalActivation(
 
 /**
  * Convenience: Phaser tap / drop physical activation.
- * Translates to activate | togglePass, then dispatches.
+ * Uses the same select-then-confirm policy as the accessible hand.
  */
 export function handlePhaserCardPhysicalActivation(
   cardIndex: number,
   ctx: CanonicalCardActionContext
 ): CanonicalCardActionResult {
   const isPassing = Boolean(ctx.heartsCtrl?.isPassing(ctx.gameState));
-  const action = resolvePhaserHandIntent(cardIndex, isPassing);
+  const action = resolvePhaserHandIntent(cardIndex, ctx.selectedCard, isPassing);
   return dispatchCanonicalCardAction(action, { ...ctx, source: 'phaser' });
 }

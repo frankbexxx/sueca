@@ -2,6 +2,8 @@
 
 **Data:** 2026-12-09. Mapa de leitura. Não apaga nem move documentos existentes. A sequência F2–F7 foi actualizada nesta data; a resolução de 2026-12-07 mantém-se no fundo e muda de fase onde R1 o exige.
 
+Estado em 2026-12-12: F0 concluída, F1 concluída, F2 concluída com reservas aceites, F3 não iniciada. O registo está em [STATUS.md](STATUS.md) e [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
+
 Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 
 ## Documentação estratégica activa

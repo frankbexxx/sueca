@@ -34,6 +34,7 @@ function IndividualGameOverModal({
   scoresLabel,
   scores,
   winnerSeats,
+  rowOrder,
   onNewGame,
   newGameLabel
 }: {
@@ -46,6 +47,7 @@ function IndividualGameOverModal({
   scoresLabel: string;
   scores: number[];
   winnerSeats: number[];
+  rowOrder?: number[];
   onNewGame: () => void;
   newGameLabel: string;
 }) {
@@ -57,7 +59,9 @@ function IndividualGameOverModal({
         {showLoser && <p className="modal-section-title">{loserName}</p>}
         <p className="modal-section-title">{scoresLabel}</p>
         <ul className="hearts-modal-scores">
-          {gameState.players.map((player, index) => (
+          {(rowOrder ?? gameState.players.map((_, index) => index)).map((index) => {
+            const player = gameState.players[index];
+            return (
             <li
               key={player.id}
               className={`hearts-modal-score-row${index === localPlayerIndex ? ' hearts-modal-score-row--you' : ''}${
@@ -67,7 +71,8 @@ function IndividualGameOverModal({
               <span>{player.name}</span>
               <span>{scores[index] ?? 0}</span>
             </li>
-          ))}
+            );
+          })}
         </ul>
         <button
           type="button"
@@ -127,12 +132,17 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     const scores = getIndividualFinalScores(gameState, 'king');
     const focus = modalFocusFromMatchResult(gameState.matchResult);
     const uniqueSeat = !focus.draw && focus.winnerSeats.length === 1 ? focus.winnerSeats[0] : null;
+    const tiedNames = focus.winnerSeats.map((seat) => gameState.players[seat]?.name ?? 'Player');
     const winnerName =
       uniqueSeat != null
         ? `${gameState.players[uniqueSeat]?.name ?? 'Player'} ${t.modals.won}`
         : focus.draw
-          ? t.modals.resultTie
+          ? `${tiedNames.join(', ')} · ${t.modals.resultTie}`
           : '';
+    const rowOrder = scores
+      .map((score, seat) => ({ score, seat }))
+      .sort((a, b) => b.score - a.score || a.seat - b.seat)
+      .map((row) => row.seat);
 
     return (
       <IndividualGameOverModal
@@ -145,6 +155,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         scoresLabel={t.modals.heartsFinalScores}
         scores={scores}
         winnerSeats={focus.winnerSeats}
+        rowOrder={rowOrder}
         onNewGame={onNewGame}
         newGameLabel={t.modals.newGame}
       />

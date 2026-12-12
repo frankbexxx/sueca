@@ -6,8 +6,15 @@ import {
   formatDevKingFestaBadge,
   isKingDevJumpEnabled,
   parseDevKingFestaParams,
+  DevFestaSceneId,
   DevKingFestaJump
 } from './kingFestaJump';
+import { isMandatoryKingSale } from '../models/games/king/kingAuction';
+import {
+  resolveBuyerModalityAvailability,
+  resolveFallbackActionsAvailability,
+  resolveNegotiationOwnerActionsAvailability
+} from '../models/games/king/kingFestaActionAvailability';
 import { KingPtGame, getKingPtState } from '../models/games/KingPtGame';
 import { KingGame } from '../models/games/KingGame';
 
@@ -154,6 +161,93 @@ describe('kingFestaJump (DEV)', () => {
     expect(after.auctionTurnIndex).toBe(1);
     expect(after.waitingForAuctionContinue).toBe(true);
     expect(game.tickFestaAi()).toBe(false);
+  });
+
+  it('author scenes land on the real festa controls', () => {
+    process.env.NODE_ENV = 'development';
+    const scenes: DevFestaSceneId[] = ['v01', 'v02', 'v03', 'v04', 'v05', 'v05n', 'v06', 'v07a', 'v07b'];
+    for (const id of scenes) {
+      const jump = parseDevKingFestaParams(`?devFestaScene=${id}`);
+      expect(jump?.devScene?.id).toBe(id);
+      const game = new KingPtGame();
+      const state = game.applyDevFestaFixture(NAMES, jump!, { localPlayerIndex: 0 });
+      const king = getKingPtState(state);
+      expect(state.players[0].type).toBe('human');
+      expect(state.players.every((player) => player.hand.length === 13)).toBe(true);
+      if (id === 'v01') {
+        expect(king.festaPhase).toBe('auction');
+        expect(king.festaOwnerIndex).toBe(3);
+        expect(king.currentBidder).toBe(0);
+        expect(king.bestBid).toBeNull();
+        expect(king.pauseFestaAiForDev).toBeFalsy();
+      }
+      if (id === 'v02') {
+        expect(king.festaPhase).toBe('negotiation');
+        expect(king.festaOwnerIndex).toBe(0);
+        expect(king.bestBid).toEqual({ bidderIndex: 1, bidType: 'positive', amount: 5 });
+        expect(resolveNegotiationOwnerActionsAvailability(false, king.bestBid).reject.enabled).toBe(true);
+      }
+      if (id === 'v03' || id === 'v04' || id === 'v05n' || id === 'v06') {
+        expect(king.festaPhase).toBe('modality');
+        expect(king.festaOwnerIndex).toBe(1);
+        expect(king.activeContract?.bidderIndex).toBe(0);
+        expect(king.festaMode).toBeNull();
+      }
+      if (id === 'v03') expect(king.activeContract).toMatchObject({ bidType: 'positive', amount: 5 });
+      if (id === 'v04') expect(king.activeContract).toMatchObject({ bidType: 'null', amount: 2 });
+      if (id === 'v05') {
+        expect(king.bestBid).toMatchObject({ bidType: 'positive', amount: 8 });
+        expect(isMandatoryKingSale(king.bestBid)).toBe(true);
+        expect(resolveNegotiationOwnerActionsAvailability(false, king.bestBid).reject.enabled).toBe(false);
+      }
+      if (id === 'v05n') {
+        expect(resolveBuyerModalityAvailability(king.activeContract!).nulos.enabled).toBe(false);
+        expect(resolveBuyerModalityAvailability(king.activeContract!).fourByThree.enabled).toBe(true);
+      }
+      if (id === 'v06') {
+        expect(king.activeContract).toMatchObject({ bidType: 'null', amount: 3 });
+        expect(king.playerScores).toEqual([0, 0, 0, 0]);
+        expect(resolveBuyerModalityAvailability(king.activeContract!).fourByThree.enabled).toBe(true);
+      }
+      if (id === 'v07a' || id === 'v07b') {
+        expect(king.festaPhase).toBe('fallback');
+        expect(king.waitingForFallback).toBe(true);
+        expect(king.festaOwnerIndex).toBe(0);
+        expect(king.activeContract).toBeNull();
+      }
+      if (id === 'v07a') {
+        expect(resolveFallbackActionsAvailability(king.bestBid, 'pt', king.highestEquivalentValue).fourByThree.enabled).toBe(true);
+      }
+      if (id === 'v07b') {
+        expect(resolveFallbackActionsAvailability(king.bestBid, 'pt', king.highestEquivalentValue).fourByThree.enabled).toBe(false);
+      }
+    }
+    expect(parseDevKingFestaParams('?devFestaScene=nope')).toBeNull();
+  });
+
+  it('V02 shows the refusal and the accepted request without opening history', () => {
+    process.env.NODE_ENV = 'development';
+    const jump = parseDevKingFestaParams('?devFestaScene=v02');
+    const game = new KingPtGame();
+    game.applyDevFestaFixture(NAMES, jump!, { localPlayerIndex: 0 });
+    expect(game.getCurrentState().players[1].type).toBe('ai');
+
+    game.declareEightOrNulls();
+    const refused = getKingPtState(game.getCurrentState());
+    expect(refused.eightOrNullsPending).toBe(false);
+    expect(refused.festaPhase).toBe('negotiation');
+    expect(refused.bestBid).toEqual({ bidderIndex: 1, bidType: 'positive', amount: 5 });
+    expect(refused.activeContract).toBeNull();
+    expect(refused.negotiationLines.map((line) => line.kind)).toEqual(['eight_or_nulls', 'refuses']);
+
+    game.requestHigherBid('positive', 6);
+    const agreed = getKingPtState(game.getCurrentState());
+    expect(agreed.festaPhase).toBe('negotiation');
+    expect(agreed.bestBid).toEqual({ bidderIndex: 1, bidType: 'positive', amount: 6 });
+    expect(agreed.activeContract).toBeNull();
+    expect(agreed.negotiationLines.map((line) => line.kind)).toEqual(['ask', 'accepts_request']);
+    expect(resolveNegotiationOwnerActionsAvailability(false, agreed.bestBid).accept.enabled).toBe(true);
+    expect(resolveNegotiationOwnerActionsAvailability(false, agreed.bestBid).askMore.enabled).toBe(true);
   });
 
   it('formats DEV badge', () => {

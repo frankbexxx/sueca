@@ -30,6 +30,7 @@ import {
 import { DEFAULT_THEME, themesEqual } from './phaserTheme';
 import {
   getHandCardVisualPresentation,
+  phaserHandSpriteYOffset,
   HAND_VISUAL
 } from './phaserHandVisual';
 import {
@@ -184,6 +185,9 @@ describe('phaserTableLayout E2', () => {
     expect(hand[9].rotationDeg).toBeGreaterThan(0);
     expect(pointInDropZone(layout.center.x, layout.center.y, layout)).toBe(true);
     expect(pointInDropZone(0, 0, layout)).toBe(false);
+    for (let i = 1; i < hand.length; i += 1) {
+      expect(hand[i].depth).toBeGreaterThan(hand[i - 1].depth);
+    }
   });
 
   it('builds portrait layout without overflowing hand band', () => {
@@ -765,6 +769,8 @@ describe('phaserHandVisual UX-P1', () => {
       interactionEnabled: true
     });
     expect(selected.yOffset).toBeLessThan(0);
+    expect(phaserHandSpriteYOffset(selected, true, 87)).toBeLessThanOrEqual(-44);
+    expect(phaserHandSpriteYOffset(other, false, 87)).toBe(0);
     expect(selected.scale).toBe(other.scale);
     expect(selected.scale).toBe(HAND_VISUAL.normalScale);
     expect(other.alpha).toBe(1);

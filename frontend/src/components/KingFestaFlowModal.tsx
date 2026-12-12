@@ -1,17 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GameState, Suit } from '../types/game';
 import { getKingPtState } from '../models/games/KingPtGame';
-import { KingBidType, KingFestaChoice } from '../models/games/king/kingContracts';
+import { KingBidType, KingFestaChoice, KingNegotiationLine } from '../models/games/king/kingContracts';
 import {
   amountAfterBidTypeChange,
   clampBidAmountForType,
   defaultBidAmountForType,
+  classifyKingNegotiationProposal,
+  bidAbsoluteValue,
   formatBid,
-  maxBidAmountForType,
-  minBidToBeat
+  lowestBeatingAmount,
+  lowestNegotiationAmount,
+  maxBidAmountForType
 } from '../models/games/king/kingAuction';
 import { kingFallbackBody } from '../models/games/king/kingFestaFallbackCopy';
 import {
+  resolveBuyerModalityAvailability,
   resolveFallbackActionsAvailability,
   resolveKingFestaUiView,
   resolveNegotiationOwnerActionsAvailability
@@ -111,6 +115,8 @@ interface AuctionToolbarProps {
   bidAmount: number;
   /** Legal floor for the current type (auction must beat standing). */
   amountFloor?: number;
+  /** When set, a null floor means that type cannot change the winner. */
+  typeFloors?: Partial<Record<KingBidType, number | null>>;
   onBidTypeChange: (type: KingBidType) => void;
   onBidAmountChange: (amount: number) => void;
   onOffer: () => void;
@@ -161,6 +167,7 @@ const AuctionToolbar: React.FC<AuctionToolbarProps> = ({
   bidType,
   bidAmount,
   amountFloor = 1,
+  typeFloors,
   onBidTypeChange,
   onBidAmountChange,
   onOffer,
@@ -169,14 +176,23 @@ const AuctionToolbar: React.FC<AuctionToolbarProps> = ({
   offerLabel = 'Oferecer',
   locale = 'pt'
 }) => {
-  const min = Math.max(1, amountFloor);
+  const floorFor = (type: KingBidType): number | null => {
+    if (typeFloors && type in typeFloors) return typeFloors[type] ?? null;
+    return amountFloor;
+  };
+  const activeFloor = floorFor(bidType);
+  const min = Math.max(1, activeFloor ?? 1);
   const max = maxBidAmountForType(bidType);
+  const offerDisabled = activeFloor == null || bidAmount < activeFloor || bidAmount > max;
   const handleTypeChange = (type: KingBidType) => {
+    const floor = floorFor(type);
+    if (floor == null) return;
     onBidTypeChange(type);
-    onBidAmountChange(amountAfterBidTypeChange(type, amountFloor));
+    onBidAmountChange(amountAfterBidTypeChange(type, floor));
   };
   const handleAmountChange = (next: number) => {
-    onBidAmountChange(clampBidAmountForType(bidType, next, amountFloor));
+    if (activeFloor == null) return;
+    onBidAmountChange(clampBidAmountForType(bidType, next, activeFloor));
   };
 
   const positiveLabel = locale === 'en' ? 'Positive' : 'Positivas';
@@ -188,6 +204,7 @@ const AuctionToolbar: React.FC<AuctionToolbarProps> = ({
       <div className="king-auction-type" role="group" aria-label={typeLabel}>
         {(['positive', 'null'] as KingBidType[]).map((type) => {
           const selected = bidType === type;
+          const typeDisabled = floorFor(type) == null;
           return (
             <button
               key={type}
@@ -196,6 +213,7 @@ const AuctionToolbar: React.FC<AuctionToolbarProps> = ({
                 selected ? ' king-festa-choice-btn--selected' : ''
               }`}
               aria-pressed={selected}
+              disabled={typeDisabled}
               onClick={() => handleTypeChange(type)}
             >
               {type === 'positive' ? positiveLabel : nullLabel}
@@ -213,7 +231,12 @@ const AuctionToolbar: React.FC<AuctionToolbarProps> = ({
       <span className="king-auction-toolbar__vazas" aria-hidden="true">
         {locale === 'en' ? 'Tricks' : 'Vazas'}
       </span>
-      <button type="button" className="sueca-btn sueca-btn--primary sueca-btn--compact" onClick={onOffer}>
+      <button
+        type="button"
+        className="sueca-btn sueca-btn--primary sueca-btn--compact"
+        disabled={offerDisabled}
+        onClick={onOffer}
+      >
         {offerLabel}
       </button>
       {onPass && (
@@ -239,6 +262,32 @@ interface KingFestaFlowModalProps {
   onRespondEight: (offerEight: boolean) => void;
   onFallback: (choice: KingFestaChoice) => void;
   onSetup: (trump: Suit | null, noTrump: boolean, firstPlayer: number) => void;
+}
+
+function negotiationLineText(
+  line: KingNegotiationLine,
+  name: string,
+  locale: 'pt' | 'en'
+): string {
+  const bid =
+    line.bidType && line.amount
+      ? formatBid(
+          { bidderIndex: line.seat, bidType: line.bidType, amount: line.amount },
+          locale
+        )
+      : '';
+  if (locale === 'en') {
+    if (line.kind === 'eight_or_nulls') return `${name}: 8 or nulls.`;
+    if (line.kind === 'ask') return `${name}: Asks for ${bid}.`;
+    if (line.kind === 'refuses') return `${name}: Refuses the request.`;
+    if (line.kind === 'accepts_request') return `${name}: Accepts the request.`;
+    return `${name}: Offers ${bid}.`;
+  }
+  if (line.kind === 'eight_or_nulls') return `${name}: 8 ou nulos.`;
+  if (line.kind === 'ask') return `${name}: Pede ${bid}.`;
+  if (line.kind === 'refuses') return `${name}: Recusa o pedido.`;
+  if (line.kind === 'accepts_request') return `${name}: Aceita o pedido.`;
+  return `${name}: Oferece ${bid}.`;
 }
 
 export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
@@ -276,23 +325,62 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
     king.festaPhase === 'auction'
       ? (king.currentBidder ?? king.auctionOrder[king.auctionTurnIndex] ?? null)
       : null;
-  const auctionAmountFloor = (() => {
-    if (!king.bestBid) return 1;
-    const min = minBidToBeat(king.bestBid, king.auctionOrder, localPlayerIndex);
-    if (!min || min.bidType !== bidType) return 1;
-    return min.amount;
-  })();
-  const raiseAmountFloor = (() => {
-    const standing = king.requestedBid ?? king.bestBid;
-    if (!standing) return 1;
-    const order = king.auctionOrder.length ? king.auctionOrder : [0, 1, 2, 3];
-    const seat =
-      view === 'counter_bidder' ? localPlayerIndex : king.bestBid?.bidderIndex ?? localPlayerIndex;
-    const min = minBidToBeat(standing, order, seat);
-    if (!min || min.bidType !== raiseType) return 1;
-    return min.amount;
-  })();
+  const auctionTypeFloors: Record<KingBidType, number | null> = {
+    positive: king.bestBid
+      ? lowestBeatingAmount('positive', king.bestBid, king.auctionOrder, localPlayerIndex)
+      : 1,
+    null: king.bestBid
+      ? lowestBeatingAmount('null', king.bestBid, king.auctionOrder, localPlayerIndex)
+      : 1
+  };
+  useEffect(() => {
+    if (view !== 'auction_turn') return;
+    const floor = auctionTypeFloors[bidType];
+    if (floor == null) {
+      const other: KingBidType = bidType === 'positive' ? 'null' : 'positive';
+      const otherFloor = auctionTypeFloors[other];
+      if (otherFloor != null) {
+        setBidType(other);
+        setBidAmount(otherFloor);
+      }
+      return;
+    }
+    if (bidAmount < floor) setBidAmount(floor);
+  }, [view, bidType, bidAmount, king.bestBid, king.auctionOrder, localPlayerIndex]);
+  const negotiationTypeFloors: Record<KingBidType, number | null> = {
+    positive: king.bestBid ? lowestNegotiationAmount('positive', king.bestBid) : 1,
+    null: king.bestBid ? lowestNegotiationAmount('null', king.bestBid) : 1
+  };
+  useEffect(() => {
+    const active = view === 'counter_bidder' || view === 'eight_respond' || showRaiseForm;
+    if (!active) return;
+    const floor = negotiationTypeFloors[raiseType];
+    if (floor == null) {
+      const other: KingBidType = raiseType === 'positive' ? 'null' : 'positive';
+      const otherFloor = negotiationTypeFloors[other];
+      if (otherFloor != null) {
+        setRaiseType(other);
+        setRaiseAmount(otherFloor);
+      }
+      return;
+    }
+    if (raiseAmount < floor) setRaiseAmount(floor);
+  }, [view, showRaiseForm, raiseType, raiseAmount, king.bestBid]);
   const playerNames = gameState.players.map((p) => p.name);
+  const negotiationDialogue =
+    king.negotiationLines.length > 0 ? (
+      <div data-testid="king-negotiation-dialogue">
+        {king.negotiationLines.map((line, index) => (
+          <p key={`${line.seat}-${line.kind}-${index}`} className="king-auction-current-bid">
+            {negotiationLineText(
+              line,
+              gameState.players[line.seat]?.name ?? `P${line.seat + 1}`,
+              locale
+            )}
+          </p>
+        ))}
+      </div>
+    ) : null;
   const auctionTimeline = (
     <KingAuctionTimeline
       history={king.auctionHistory}
@@ -326,10 +414,14 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <AuctionToolbar
               bidType={bidType}
               bidAmount={bidAmount}
-              amountFloor={auctionAmountFloor}
+              typeFloors={auctionTypeFloors}
               onBidTypeChange={setBidType}
               onBidAmountChange={setBidAmount}
-              onOffer={() => onAuctionBid(bidType, bidAmount)}
+              onOffer={() => {
+                const floor = auctionTypeFloors[bidType];
+                if (floor == null || bidAmount < floor) return;
+                onAuctionBid(bidType, bidAmount);
+              }}
               onPass={onAuctionPass}
               offerLabel={en ? 'Offer' : 'Oferecer'}
               passLabel={en ? 'Pass' : 'Passar'}
@@ -480,11 +572,28 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <p className="king-festa-actor">
               {en ? `${owner?.name} declared. Your answer.` : `${owner?.name} declarou. A tua resposta.`}
             </p>
+            {negotiationDialogue}
             <p className="variant-modal-hint king-festa-context-hint">
-              {en
-                ? `Offer 8 positive tricks, or refuse. Refusing returns the festa to ${owner?.name}. It does not choose nulls.`
-                : `Oferece 8 positivas, ou recusa. Recusar devolve a festa a ${owner?.name}. Não escolhe nulos.`}
+              {king.bestBid
+                ? en
+                  ? `Standing offer: ${formatBid(king.bestBid, 'en')}. Offer 8, refuse, or send another legal offer. Refusal keeps the standing offer. It does not choose nulls.`
+                  : `Oferta vigente: ${formatBid(king.bestBid)}. Oferece 8, recusa, ou envia outra oferta legal. Recusar mantém a oferta vigente. Não escolhe nulos.`
+                : en
+                  ? 'Offer 8, or refuse. Refusal keeps the standing offer. It does not choose nulls.'
+                  : 'Oferece 8, ou recusa. Recusar mantém a oferta vigente. Não escolhe nulos.'}
             </p>
+            {king.bestBid && (
+              <AuctionToolbar
+                bidType={raiseType}
+                bidAmount={raiseAmount}
+                typeFloors={negotiationTypeFloors}
+                onBidTypeChange={setRaiseType}
+                onBidAmountChange={setRaiseAmount}
+                onOffer={() => onRespondHigherBid(true, raiseType, raiseAmount)}
+                offerLabel={en ? 'Send counter' : 'Enviar contraproposta'}
+                locale={locale}
+              />
+            )}
           </>
         }
         footer={
@@ -492,6 +601,17 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <FestaActionButton
               primary
               label={en ? 'Offer 8' : 'Oferecer 8'}
+              enabled={
+                !!king.bestBid &&
+                classifyKingNegotiationProposal(king.bestBid, {
+                  bidType: 'positive',
+                  amount: 8
+                }) !== 'decrease' &&
+                classifyKingNegotiationProposal(king.bestBid, {
+                  bidType: 'positive',
+                  amount: 8
+                }) !== 'illegal'
+              }
               onClick={() => onRespondEight(true)}
             />
             <FestaActionButton label={en ? 'Refuse 8' : 'Recusar 8'} onClick={() => onRespondEight(false)} />
@@ -511,6 +631,7 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
         header={
           <>
             <h2 className="king-festa-sheet-title">{en ? 'Waiting for an answer' : 'A aguardar resposta'}</h2>
+            {negotiationDialogue}
             <p className="variant-modal-hint king-festa-context-hint">
               {king.festaOwnerIndex === localPlayerIndex
                 ? en
@@ -536,6 +657,7 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <p className="king-festa-actor">
               {en ? `Bidder: ${gameState.players[bidderIdx]?.name}` : `Licitante: ${gameState.players[bidderIdx]?.name}`}
             </p>
+            {negotiationDialogue}
             <p className="variant-modal-hint king-festa-context-hint">
               {en
                 ? `You asked ${gameState.players[bidderIdx]?.name} for ${formatBid(king.requestedBid, 'en')}.`
@@ -569,7 +691,7 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <AuctionToolbar
               bidType={raiseType}
               bidAmount={raiseAmount}
-              amountFloor={raiseAmountFloor}
+              typeFloors={negotiationTypeFloors}
               onBidTypeChange={setRaiseType}
               onBidAmountChange={setRaiseAmount}
               onOffer={() => onRespondHigherBid(true, raiseType, raiseAmount)}
@@ -588,7 +710,10 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
 
   if (view === 'negotiation_owner' && king.bestBid) {
     const bidder = gameState.players[king.bestBid.bidderIndex];
-    const actions = resolveNegotiationOwnerActionsAvailability(king.eightOrNullsPending);
+    const actions = resolveNegotiationOwnerActionsAvailability(
+      king.eightOrNullsPending,
+      king.bestBid
+    );
     return (
       <FestaSheet
         header={
@@ -601,11 +726,19 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
                 ? `Beneficiary: ${owner?.name} · Bidder: ${bidder?.name}`
                 : `Beneficiário: ${owner?.name} · Licitante: ${bidder?.name}`}
             </p>
+            {negotiationDialogue}
             <p className="variant-modal-hint king-festa-context-hint">
               {en
-                ? `${bidder?.name} offers ${formatBid(king.bestBid, 'en')}.`
-                : `${bidder?.name} oferece ${formatBid(king.bestBid)}.`}
+                ? `Standing offer: ${formatBid(king.bestBid, 'en')} (${bidder?.name}).`
+                : `Oferta vigente: ${formatBid(king.bestBid)} (${bidder?.name}).`}
             </p>
+            {king.requestedBid && (
+              <p className="variant-modal-hint king-festa-context-hint">
+                {en
+                  ? `Pending counter: ${formatBid(king.requestedBid, 'en')}. Accept locks that conversion. Ask for more returns to the standing offer.`
+                  : `Contraproposta: ${formatBid(king.requestedBid)}. Aceitar fixa essa conversão. Pedir mais volta à oferta vigente.`}
+              </p>
+            )}
           </>
         }
         footer={
@@ -623,11 +756,14 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
               enabled={actions.askMore.enabled}
               disabledReason={actions.askMore.disabledReason}
               onClick={() => {
+                if (king.requestedBid) onRespondHigherBid(false);
                 const opening = !showRaiseForm;
                 setShowRaiseForm(opening);
                 if (opening) {
-                  setRaiseType('positive');
-                  setRaiseAmount(amountAfterBidTypeChange('positive', raiseAmountFloor));
+                  const floor = negotiationTypeFloors.positive ?? negotiationTypeFloors.null ?? 1;
+                  const type: KingBidType = negotiationTypeFloors.positive != null ? 'positive' : 'null';
+                  setRaiseType(type);
+                  setRaiseAmount(amountAfterBidTypeChange(type, floor));
                 }
               }}
             />
@@ -651,7 +787,7 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             <AuctionToolbar
               bidType={raiseType}
               bidAmount={raiseAmount}
-              amountFloor={raiseAmountFloor}
+              typeFloors={negotiationTypeFloors}
               onBidTypeChange={setRaiseType}
               onBidAmountChange={setRaiseAmount}
               onOffer={() => {
@@ -665,6 +801,60 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
         )}
         {auctionTimeline}
       </FestaSheet>
+    );
+  }
+
+  if (view === 'modality_buyer' && king.activeContract) {
+    const contract = king.activeContract;
+    const modality = resolveBuyerModalityAvailability(contract);
+    const buyer = gameState.players[contract.bidderIndex];
+    const price = bidAbsoluteValue(contract);
+    return (
+      <FestaSheet
+        header={
+          <>
+            <h2 className="king-festa-sheet-title">
+              {en ? `Choose the modality · ${buyer?.name}` : `Escolha da modalidade · ${buyer?.name}`}
+            </h2>
+            <p className="king-festa-actor">
+              {en
+                ? `Beneficiary: ${owner?.name} · Buyer: ${buyer?.name}`
+                : `Beneficiário: ${owner?.name} · Comprador: ${buyer?.name}`}
+            </p>
+            <p className="variant-modal-hint king-festa-context-hint">
+              {en
+                ? `Accepted offer: ${formatBid(contract, 'en')} · ${price}. The modality does not change the price. 4×3×3 ends the festa.`
+                : `Oferta aceite: ${formatBid(contract)} · ${price}. A modalidade não altera o preço. 4×3×3 conclui a festa.`}
+            </p>
+          </>
+        }
+        footer={
+          <div className="king-festa-actions king-festa-actions--dominant">
+            <FestaActionButton
+              primary
+              label={en ? 'Trump' : 'Trunfo'}
+              enabled={modality.trump.enabled}
+              onClick={() => onFallback('trump')}
+            />
+            <FestaActionButton
+              label={en ? 'No trump' : 'Sem trunfo'}
+              enabled={modality.noTrump.enabled}
+              onClick={() => onFallback('no_trump')}
+            />
+            <FestaActionButton
+              label={en ? 'Nulls' : 'Nulos'}
+              enabled={modality.nulos.enabled}
+              disabledReason={modality.nulos.disabledReason}
+              onClick={() => onFallback('nulos')}
+            />
+            <FestaActionButton
+              label="4×3×3"
+              enabled={modality.fourByThree.enabled}
+              onClick={() => onFallback('four_by_three')}
+            />
+          </div>
+        }
+      />
     );
   }
 
@@ -775,6 +965,9 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
         >
           <div className="king-festa-winner-box king-festa-winner-box--setup">
             <p className="king-festa-winner-box__line">{summary.winnerLine}</p>
+            {summary.offerLine ? (
+              <p className="king-festa-winner-box__line">{summary.offerLine}</p>
+            ) : null}
             <p className="king-festa-winner-box__line">
               <strong>{summary.contractLine}</strong>
             </p>
@@ -866,6 +1059,9 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
           </div>
         </div>
         <div className="king-festa-winner-box king-festa-winner-box--setup king-festa-winner-box--preview">
+          {summary.offerLine ? (
+            <p className="king-festa-winner-box__line">{summary.offerLine}</p>
+          ) : null}
           <p className="king-festa-winner-box__line">{summary.contractLine}</p>
           <p className="king-festa-winner-box__line">{summary.firstPlayerLine}</p>
         </div>

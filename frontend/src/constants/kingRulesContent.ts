@@ -11,12 +11,16 @@ export const KING_PT_RULES_SECTIONS: KingRulesSection[] = [
     titleEn: 'Structure',
     body: [
       '4 jogadores individuais; baralho 52; 13 cartas cada.',
-      '10 jogos: 6 negativos + 4 festas. Zero-sum: −1300 + +1300 = 0.',
+      '10 jogos: 6 negativos + 4 festas. King Sintético: 5 jogos, 1 negativo simultâneo + 4 festas.',
+      'A partida acaba no último jogo. Vencem todos os que tiverem a pontuação máxima. Não há desempate.',
+      'Zero-sum: −1300 + +1300 = 0.',
       'Viragem K♥ define o 1.º beneficiário; 1.º negativo começa no oposto.'
     ],
     bodyEn: [
       '4 individual players; 52-card deck; 13 cards each.',
-      '10 games: 6 negative + 4 festas. Zero-sum: −1300 + +1300 = 0.',
+      '10 games: 6 negative + 4 festas. King Synthetic: 5 games, 1 combined negative + 4 festas.',
+      'The match ends on the last game. Everyone with the highest score wins. There is no tie-break.',
+      'Zero-sum: −1300 + +1300 = 0.',
       'K♥ draw sets 1st beneficiary; 1st negative starts opposite.'
     ]
   },
@@ -44,22 +48,20 @@ export const KING_PT_RULES_SECTIONS: KingRulesSection[] = [
     title: 'Festas e leilão',
     titleEn: 'Festas and auction',
     body: [
-      'Leilão sempre primeiro (3 licitadores). Equivalência: 3 positivas = 1 nulo.',
-      'Preferência sequencial; se todos passarem → beneficiário decide.',
-      'Negociação: aceitar, recusar, pedir subida, ou «8 ou nulos».',
-      'Se a negociação falhar ou «8 ou nulos» for recusado → o beneficiário recupera a festa e escolhe.',
-      '«8 ou nulos»: adversário deve oferecer 8 positivas; se oferecer, beneficiário aceita.',
-      '4×3×3 só se melhor oferta &lt; 4 positivas equivalentes.',
-      'Positivo: +25/vaza; oferta = transferência fixa oferta×25 do comprador ao beneficiário. Nulos: 325 − 75×vazas (sempre sem trunfo).'
+      'Leilão sempre primeiro. Positivas 1–8, nulos 1–3. 3 nulos superam 8 positivas.',
+      'A oferta aceite fixa o preço. A modalidade escolhe-se depois e não o altera.',
+      '1–7 positivas e 1–3 nulos: positivas, nulos ou 4×3×3. 8 positivas não se jogam em nulos.',
+      'O beneficiário só escolhe 4×3×3 se nenhuma oferta chegou a 100. O comprador pode sempre.',
+      'Positivas: +25/vaza. Nulos: 325 − 75×vazas. Transferência: positivas ×25 ou nulos ×75, uma vez.',
+      '4×3×3 conclui a festa: 4 vazas a quem escolhe e 3 a cada outro.'
     ],
     bodyEn: [
-      'Auction always first (3 bidders). Equivalence: 3 positive = 1 null.',
-      'Sequential preference; if all pass → beneficiary decides.',
-      'Negotiation: accept, reject, request raise, or "8 or nulls".',
-      'If negotiation fails or "8 or nulls" is declined → beneficiary keeps the festa and chooses.',
-      '"8 or nulls": opponent must offer 8 positive; if offered, must accept.',
-      '4×3×3 only if best bid &lt; 4 positive equivalent.',
-      'Positive: +25/trick; bid = fixed transfer bid×25 from buyer to beneficiary. Nulls: 325 − 75×tricks (always no trump).'
+      'Auction first. Positives 1–8, nulls 1–3. 3 nulls beat 8 positives.',
+      'The accepted offer fixes the price. The modality is chosen afterwards and does not change it.',
+      '1–7 positives and 1–3 nulls: positives, nulls or 4×3×3. 8 positives cannot be played as nulls.',
+      'The beneficiary may choose 4×3×3 only if no offer reached 100. The buyer always may.',
+      'Positives: +25/trick. Nulls: 325 − 75×tricks. Transfer: positives ×25 or nulls ×75, once.',
+      '4×3×3 ends the festa: 4 tricks to the chooser and 3 to each other.'
     ]
   },
   {
@@ -67,13 +69,13 @@ export const KING_PT_RULES_SECTIONS: KingRulesSection[] = [
     titleEn: 'Invariants',
     body: [
       'Cada negativo tem total fixo; cada festa +325; soma global 0.',
-      'Contrato positivo: transferência integral oferta×25 (comprador → beneficiário); vazas reais de todos continuam a contar.',
-      'Leilão nulo: transferência contabilística (ex. 2 nulos → +475 / +175 vs base 325).'
+      'A transferência segue a oferta aceite, não a modalidade. Cada festa soma 325.',
+      'Oferta em nulos jogada em nulos: a base de cada um é 325, mais ou menos a transferência.'
     ],
     bodyEn: [
       'Each negative has fixed total; each festa +325; global sum 0.',
-      'Positive contract: full transfer offer×25 (buyer → beneficiary); all real tricks still score.',
-      'Null auction: accounting transfer (e.g. 2 nulls → +475 / +175 vs base 325).'
+      'The transfer follows the accepted offer, not the modality. Each festa sums to 325.',
+      'A null offer played as nulls: each base is 325, plus or minus the transfer.'
     ]
   }
 ];

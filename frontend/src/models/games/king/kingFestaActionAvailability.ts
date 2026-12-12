@@ -1,5 +1,11 @@
 import { KingBid, KingFestaPhase } from './kingContracts';
-import { canUseFourThreeThree } from './kingAuction';
+import {
+  bidAbsoluteValue,
+  canUseFourThreeThree,
+  isLegalBuyerModality,
+  isMandatoryKingSale,
+  lowestNegotiationAmount
+} from './kingAuction';
 
 /** Minimal King festa fields needed for UI availability (no rules recompute). */
 export interface KingFestaUiState {
@@ -31,6 +37,7 @@ export type KingFestaUiViewKind =
   | 'counter_bidder'
   | 'negotiation_owner'
   | 'fallback_owner'
+  | 'modality_buyer'
   | 'setup_owner'
   | 'spectator_waiting'
   | 'none';
@@ -71,7 +78,11 @@ export function resolveKingFestaUiView(
   if (king.festaPhase === 'auction' && king.waitingForAuctionContinue) {
     return 'auction_continue';
   }
-  if (king.festaPhase === 'auction' && currentAuctionPlayer === localPlayerIndex) {
+  if (
+    king.festaPhase === 'auction' &&
+    currentAuctionPlayer === localPlayerIndex &&
+    king.bestBid?.bidderIndex !== localPlayerIndex
+  ) {
     return 'auction_turn';
   }
   if (king.festaPhase === 'auction') {
@@ -98,6 +109,11 @@ export function resolveKingFestaUiView(
     king.bestBid
   ) {
     return 'negotiation_owner';
+  }
+
+  if (king.festaPhase === 'modality') {
+    if (king.benefitOwnerIndex === localPlayerIndex) return 'modality_buyer';
+    return 'spectator_waiting';
   }
 
   if (king.waitingForFallback && king.festaOwnerIndex === localPlayerIndex) {
@@ -158,6 +174,26 @@ export function fourByThreeDisabledReason(locale: 'pt' | 'en' = 'pt'): string {
     : 'Unavailable: the bid is not weak enough.';
 }
 
+/** Buyer modality. 4×3×3 is always legal. Nulls are illegal only after 8 positives. */
+export function resolveBuyerModalityAvailability(
+  contract: Pick<KingBid, 'bidType' | 'amount'>
+): KingFallbackActionsAvailability {
+  const nulls = isLegalBuyerModality(contract, 'nulos');
+  return {
+    trump: { enabled: true },
+    noTrump: { enabled: true },
+    nulos: {
+      enabled: nulls,
+      disabledReason: nulls ? undefined : 'Nulos não são permitidos após 8 positivas.'
+    },
+    fourByThree: { enabled: isLegalBuyerModality(contract, 'four_by_three') }
+  };
+}
+
+export function acceptedOfferPrice(contract: Pick<KingBid, 'bidType' | 'amount'>): number {
+  return bidAbsoluteValue(contract);
+}
+
 /** Fallback choices — 4×3×3 uses historical watermark when provided. */
 export function resolveFallbackActionsAvailability(
   bestBid: KingBid | null,
@@ -181,18 +217,30 @@ export function resolveFallbackActionsAvailability(
  * When eight-or-nulls is pending, engine rejects these — keep disabled if mis-shown.
  */
 export function resolveNegotiationOwnerActionsAvailability(
-  eightOrNullsPending: boolean
+  eightOrNullsPending: boolean,
+  standing?: Pick<KingBid, 'bidType' | 'amount'> | null
 ): KingNegotiationOwnerActionsAvailability {
-  const enabled = !eightOrNullsPending;
-  const disabledReason = eightOrNullsPending
+  const waiting = eightOrNullsPending
     ? 'A aguardar resposta a «8 ou nulos».'
     : undefined;
-  const blocked: KingFestaActionAvailability = { enabled, disabledReason };
+  const open = !eightOrNullsPending;
+  const canAsk =
+    open &&
+    (!standing ||
+      lowestNegotiationAmount('positive', standing) != null ||
+      lowestNegotiationAmount('null', standing) != null);
+  const mandatory = isMandatoryKingSale(standing ?? null);
   return {
-    accept: blocked,
-    askMore: blocked,
-    reject: blocked,
-    eightOrNulls: blocked
+    accept: { enabled: open, disabledReason: waiting },
+    askMore: {
+      enabled: canAsk,
+      disabledReason: waiting ?? (canAsk ? undefined : 'Não há oferta legal acima da vigente.')
+    },
+    reject: {
+      enabled: open && !mandatory,
+      disabledReason: waiting ?? (mandatory ? 'A venda de 8 positivas é obrigatória.' : undefined)
+    },
+    eightOrNulls: { enabled: open, disabledReason: waiting }
   };
 }
 

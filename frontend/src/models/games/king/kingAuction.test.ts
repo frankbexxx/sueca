@@ -25,14 +25,14 @@ describe('kingAuction', () => {
     expect(defaultBidAmountForType('positive')).toBe(3);
     expect(defaultBidAmountForType('null')).toBe(1);
     expect(maxBidAmountForType('positive')).toBe(8);
-    expect(maxBidAmountForType('null')).toBe(4);
+    expect(maxBidAmountForType('null')).toBe(3);
     expect(amountAfterBidTypeChange('null')).toBe(1);
     expect(amountAfterBidTypeChange('positive')).toBe(3);
     expect(amountAfterBidTypeChange('positive', 5)).toBe(5);
     expect(amountAfterBidTypeChange('null', 2)).toBe(2);
     expect(clampBidAmountForType('positive', 0)).toBe(1);
     expect(clampBidAmountForType('positive', 99)).toBe(8);
-    expect(clampBidAmountForType('null', 99)).toBe(4);
+    expect(clampBidAmountForType('null', 99)).toBe(3);
     expect(clampBidAmountForType('positive', 3, 5)).toBe(5);
   });
 
@@ -41,7 +41,7 @@ describe('kingAuction', () => {
     expect(bidAbsoluteValue({ bidType: 'null', amount: 1, bidderIndex: 1 })).toBe(75);
     expect(bidEquivalentPositive({ bidType: 'null', amount: 2, bidderIndex: 1 })).toBe(6);
     expect(bidEquivalentPositive({ bidType: 'null', amount: 3, bidderIndex: 1 })).toBe(9);
-    expect(bidEquivalentPositive({ bidType: 'null', amount: 4, bidderIndex: 1 })).toBe(12);
+    expect(bidAbsoluteValue({ bidType: 'null', amount: 3, bidderIndex: 1 })).toBe(225);
   });
 
   it('earlier bidder keeps preference on equal value', () => {

@@ -15,6 +15,7 @@ import { heartsPassExchangeMs, cardPlayDelayMs } from './gamePacingPolicy';
 import { HeartsVariantFlow } from './variantFlowApi';
 import { recordHeartsPass } from '../../diagnostics/session';
 import { individualMatchResult } from '../matchResult';
+import { manualPauseBlocksMutation } from '../../utils/pauseGatedTimer';
 
 const TARGET_SCORE = 100;
 
@@ -330,7 +331,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   /** Human selects up to 3 cards to pass (toggle indices). */
   togglePassCard(cardIndex: number, localPlayerIndex = 0): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const hearts = getHeartsState(this.state);
     if (!hearts.waitingForPass) return;
     const idx = hearts.humanPassIndices.indexOf(cardIndex);
@@ -344,7 +345,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   /** Confirm pass for human + auto-pass for AI, then start play. */
   confirmPass(localPlayerIndex = 0): boolean {
-    if (!this.state) return false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return false;
     const hearts = getHeartsState(this.state);
     if (!hearts.waitingForPass) return false;
 
@@ -556,7 +557,15 @@ export class HeartsGame extends BaseGameAdapter {
   canPlayCard(_state: GameState, playerIndex: number, cardIndex: number): boolean {
     const s = this.state!;
     const hearts = getHeartsState(s);
-    if (hearts.waitingForPass || s.waitingForRoundStart) return false;
+    if (
+      s.isGameOver ||
+      s.waitingForRoundEnd ||
+      s.waitingForGameStart ||
+      hearts.waitingForPass ||
+      s.waitingForRoundStart
+    ) {
+      return false;
+    }
     if (isHeartsPassExchangeLocked(hearts)) return false;
     if (hearts.waitingForEarlyEnd) return false;
     const player = s.players[playerIndex];
@@ -629,6 +638,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   finishTrick(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     if (!s.waitingForTrickEnd) return;
 
     const winner = s.nextTrickLeader ?? s.lastTrickWinner ?? 0;
@@ -674,6 +684,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   acceptEarlyEnd(): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     const hearts = getHeartsState(s);
     if (!hearts.waitingForEarlyEnd) return;
     hearts.waitingForEarlyEnd = false;
@@ -683,6 +694,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   declineEarlyEnd(): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     const hearts = getHeartsState(s);
     if (!hearts.waitingForEarlyEnd) return;
     hearts.waitingForEarlyEnd = false;
@@ -691,6 +703,7 @@ export class HeartsGame extends BaseGameAdapter {
   }
 
   private endRound(s: GameState): void {
+    if (s.waitingForRoundEnd || s.isGameOver || s.waitingForGameStart) return;
     const hearts = getHeartsState(s);
     const deltas = settleHeartsRoundDeltas(hearts.roundPoints);
     hearts.lastRoundDeltas = deltas;
@@ -700,19 +713,23 @@ export class HeartsGame extends BaseGameAdapter {
 
     s.variantState = { ...s.variantState, hearts };
     const max = Math.max(...hearts.playerScores);
-    if (max >= TARGET_SCORE) {
+    const best = Math.min(...hearts.playerScores);
+    const winnerSeats = hearts.playerScores.flatMap((score, seat) =>
+      score === best ? [seat] : []
+    );
+    if (max >= TARGET_SCORE && winnerSeats.length === 1) {
       s.isGameOver = true;
-      const best = Math.min(...hearts.playerScores);
-      const winnerSeats = hearts.playerScores.flatMap((score, seat) =>
-        score === best ? [seat] : []
-      );
       s.matchResult = individualMatchResult(winnerSeats);
       const loser = hearts.playerScores.indexOf(max);
       s.winner = loser < 2 ? 2 : 1;
       s.waitingForGameStart = true;
+      s.waitingForRoundEnd = false;
       return;
     }
+    s.isGameOver = false;
     s.matchResult = null;
+    s.winner = null;
+    s.waitingForGameStart = false;
     s.waitingForRoundEnd = true;
     s.scores = {
       team1: hearts.playerScores[0] + hearts.playerScores[2],
@@ -722,6 +739,7 @@ export class HeartsGame extends BaseGameAdapter {
 
   continueToNextRound(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     if (!s.waitingForRoundEnd) return;
     const hearts = getHeartsState(s);
     const names = s.players.map((p) => p.name);
@@ -734,7 +752,8 @@ export class HeartsGame extends BaseGameAdapter {
   }
 
   startRound(_state: GameState): void {
-    if (this.state) this.state.waitingForRoundStart = false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
+    this.state.waitingForRoundStart = false;
   }
 
   restoreState(state: GameState): GameState {

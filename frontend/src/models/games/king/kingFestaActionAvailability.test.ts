@@ -78,6 +78,16 @@ describe('kingFestaActionAvailability', () => {
       expect(resolveKingFestaUiView(auction, 0)).toBe('auction_waiting');
     });
 
+    it('standing leader is not shown an auction turn', () => {
+      const auction = baseKing({
+        festaPhase: 'auction',
+        currentBidder: 1,
+        bestBid: { bidderIndex: 1, bidType: 'positive', amount: 4 }
+      });
+      expect(resolveKingFestaUiView(auction, 1)).toBe('auction_waiting');
+      expect(resolveKingFestaUiView(auction, 2)).toBe('auction_waiting');
+    });
+
     it('waitingForAuctionContinue shows Continuar sheet for all seats', () => {
       const waiting = baseKing({
         festaPhase: 'auction',

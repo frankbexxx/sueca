@@ -122,6 +122,38 @@ describe('SuecaDealingModal ritual (UX-SUECA-03)', () => {
     expect(onRitualFocusChange).toHaveBeenCalledWith(null);
   });
 
+  it('F2.2 F221 manual pause freezes the opening ritual and keeps the remainder', () => {
+    const renderAt = (manualPause: boolean) => {
+      act(() => {
+        root.render(
+          <SuecaDealingModal
+            playDirection="right"
+            dealerIndex={0}
+            players={players()}
+            onConfirm={vi.fn()}
+            timings={SUECA_RITUAL_TEST_TIMINGS}
+            manualPause={manualPause}
+          />
+        );
+      });
+    };
+    const phase = () =>
+      container.querySelector('[data-ritual-phase]')?.getAttribute('data-ritual-phase');
+    renderAt(false);
+    expect(phase()).toBe('shuffle');
+    advance(SUECA_RITUAL_TEST_TIMINGS.shuffleMs / 2);
+    renderAt(true);
+    advance(10_000);
+    expect(phase()).toBe('shuffle');
+    renderAt(false);
+    advance(SUECA_RITUAL_TEST_TIMINGS.shuffleMs / 2 - 1);
+    expect(phase()).toBe('shuffle');
+    advance(1);
+    expect(phase()).toBe('cut');
+    advance(10_000);
+    expect(phase()).toBe('dealer-decision');
+  });
+
   it('shows shuffle first, then cut, using canonical seats', () => {
     const dealerIndex = 0;
     const shuffler = shufflerForDealer(asSeat(dealerIndex));

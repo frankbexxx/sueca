@@ -56,6 +56,7 @@ export function isKingInFestaFlow(king: KingPtVariantState): boolean {
     king.festaPhase === 'auction_result' ||
     king.festaPhase === 'negotiation' ||
     king.festaPhase === 'negotiation_counter' ||
+    king.festaPhase === 'modality' ||
     king.waitingForFallback ||
     king.waitingForFestaSetup ||
     king.eightOrNullsPending

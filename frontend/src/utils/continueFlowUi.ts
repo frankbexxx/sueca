@@ -5,11 +5,8 @@ export interface ContinueFlowOverlayFlags {
   flowOverlayActive?: boolean;
 }
 
-/**
- * Whether the trick-end Continue action is allowed by engine waits.
- * Does not change when finishTrick may run — only reflects existing flags.
- */
-export function isTrickContinueActionAllowed(gameState: GameState): boolean {
+/** Trick-end chrome is pending. Manual pause does not hide it. */
+export function isTrickContinuePending(gameState: GameState): boolean {
   return (
     gameState.waitingForTrickEnd &&
     !gameState.isGameOver &&
@@ -17,6 +14,14 @@ export function isTrickContinueActionAllowed(gameState: GameState): boolean {
     !gameState.waitingForRoundStart &&
     !gameState.waitingForGameStart
   );
+}
+
+/**
+ * Whether finishTrick may run. Manual pause blocks it.
+ * Auto-pause is not `isPaused` and does not block here.
+ */
+export function isTrickContinueActionAllowed(gameState: GameState): boolean {
+  return isTrickContinuePending(gameState) && !gameState.isPaused;
 }
 
 /**
@@ -28,7 +33,7 @@ export function shouldShowTrickContinueCta(
   overlays: ContinueFlowOverlayFlags = {}
 ): boolean {
   if (overlays.flowOverlayActive) return false;
-  return isTrickContinueActionAllowed(gameState);
+  return isTrickContinuePending(gameState);
 }
 
 /** Compact auto-pause control stays available unless a blocking overlay owns the UI. */

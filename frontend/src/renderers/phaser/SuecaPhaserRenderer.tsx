@@ -92,7 +92,12 @@ export const SuecaPhaserRenderer: React.FC<SuecaPhaserRendererProps> = ({
 
   const buildHost = () => ({
     onLocalCardClick: (cardIndex: number) => {
-      eventsRef.current?.onLocalCardClick?.(cardIndex);
+      const result = eventsRef.current?.onLocalCardClick?.(cardIndex);
+      if (result === 'played' || result === 'selected') return result;
+      return false;
+    },
+    onEmptyTableTap: () => {
+      eventsRef.current?.onEmptyTableTap?.();
     },
     getCardImage: (card: Card) => getCardImageRef.current(card),
     getTeamName: (team: 1 | 2) => getTeamNameRef.current(team),

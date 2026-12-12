@@ -29,6 +29,11 @@ import {
   handlePhaserCardPhysicalActivation,
   type CanonicalCardActionContext
 } from '../table/canonicalCardActions';
+import {
+  cardSelectionHandKey,
+  cardSelectionPhaseKey,
+  nextSelectionIndex
+} from '../table/cardSelectionLifecycle';
 import { SUIT_TO_CODE, SUIT_TO_NAME, RANK_TO_IMAGE_NAME } from '../utils/cardMappings';
 import { getCardImagePath } from '../constants/cardAssets';
 import { isDevMode, publicUrl } from '../config/runtimeEnv';
@@ -51,7 +56,10 @@ import {
 import { getDealDelayMs } from '../constants/dealAnimationPreferences';
 import { createGameOverExitController, shouldAutoExitAfterGameOver } from '../utils/gameOverExitTimer';
 import { isHandPlayActionAllowed } from '../utils/handCardVisual';
-import { schedulePauseGatedAction } from '../utils/pauseGatedTimer';
+import {
+  createPauseAwareArms,
+  extendWallDeadline
+} from '../utils/pauseGatedTimer';
 import { resolveGameBoardFlow } from '../utils/gameFlowOrchestrator';
 import {
   resolveHumanGameAudioResult,
@@ -68,7 +76,7 @@ import {
 import { resolveTableRendererForBrowser } from '../renderers/phaser/rendererFlag';
 import { PhaserTableErrorBoundary } from '../renderers/phaser/PhaserTableErrorBoundary';
 import { GameFactory } from '../models/games/GameFactory';
-import { GameAdapter } from '../models/games/GameAdapter';
+import { BaseGameAdapter, GameAdapter } from '../models/games/GameAdapter';
 import { KingGame } from '../models/games/KingGame';
 import {
   formatDevKingFestaBadge,
@@ -83,6 +91,13 @@ import {
 import {
   parseDevKingSyntheticParams
 } from '../dev/kingSyntheticJump';
+import {
+  applyDevFinalFixture,
+  formatDevFinalBadge,
+  parseDevFinalParams,
+  type DevFinalJump
+} from '../dev/finalValidationJump';
+import { devFixtureBlocksUserDataWrites } from '../dev/devFixtureIsolation';
 import type { KingNegativeContract } from '../models/games/king/kingContracts';
 import { isKingPtEnginePreset } from '../models/games/king/kingSyntheticMode';
 import { PlayerHand } from './PlayerHand';
@@ -228,6 +243,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const isHostOrSolo = !isMultiplayer || multiplayerPlayerIndex === 0;
   const [waitingForHost, setWaitingForHost] = useState(isJoiner);
   const [devKingFestaJump, setDevKingFestaJump] = useState<DevKingFestaJump | null>(null);
+  const [devFinalJump, setDevFinalJump] = useState<DevFinalJump | null>(null);
   const [devKingNegContract, setDevKingNegContract] = useState<KingNegativeContract | null>(
     null
   );
@@ -286,7 +302,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     };
   });
   // UI state
-  const [selectedCard, setSelectedCard] = useState<number | null>(null); // Index of selected card in player's hand
+  const [selectedCard, setSelectedCardState] = useState<number | null>(null);
+  /** Synchronous selection. Phaser taps can arrive before the next React render. */
+  const selectedCardRef = useRef<number | null>(null);
+  const setSelectedCard = (index: number | null) => {
+    selectedCardRef.current = index;
+    setSelectedCardState(index);
+  };
+  const selectionPhaseRef = useRef<string | null>(null);
+  const selectionHandRef = useRef<string | null>(null);
+  /** DEV query fixtures never write sessions, history, stats, or preferences. */
+  const devIsolatedRef = useRef(false);
   const [phaserInitFailed, setPhaserInitFailed] = useState(false);
   const [pinConfirmOpen, setPinConfirmOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -476,41 +502,46 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const prevWaitingRoundEndRef = useRef<boolean | null>(null);
   const prevHandsDealtRef = useRef(false);
   const lastDealRoundSfxAtRef = useRef(0);
-  const shuffleTimerRef = useRef<number | null>(null);
-  const dealTimerRef = useRef<number | null>(null);
-  const roundStartTimerRef = useRef<number | null>(null);
-  const trickCollectTimerRef = useRef<number | null>(null);
+  const gameplayDelaysRef = useRef(createPauseAwareArms());
+  const pauseStartedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    gameplayDelaysRef.current.setPaused(gameState.isPaused);
+  }, [gameState.isPaused]);
+  useEffect(
+    () => () => {
+      // Deal cues may finish after a start remount. Every other gameplay delay must not.
+      gameplayDelaysRef.current.cancelAllExcept(['sfx-shuffle', 'sfx-deal', 'sfx-round']);
+    },
+    []
+  );
   const freshStartRef = useRef(false);
   const scheduleDealRoundSfx = useCallback(() => {
     const now = Date.now();
     if (now - lastDealRoundSfxAtRef.current <= 2000) return;
     lastDealRoundSfxAtRef.current = now;
-    if (shuffleTimerRef.current !== null) {
-      window.clearTimeout(shuffleTimerRef.current);
-      shuffleTimerRef.current = null;
-    }
-    if (dealTimerRef.current !== null) {
-      window.clearTimeout(dealTimerRef.current);
-      dealTimerRef.current = null;
-    }
-    if (roundStartTimerRef.current !== null) {
-      window.clearTimeout(roundStartTimerRef.current);
-      roundStartTimerRef.current = null;
-    }
     // Both delayed slightly so Android WebView is past the startGame tick;
     // shuffle → deal → round-start (audio only; never per-card).
-    shuffleTimerRef.current = window.setTimeout(() => {
-      playShuffleSoundRef.current();
-      shuffleTimerRef.current = null;
-    }, 50);
-    dealTimerRef.current = window.setTimeout(() => {
-      playDealSoundRef.current();
-      dealTimerRef.current = null;
-    }, getDealDelayMs());
-    roundStartTimerRef.current = window.setTimeout(() => {
-      playRoundStartSoundRef.current();
-      roundStartTimerRef.current = null;
-    }, ROUND_START_SFX_DELAY_MS);
+    gameplayDelaysRef.current.cancel('sfx-shuffle');
+    gameplayDelaysRef.current.cancel('sfx-deal');
+    gameplayDelaysRef.current.cancel('sfx-round');
+    gameplayDelaysRef.current.arm({
+      key: 'sfx-shuffle',
+      delayMs: 50,
+      stillPending: () => true,
+      action: () => playShuffleSoundRef.current()
+    });
+    gameplayDelaysRef.current.arm({
+      key: 'sfx-deal',
+      delayMs: getDealDelayMs(),
+      stillPending: () => true,
+      action: () => playDealSoundRef.current()
+    });
+    gameplayDelaysRef.current.arm({
+      key: 'sfx-round',
+      delayMs: ROUND_START_SFX_DELAY_MS,
+      stillPending: () => true,
+      action: () => playRoundStartSoundRef.current()
+    });
   }, []);
   const [gameInitKey, setGameInitKey] = useState(0);
 
@@ -563,6 +594,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
         const adapter = GameFactory.getAdapter(config.gameVariant);
         let initialState: GameState;
+        let isolated = false;
         const shouldResume =
           !freshStartRef.current &&
           resumeSession?.state &&
@@ -590,6 +622,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             config.gameVariant === 'king' &&
             isKingPtEnginePreset(config.rulesPresetId) &&
             !config.multiplayerEnabled;
+          const finalJump = parseDevFinalParams(search);
+          if (finalJump && finalJump.variant === config.gameVariant) {
+            const landed = applyDevFinalFixture(adapter, config.playerNames, finalJump, initOptions);
+            if (landed) {
+              initialState = landed;
+              isolated = true;
+              setDevFinalJump(finalJump);
+              setDevKingFestaJump(null);
+              setDevKingNegContract(null);
+            } else {
+              initialState = adapter.initialize(config.playerNames, initOptions);
+              setDevFinalJump(null);
+            }
+          } else {
           const festaJump = canDevJump ? parseDevKingFestaParams(search) : null;
           const negJump = canDevJump && !festaJump ? parseDevKingNegParams(search) : null;
           const synthJump =
@@ -602,8 +648,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               festaJump,
               { ...initOptions, rulesPresetId: 'king-pt-normal' }
             );
+            isolated = true;
             setDevKingFestaJump(festaJump);
             setDevKingNegContract(null);
+            setDevFinalJump(null);
           } else if (negJump && adapter instanceof KingGame) {
             const negState = applyDevNegativeFixture(
               adapter,
@@ -612,25 +660,32 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               { ...initOptions, rulesPresetId: 'king-pt-normal' }
             );
             initialState = negState ?? adapter.initialize(config.playerNames, initOptions);
+            isolated = negState != null;
             setDevKingNegContract(negJump);
             setDevKingFestaJump(null);
+            setDevFinalJump(null);
           } else if (synthJump && adapter instanceof KingGame) {
             // DEV query routes into the production King Sintético preset.
             initialState = adapter.initialize(config.playerNames, {
               ...initOptions,
               rulesPresetId: 'king-pt-synthetic'
             });
+            isolated = true;
             setDevKingFestaJump(null);
             setDevKingNegContract(null);
+            setDevFinalJump(null);
           } else {
             initialState = adapter.initialize(config.playerNames, initOptions);
             setDevKingFestaJump(null);
             setDevKingNegContract(null);
+            setDevFinalJump(null);
+          }
           }
         }
         freshStartRef.current = false;
         if (cancelled) return;
 
+        devIsolatedRef.current = isolated;
         setGameAdapter(adapter);
         gameAdapterRef.current = adapter;
 
@@ -666,6 +721,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         }
         setGameStarted(true);
 
+        if (!isolated) {
         try {
           abandonDiagnosticMatch();
           startDiagnosticMatch({
@@ -691,6 +747,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           }
         } catch {
           /* diagnostic must never block start */
+        }
         }
 
         // Spades/Hearts/King often initialize with hands already dealt — cue here so
@@ -877,29 +934,37 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    * UX-SUECA-08 — ritualDebug freezes timers; Continuar advances instead.
    */
   useEffect(() => {
-    if (ritualDebug) return;
-    if (postDealPhase == null) return;
+    if (ritualDebug || postDealPhase == null) {
+      gameplayDelaysRef.current.cancelPrefixExcept('sueca-post-deal:', '');
+      return;
+    }
     const ctx = postDealCtxRef.current;
     if (!ctx) return;
     const phaseAtSchedule = postDealPhase;
+    const key = `sueca-post-deal:${phaseAtSchedule}`;
     const ms = postDealDurationMs(phaseAtSchedule, ctx.timings);
-    const id = window.setTimeout(() => {
-      const next = nextSuecaPostDealPhase(phaseAtSchedule);
-      if (phaseAtSchedule === 'deal-confirmed' && next === 'distributing') {
-        scheduleDealRoundSfx();
+    gameplayDelaysRef.current.cancelPrefixExcept('sueca-post-deal:', key);
+    gameplayDelaysRef.current.arm({
+      key,
+      delayMs: ms,
+      stillPending: () => true,
+      action: () => {
+        const next = nextSuecaPostDealPhase(phaseAtSchedule);
+        if (phaseAtSchedule === 'deal-confirmed' && next === 'distributing') {
+          scheduleDealRoundSfx();
+        }
+        if (next == null) {
+          postDealCtxRef.current = null;
+          setPostDealPhase(null);
+          setRitualFocus(null);
+          return;
+        }
+        setPostDealPhase(next);
+        setRitualFocus(
+          postDealFocusForPhase(next, ctx.dealerIndex, ctx.firstPlayerIndex)
+        );
       }
-      if (next == null) {
-        postDealCtxRef.current = null;
-        setPostDealPhase(null);
-        setRitualFocus(null);
-        return;
-      }
-      setPostDealPhase(next);
-      setRitualFocus(
-        postDealFocusForPhase(next, ctx.dealerIndex, ctx.firstPlayerIndex)
-      );
-    }, ms);
-    return () => window.clearTimeout(id);
+    });
   }, [postDealPhase, scheduleDealRoundSfx, ritualDebug]);
 
   const advanceSuecaPostDealDebugStep = useCallback(() => {
@@ -960,6 +1025,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const runSuecaPostDealSequence = useCallback(
     (alignment: DealAlignment, physical: SuecaPhysicalDealDirection) => {
       if (!gameAdapter || !suecaCtrl) return;
+      if (gameAdapter.getCurrentState().isPaused) return;
       clearPostDealPresentation();
       setPostDealPhysical(physical);
       dealAlignmentRef.current = alignment;
@@ -1039,41 +1105,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     scheduleDealRoundSfx
   ]);
 
-  useEffect(() => {
-    return () => {
-      if (shuffleTimerRef.current !== null) {
-        window.clearTimeout(shuffleTimerRef.current);
-        shuffleTimerRef.current = null;
-      }
-      // Intentionally do not clear deal/round-start timers on unmount — avoids dropping
-      // delayed cues when GameBoard remounts during variant start.
-    };
-  }, []);
-
   /** One trick-collect SFX per completed trick (not on finishTrick continue). */
   useEffect(() => {
     if (!gameStarted) return;
     const wasWaiting = prevWaitingTrickEndRef.current;
     if (wasWaiting === false && gameState.waitingForTrickEnd) {
-      if (trickCollectTimerRef.current !== null) {
-        window.clearTimeout(trickCollectTimerRef.current);
-      }
-      trickCollectTimerRef.current = window.setTimeout(() => {
-        playTrickCollectSound();
-        trickCollectTimerRef.current = null;
-      }, TRICK_COLLECT_DELAY_MS);
+      gameplayDelaysRef.current.cancel('trick-collect-sfx');
+      gameplayDelaysRef.current.arm({
+        key: 'trick-collect-sfx',
+        delayMs: TRICK_COLLECT_DELAY_MS,
+        stillPending: () => true,
+        action: () => playTrickCollectSound()
+      });
     }
     prevWaitingTrickEndRef.current = gameState.waitingForTrickEnd;
   }, [gameStarted, gameState.waitingForTrickEnd, playTrickCollectSound]);
-
-  useEffect(() => {
-    return () => {
-      if (trickCollectTimerRef.current !== null) {
-        window.clearTimeout(trickCollectTimerRef.current);
-        trickCollectTimerRef.current = null;
-      }
-    };
-  }, []);
 
   /** Intermediate round-end only — never when the same transition is game over. */
   useEffect(() => {
@@ -1101,14 +1147,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   useEffect(() => {
     if (!gameStarted || !gameAdapter || !kingCtrl) return;
     if (!kingCtrl.isPtNormal(rulesPresetId)) return;
-    if (kingPtState?.showScorePopup !== 'synthetic_complete') return;
+    if (kingPtState?.showScorePopup !== 'synthetic_complete') {
+      gameplayDelaysRef.current.cancel('king-synthetic-score');
+      return;
+    }
 
-    const timer = window.setTimeout(() => {
-      kingCtrl.promoteSyntheticRoundComplete();
-      setGameState(gameAdapter.getCurrentState());
-    }, kingSyntheticScoreHoldMs());
-
-    return () => window.clearTimeout(timer);
+    gameplayDelaysRef.current.arm({
+      key: 'king-synthetic-score',
+      delayMs: kingSyntheticScoreHoldMs(),
+      stillPending: () =>
+        kingCtrl.readPtState(gameAdapter.getCurrentState()).showScorePopup === 'synthetic_complete',
+      action: () => {
+        kingCtrl.promoteSyntheticRoundComplete();
+        setGameState(gameAdapter.getCurrentState());
+      }
+    });
   }, [
     gameStarted,
     gameAdapter,
@@ -1171,6 +1224,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     const logOpts = {
       gameConfigMode: config.rulesPresetId,
       isMultiplayer: isMultiplayerActive,
+      devFixtureIsolated: devFixtureBlocksUserDataWrites(devIsolatedRef.current)
     };
 
     /**
@@ -1283,11 +1337,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     const isLocalHumanTurn = isMultiplayer
       ? gameState.currentPlayerIndex === multiplayerPlayerIndex
       : gameState.currentPlayerIndex === 0;
-    const eligible =
+    const turnEligible =
       !!gameAdapter &&
       gameStarted &&
       !gameState.isGameOver &&
-      !gameState.isPaused &&
       !gameState.waitingForTrickEnd &&
       !gameState.waitingForRoundStart &&
       !gameState.waitingForRoundEnd &&
@@ -1297,56 +1350,66 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       isHostOrSolo &&
       !waitingForEarlyEnd &&
       suecaPlayReady;
+    const flowNow =
+      gameState.isPaused && pauseStartedAtRef.current != null
+        ? pauseStartedAtRef.current
+        : Date.now();
+    const aiKey = `ai-play:${gameState.round}:${gameState.currentPlayerIndex}:${gameState.trickLeader}:${gameState.currentTrick.length}`;
 
     const passBeatLocksPlay =
-      gameVariant === 'hearts' && isHeartsPassExchangeLocked(getHeartsState(gameState));
+      gameVariant === 'hearts' &&
+      isHeartsPassExchangeLocked(getHeartsState(gameState), flowNow);
 
-    if (!eligible || !gameAdapter || passBeatLocksPlay) {
+    if (!turnEligible || !gameAdapter || passBeatLocksPlay) {
+      gameplayDelaysRef.current.cancel(aiKey);
       gate.close();
-      return () => {
-        gate.close();
-      };
+      return;
     }
+    gameplayDelaysRef.current.cancelPrefixExcept('ai-play:', aiKey);
+    if (gameState.isPaused || gameplayDelaysRef.current.remainingMs(aiKey) != null) return;
 
-    const scope = gate.open();
     const delayMs =
       gameVariant === 'hearts'
-        ? heartsCardPlayArmDelayMs(gameState)
+        ? heartsCardPlayArmDelayMs(gameState, flowNow)
         : resolveAiPlayDelayMs({
             variant: gameVariant,
             trickLength: gameState.currentTrick.length
           });
     if (delayMs == null) {
+      gameplayDelaysRef.current.cancel(aiKey);
       gate.close();
-      return () => {
-        gate.close();
-      };
+      return;
     }
-    const timer = setTimeout(() => {
-      if (!scope.isCurrent()) return;
-      playAICard(scope);
-    }, delayMs);
-    return () => {
-      clearTimeout(timer);
-      gate.close();
-    };
-  }, [gameAdapter, gameStarted, gameState.currentPlayerIndex, gameState.isGameOver, gameState.isPaused, gameState.waitingForTrickEnd, gameState.waitingForRoundStart, gameState.waitingForRoundEnd, gameState.waitingForGameStart, gameState.players, gameState.currentTrick.length, gameState.variantState, gameVariant, playAICard, isMultiplayer, multiplayerPlayerIndex, isHostOrSolo, waitingForEarlyEnd, suecaPlayReady]);
+    const scope = gate.open();
+    gameplayDelaysRef.current.arm({
+      key: aiKey,
+      delayMs,
+      stillPending: () => scope.isCurrent(),
+      action: () => playAICard(scope)
+    });
+  }, [gameAdapter, gameStarted, gameState.round, gameState.trickLeader, gameState.currentPlayerIndex, gameState.isGameOver, gameState.isPaused, gameState.waitingForTrickEnd, gameState.waitingForRoundStart, gameState.waitingForRoundEnd, gameState.waitingForGameStart, gameState.players, gameState.currentTrick.length, gameState.variantState, gameVariant, playAICard, isMultiplayer, multiplayerPlayerIndex, isHostOrSolo, waitingForEarlyEnd, suecaPlayReady]);
 
   const passExchangeUntilMs =
     gameVariant === 'hearts' ? getHeartsState(gameState).passExchangeUntilMs : null;
 
   useEffect(() => {
-    if (!heartsCtrl || !gameAdapter || passExchangeUntilMs == null || !isHostOrSolo) return;
-    const remaining = Math.max(0, passExchangeUntilMs - Date.now());
-    return schedulePauseGatedAction(
-      gameState.isPaused,
-      remaining,
-      () => !gameAdapter.getCurrentState().isPaused,
-      () => {
+    if (!heartsCtrl || !gameAdapter || passExchangeUntilMs == null || !isHostOrSolo) {
+      gameplayDelaysRef.current.cancel('hearts-pass');
+      return;
+    }
+    const flowNow =
+      gameState.isPaused && pauseStartedAtRef.current != null
+        ? pauseStartedAtRef.current
+        : Date.now();
+    gameplayDelaysRef.current.arm({
+      key: 'hearts-pass',
+      delayMs: Math.max(0, passExchangeUntilMs - flowNow),
+      stillPending: () => getHeartsState(gameAdapter.getCurrentState()).passExchangeUntilMs != null,
+      action: () => {
         heartsCtrl.releasePassExchange();
         afterHostMutationRef.current();
       }
-    );
+    });
   }, [heartsCtrl, gameAdapter, passExchangeUntilMs, isHostOrSolo, gameState.isPaused]);
 
   /**
@@ -1372,6 +1435,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       return;
     }
     if (!gameAdapter || !gameState.matchResult) return;
+    if (devFixtureBlocksUserDataWrites(devIsolatedRef.current)) return;
     if (gameOverStatsRecordedRef.current) return;
     gameOverStatsRecordedRef.current = true;
 
@@ -1496,6 +1560,36 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const localPlayerIndex = isMultiplayer ? multiplayerPlayerIndex : 0;
 
+  useEffect(() => {
+    const handIds = gameState.players[localPlayerIndex]?.hand.map((card) => card.id) ?? [];
+    const phaseKey = cardSelectionPhaseKey(gameState);
+    const handKey = cardSelectionHandKey(handIds);
+    const previous = {
+      phaseKey: selectionPhaseRef.current,
+      handKey: selectionHandRef.current
+    };
+    selectionPhaseRef.current = phaseKey;
+    selectionHandRef.current = handKey;
+    const next = nextSelectionIndex(selectedCardRef.current, {
+      currentPlayerIndex: gameState.currentPlayerIndex,
+      localPlayerIndex,
+      isPaused: gameState.isPaused,
+      isGameOver: gameState.isGameOver,
+      waitingForTrickEnd: gameState.waitingForTrickEnd,
+      waitingForRoundStart: gameState.waitingForRoundStart,
+      waitingForRoundEnd: gameState.waitingForRoundEnd,
+      waitingForGameStart: gameState.waitingForGameStart,
+      handIds,
+      phaseKey,
+      handKey
+    }, previous);
+    selectedCardRef.current = next;
+    setSelectedCardState(next);
+  }, [
+    gameState,
+    localPlayerIndex
+  ]);
+
   /** Shared deps for Step 4 canonical card-action contract. */
   const buildCardActionContext = (
     source: CanonicalCardActionContext['source']
@@ -1504,7 +1598,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     gameState,
     heartsCtrl,
     localPlayerIndex,
-    selectedCard,
+    selectedCard: selectedCardRef.current,
     setSelectedCard,
     syncGameStateFromAdapter: () => {
       if (gameAdapter) setGameState(gameAdapter.getCurrentState());
@@ -1522,7 +1616,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     playCardSound,
     // Presentation only — DOM keeps error sound; Phaser scene often silences first.
     onIllegalOrFailedPlay: playErrorSound,
-    source
+    source,
+    devFixtureIsolated: devFixtureBlocksUserDataWrites(devIsolatedRef.current)
   });
 
   /**
@@ -1534,16 +1629,28 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   };
 
   /**
-   * Phaser tap/drop — physical activation.
-   * Intent: activateCard | togglePassSelection (no prior select required).
+   * Phaser tap/drop — same select-then-confirm policy as the accessible hand.
+   * `selected` lifts the card. `played` is the single committed play.
    */
-  const handlePhaserCardClick = (cardIndex: number) => {
-    handlePhaserCardPhysicalActivation(cardIndex, buildCardActionContext('phaser'));
+  const handlePhaserCardClick = (cardIndex: number): 'played' | 'selected' | false => {
+    const result = handlePhaserCardPhysicalActivation(
+      cardIndex,
+      buildCardActionContext('phaser')
+    );
+    if (!result.ok) return false;
+    if (result.effect === 'played') return 'played';
+    if (result.effect === 'selected') return 'selected';
+    return false;
+  };
+
+  const handleEmptyTableTap = () => {
+    if (heartsCtrl?.isPassing(gameState)) return;
+    setSelectedCard(null);
   };
 
   const dispatchFestaLogged = useCallback(
     (action: { type: string; playerIndex?: number; [key: string]: unknown }) => {
-      if (!kingCtrl) return;
+      if (!kingCtrl || gameState.isPaused) return;
       try {
         const type = action.type;
         if (
@@ -1570,7 +1677,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       }
       kingCtrl.dispatchFestaAction(action as Parameters<typeof kingCtrl.dispatchFestaAction>[0]);
     },
-    [kingCtrl, localPlayerIndex]
+    [kingCtrl, localPlayerIndex, gameState.isPaused]
   );
 
   const kingPtFestaKey =
@@ -1580,19 +1687,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   useEffect(() => {
     if (!gameAdapter || !kingCtrl) return;
-    if (!kingCtrl.shouldTickFestaAi(gameState, rulesPresetId)) return;
+    const key = `king-festa:${kingPtFestaKey}`;
+    const pending = kingCtrl.shouldTickFestaAi({ ...gameState, isPaused: false }, rulesPresetId);
+    if (!pending) {
+      gameplayDelaysRef.current.cancel(key);
+      return;
+    }
 
     const festaPhase = kingCtrl.readPtState(gameState).festaPhase;
     const delayMs = kingFestaTickDelayMs(festaPhase);
-
-    return schedulePauseGatedAction(
-      gameState.isPaused,
+    gameplayDelaysRef.current.cancelPrefixExcept('king-festa:', key);
+    gameplayDelaysRef.current.arm({
+      key,
       delayMs,
-      () => {
+      stillPending: () => {
         const live = gameAdapter.getCurrentState();
-        return !live.isPaused && kingCtrl.shouldTickFestaAi(live, rulesPresetId);
+        return kingCtrl.shouldTickFestaAi({ ...live, isPaused: false }, rulesPresetId);
       },
-      () => {
+      action: () => {
         const before = kingCtrl.readPtState(gameAdapter.getCurrentState());
         const acted = kingCtrl.tickFestaAi();
         if (acted) {
@@ -1613,7 +1725,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           setGameState(gameAdapter.getCurrentState());
         }
       }
-    );
+    });
     // kingPtFestaKey tracks festa state; full gameState would retrigger on unrelated clones
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameAdapter, kingCtrl, rulesPresetId, gameState.waitingForRoundStart, gameState.isPaused, kingPtFestaKey]);
@@ -1626,35 +1738,36 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   useEffect(() => {
     if (!gameAdapter || !gameStarted || !spadesCtrl || !spadesState) return;
-    if (
-      gameState.isPaused ||
-      !spadesCtrl.shouldTickBidAi({
-        bidActive: spadesBidActive,
-        state: gameState,
-        localPlayerIndex,
-        spadesState
-      })
-    ) {
+    const key = `spades-bid:${spadesState.currentBidderIndex}`;
+    const pending = spadesCtrl.shouldTickBidAi({
+      bidActive: spadesBidActive,
+      state: { ...gameState, isPaused: false },
+      localPlayerIndex,
+      spadesState
+    });
+    if (!pending) {
+      gameplayDelaysRef.current.cancel(key);
       return;
     }
 
-    return schedulePauseGatedAction(
-      false,
-      spadesAiBidDelayMs(),
-      () => {
+    gameplayDelaysRef.current.cancelPrefixExcept('spades-bid:', key);
+    gameplayDelaysRef.current.arm({
+      key,
+      delayMs: spadesAiBidDelayMs(),
+      stillPending: () => {
         const live = gameAdapter.getCurrentState();
         return spadesCtrl.shouldTickBidAi({
           bidActive: spadesBidActive,
-          state: live,
+          state: { ...live, isPaused: false },
           localPlayerIndex,
           spadesState: spadesCtrl.readState(live)
         });
       },
-      () => {
+      action: () => {
         spadesCtrl.tickBidAi();
         setGameState(gameAdapter.getCurrentState());
       }
-    );
+    });
   }, [
     gameAdapter,
     spadesCtrl,
@@ -1684,6 +1797,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    */
   const handlePause = () => {
     if (!gameAdapter) return;
+    if (pauseStartedAtRef.current == null) pauseStartedAtRef.current = Date.now();
     const current = gameAdapter.getCurrentState();
     gameAdapter.pauseGame(current);
     setGameState(gameAdapter.getCurrentState());
@@ -1695,8 +1809,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    */
   const handleResume = () => {
     if (!gameAdapter) return;
+    const pausedFor =
+      pauseStartedAtRef.current != null ? Date.now() - pauseStartedAtRef.current : 0;
+    pauseStartedAtRef.current = null;
     const current = gameAdapter.getCurrentState();
     gameAdapter.resumeGame(current);
+    if (pausedFor > 0 && gameAdapter instanceof BaseGameAdapter) {
+      const hearts = gameAdapter.resolveMutableEngineState()?.variantState?.hearts as
+        | { passExchangeUntilMs?: number | null }
+        | undefined;
+      if (hearts && typeof hearts.passExchangeUntilMs === 'number') {
+        hearts.passExchangeUntilMs =
+          extendWallDeadline(hearts.passExchangeUntilMs, pausedFor) ?? hearts.passExchangeUntilMs;
+      }
+    }
     setGameState(gameAdapter.getCurrentState());
   };
 
@@ -1705,7 +1831,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    */
   const handleLeaveScreen = () => {
     gameOverExitRef.current.cancel();
-    if (!isMultiplayerActive) {
+    if (
+      !isMultiplayerActive &&
+      !devFixtureBlocksUserDataWrites(devIsolatedRef.current)
+    ) {
       saveGameSession(buildPersistConfig(), gameState);
     }
     onExit();
@@ -1713,7 +1842,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const restartFreshGame = () => {
     gameOverExitRef.current.cancel();
-    clearGameSession(gameVariant);
+    if (!devFixtureBlocksUserDataWrites(devIsolatedRef.current)) {
+      clearGameSession(gameVariant);
+    }
     freshStartRef.current = true;
     setSelectedCard(null);
     setGameInitKey((key) => key + 1);
@@ -1736,6 +1867,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const confirmPinGame = () => {
     setPinConfirmOpen(false);
     if (gameState.isGameOver) return;
+    if (devFixtureBlocksUserDataWrites(devIsolatedRef.current)) return;
     pinGameSession(buildPersistConfig(), gameState);
   };
 
@@ -1982,7 +2114,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       data-scene-geometry-supported={sceneGeometrySupportedAttr}
       data-scene-geometry-key={sceneGeometryKeyAttr}
     >
-      {(devKingFestaJump || devKingNegContract) ? (
+      {(devKingFestaJump || devKingNegContract || devFinalJump) ? (
         <div
           className="dev-king-festa-badge"
           style={{
@@ -2006,7 +2138,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           }}
         >
           <span>
-            {devKingFestaJump
+            {devFinalJump
+              ? formatDevFinalBadge(devFinalJump)
+              : devKingFestaJump
               ? formatDevKingFestaBadge(devKingFestaJump)
               : formatDevKingNegBadge(devKingNegContract!)}
           </span>
@@ -2076,8 +2210,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                       onTableReady={markTableReadyForRitual}
                       events={{
                         onLocalCardClick: handlePhaserCardClick,
+                        onEmptyTableTap: handleEmptyTableTap,
                         onContinueTrick: () => {
-                          if (!gameAdapter || !gameState.waitingForTrickEnd) return;
+                          if (!gameAdapter || gameState.isPaused || !gameState.waitingForTrickEnd) return;
                           gameAdapter.finishTrick(gameAdapter.getCurrentState());
                           afterHostMutation();
                         }
@@ -2178,7 +2313,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           nilEnabled={spadesState.nilEnabled}
           blindDecisionPending={isBlindNilDecisionPending(spadesState, localPlayerIndex)}
           onDeclineBlindNil={() => {
-            if (!spadesCtrl) return;
+            if (!spadesCtrl || gameState.isPaused) return;
             if (isJoiner) {
               submitAction({ type: 'declineBlindNil', playerIndex: localPlayerIndex });
               return;
@@ -2187,7 +2322,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             afterHostMutation();
           }}
           onConfirm={(bid, bidType) => {
-            if (!gameAdapter || !spadesCtrl) return;
+            if (!gameAdapter || !spadesCtrl || gameState.isPaused) return;
             if (isJoiner) {
               submitAction({ type: 'submitBid', playerIndex: localPlayerIndex, bid, bidType });
               return;
@@ -2205,7 +2340,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         flowOverlayActive={flowOverlayActive}
         shellStyle={actionShellStyle}
         onContinueTrick={() => {
-          if (!gameAdapter || !gameState.waitingForTrickEnd) return;
+          if (!gameAdapter || gameState.isPaused || !gameState.waitingForTrickEnd) return;
           if (isJoiner) {
             submitAction({ type: 'finishTrick', playerIndex: multiplayerPlayerIndex });
             return;
@@ -2226,7 +2361,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           themTeam={themTeam}
           localPlayerIndex={localPlayerIndex}
           onContinue={() => {
-            if (!gameAdapter) return;
+            if (!gameAdapter || gameState.isPaused) return;
             if (isJoiner) {
               submitAction({ type: 'continueRound' });
               return;
@@ -2245,7 +2380,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             localPlayerIndex={localPlayerIndex}
             selectedCount={heartsState?.humanPassIndices?.length ?? 0}
             onConfirm={() => {
-              if (!gameAdapter || !heartsCtrl) return;
+              if (!gameAdapter || !heartsCtrl || gameState.isPaused) return;
               if (isJoiner) {
                 submitAction({ type: 'confirmPass', playerIndex: localPlayerIndex });
                 return;
@@ -2275,10 +2410,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 getCardImage={getCardImage}
                 localPlayerIndex={localPlayerIndex}
                 onNext={() => {
+                  if (gameState.isPaused) return;
                   kingCtrl.advanceKohRevealStep();
                   setGameState(gameAdapter!.getCurrentState());
                 }}
                 onConfirm={() => {
+                  if (gameState.isPaused) return;
                   kingCtrl.confirmKohReveal();
                   setGameState(gameAdapter!.getCurrentState());
                 }}
@@ -2380,13 +2517,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 gameState={gameState}
                 showContinue={gameState.waitingForRoundEnd}
                 onDismiss={() => {
-                  if (gameAdapter) {
+                  if (gameAdapter && !gameState.isPaused) {
                     kingCtrl.dismissScorePopup();
                     setGameState(gameAdapter.getCurrentState());
                   }
                 }}
                 onContinue={() => {
-                  if (gameAdapter) {
+                  if (gameAdapter && !gameState.isPaused) {
                     kingCtrl.dismissScorePopup();
                     gameAdapter.continueToNextRound(gameAdapter.getCurrentState());
                     kingCtrl.afterContinueToNextRound();
@@ -2419,6 +2556,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           dealerIndex={gameState.dealerIndex}
           players={gameState.players}
           ritualDebug={ritualDebug}
+          manualPause={gameState.isPaused}
           debugAdvanceNonce={ritualDebugAdvanceNonce}
           onRitualDebugPhase={setRitualDebugPhase}
           onRitualFocusChange={(focus) => {
@@ -2491,12 +2629,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       {waitingForEarlyEnd && (
         <EarlyRoundEndModal
           onAccept={() => {
-            if (!gameAdapter) return;
+            if (!gameAdapter || gameState.isPaused) return;
             (heartsCtrl ?? kingCtrl)?.resolveEarlyEnd(true);
             setGameState(gameAdapter.getCurrentState());
           }}
           onDecline={() => {
-            if (!gameAdapter) return;
+            if (!gameAdapter || gameState.isPaused) return;
             (heartsCtrl ?? kingCtrl)?.resolveEarlyEnd(false);
             setGameState(gameAdapter.getCurrentState());
           }}

@@ -32,6 +32,7 @@ export function createHeartsFlowController(flow: HeartsVariantFlow): HeartsFlowC
     },
 
     togglePassCardIfPassing(state, cardIndex, localPlayerIndex) {
+      if (state.isPaused) return false;
       if (!flow.readState(state).waitingForPass) return false;
       flow.togglePassCard(cardIndex, localPlayerIndex);
       return true;

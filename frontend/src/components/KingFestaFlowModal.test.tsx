@@ -207,6 +207,18 @@ describe('KingFestaFlowModal density', () => {
       container.querySelector('.king-auction-amount-stepper__value')?.textContent
     ).toBe('1');
     expect(nullType?.getAttribute('aria-pressed')).toBe('true');
+    const plusWhileNull = container.querySelector(
+      'button[aria-label="Aumentar vazas"]'
+    ) as HTMLButtonElement;
+    for (let i = 0; i < 10; i++) {
+      act(() => {
+        plusWhileNull.click();
+      });
+    }
+    expect(
+      container.querySelector('.king-auction-amount-stepper__value')?.textContent
+    ).toBe('3');
+    expect(plusWhileNull.disabled).toBe(true);
 
     act(() => {
       positiveType?.click();
@@ -468,6 +480,27 @@ describe('King festa decision surfaces', () => {
     expect(container.textContent).toContain('Bruno');
   });
 
+  it('shows the negotiation reply on the sheet, outside the auction history', () => {
+    renderKing((king) => {
+      king.festaPhase = 'negotiation';
+      king.festaOwnerIndex = 0;
+      king.eightOrNullsPending = false;
+      king.bestBid = { bidderIndex: 1, bidType: 'positive', amount: 5 };
+      king.negotiationLines = [
+        { seat: 0, kind: 'eight_or_nulls' },
+        { seat: 1, kind: 'refuses' }
+      ];
+    });
+    const dialogue = container.querySelector('[data-testid="king-negotiation-dialogue"]');
+    expect(dialogue?.textContent).toContain('Ana: 8 ou nulos.');
+    expect(dialogue?.textContent).toContain('Bruno: Recusa o pedido.');
+    expect(container.textContent).toContain('Oferta vigente: 5 positivas');
+    expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
+    expect(labels('.king-festa-actions button')).toEqual(
+      expect.arrayContaining(['Aceitar', 'Pedir mais', 'Recusar', '8 ou nulos'])
+    );
+  });
+
   it('shows negotiation roles and the four legal actions', () => {
     renderKing((king) => {
       king.festaPhase = 'negotiation';
@@ -551,6 +584,30 @@ describe('King festa decision surfaces', () => {
       king.highestEquivalentValue = 6;
     });
     expect(labels('.king-festa-actions button')).not.toContain('4×3×3');
+  });
+
+  it('shows the accepted offer and hides nulls after 8 positives', () => {
+    renderKing((king) => {
+      king.festaPhase = 'modality';
+      king.festaOwnerIndex = 1;
+      king.benefitOwnerIndex = 0;
+      king.activeContract = {
+        bidType: 'positive',
+        amount: 8,
+        bidderIndex: 0,
+        beneficiaryIndex: 1
+      };
+    });
+    const text = container.textContent ?? '';
+    expect(text).toContain('8 positivas');
+    expect(text).toContain('200');
+    expect(text).toContain('Beneficiário');
+    expect(text).toContain('Comprador');
+    const labels = Array.from(container.querySelectorAll('.king-festa-actions button')).map(
+      (button) => button.textContent
+    );
+    expect(labels).toEqual(expect.arrayContaining(['Trunfo', 'Sem trunfo', '4×3×3']));
+    expect(labels).not.toContain('Nulos');
   });
 
   it('selects trump and first player, then starts play from the review step', () => {
@@ -652,6 +709,17 @@ describe('King festa decision surfaces', () => {
         king.festaMode = 'positive';
         king.festaOwnerIndex = 0;
         king.benefitOwnerIndex = 0;
+      },
+      (king) => {
+        king.festaPhase = 'modality';
+        king.festaOwnerIndex = 1;
+        king.benefitOwnerIndex = 0;
+        king.activeContract = {
+          bidType: 'positive',
+          amount: 5,
+          bidderIndex: 0,
+          beneficiaryIndex: 1
+        };
       }
     ];
     phases.forEach((mutate) => {

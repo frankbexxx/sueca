@@ -17,6 +17,7 @@ import {
 } from './mapTableModelToPhaserView';
 import {
   getHandCardVisualPresentation,
+  phaserHandSpriteYOffset,
   type HandCardVisualPresentation
 } from './phaserHandVisual';
 import { resolveHandHitAreaMode } from './phaserHandInput';
@@ -38,6 +39,8 @@ import {
   nextSyncGeneration,
   PLAY_CLICK_LOCK_MS
 } from './phaserSyncGuards';
+import { shouldCancelSelectionOnEmptyFelt } from '../../table/canonicalCardActions';
+import { applyGameplayClockPause, applyGameplayTweenPause } from '../../utils/pauseGatedTimer';
 import { resolveOrientationReference } from './phaserPremiumLayout';
 import { clampSeatChromePanelX, pointInDropZone } from './phaserTableLayout';
 import { PREMIUM_TABLE, premiumTrickDepth } from './phaserPremiumLayout';
@@ -64,7 +67,9 @@ export const SUECA_TABLE_SCENE_KEY = 'SuecaTableScene';
 export type SuecaPhaserCardUrlResolver = (card: Card) => string;
 
 export interface SuecaTableSceneHost {
-  onLocalCardClick?: (cardIndex: number) => void;
+  /** `played` commits one card. `selected` only lifts it. */
+  onLocalCardClick?: (cardIndex: number) => 'played' | 'selected' | false | void;
+  onEmptyTableTap?: () => void;
   getCardImage: SuecaPhaserCardUrlResolver;
   getTeamName?: (team: 1 | 2) => string;
   /** Localized active-turn cue (GLOBAL-UI-03). */
@@ -126,6 +131,12 @@ export class SuecaTableScene extends Phaser.Scene {
 
   setHost(host: SuecaTableSceneHost): void {
     this.host = host;
+  }
+
+  /** Manual pause freezes the scene clock and every gameplay tween. */
+  applyManualPause(paused: boolean): void {
+    if (this.time) applyGameplayClockPause(this.time, paused);
+    applyGameplayTweenPause(this.tweens, paused);
   }
 
   setTheme(theme: PhaserThemeView): void {
@@ -195,6 +206,9 @@ export class SuecaTableScene extends Phaser.Scene {
       .setVisible(false);
 
     this.scale.on('resize', this.handleResize, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.tweens?.killAll();
+    });
     this.ensureCardBackTexture(this.theme.cardBackId, this.theme.cardBackPath, () => {
       if (this.latestModel) this.syncFromModel(true);
     });
@@ -293,6 +307,32 @@ export class SuecaTableScene extends Phaser.Scene {
     this.vignetteGfx.fillRect(feltX, feltY + feltH - 14, feltW, 14);
     this.vignetteGfx.fillRect(feltX, feltY, 10, feltH);
     this.vignetteGfx.fillRect(feltX + feltW - 10, feltY, 10, feltH);
+    this.syncFeltCancelTarget(feltX, feltY, feltW, feltH);
+  }
+
+  /** Felt behind the cards. A tap here cancels a gameplay selection. */
+  private syncFeltCancelTarget(x: number, y: number, w: number, h: number): void {
+    const felt = this.feltGfx;
+    if (!felt) return;
+    const rect = new Phaser.Geom.Rectangle(x, y, w, h);
+    if (!felt.input) {
+      felt.setInteractive(rect, Phaser.Geom.Rectangle.Contains);
+      felt.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (
+          !shouldCancelSelectionOnEmptyFelt({
+            passSelectionEnabled: Boolean(this.view?.passSelectionEnabled),
+            dragging: this.dragCardId != null
+          })
+        ) {
+          return;
+        }
+        if (Date.now() < this.clickLockUntil) return;
+        if (!this.pointerIsEmptyFelt(pointer)) return;
+        this.host.onEmptyTableTap?.();
+      });
+      return;
+    }
+    felt.input.hitArea = rect;
   }
 
   private handleResize = (_gameSize: Phaser.Structs.Size): void => {
@@ -349,6 +389,7 @@ export class SuecaTableScene extends Phaser.Scene {
       prevLayout.zones.felt.height !== nextView.layout.zones.felt.height;
 
     this.view = nextView;
+    this.applyManualPause(nextView.manualPause);
     // UX-SUECA-04 — do NOT clear/redraw felt on every ritual-focus sync (causes seat flicker).
     if (layoutChanged) {
       this.drawTableSurface(true);
@@ -747,10 +788,12 @@ export class SuecaTableScene extends Phaser.Scene {
       const entity = this.view?.localHand.find((h) => h.card.id === cardId);
       if (!entity || !this.view || entity.visualState !== 'legal') return;
       const visual = handCardVisual(entity, this.view, true);
+      if (entity.selected) return;
       const size = artSize(visual.scale);
+      this.tweens.killTweensOf(sprite);
       this.tweens.add({
         targets: sprite,
-        y: entity.position.y + visual.yOffset,
+        y: entity.position.y + phaserHandSpriteYOffset(visual, false, size.frameH),
         displayWidth: size.w,
         displayHeight: size.h,
         duration: 140,
@@ -762,10 +805,12 @@ export class SuecaTableScene extends Phaser.Scene {
       const entity = this.view?.localHand.find((h) => h.card.id === cardId);
       if (!entity || !this.view) return;
       const visual = handCardVisual(entity, this.view, false);
+      if (entity.selected) return;
       const size = artSize(visual.scale);
+      this.tweens.killTweensOf(sprite);
       this.tweens.add({
         targets: sprite,
-        y: entity.position.y + visual.yOffset,
+        y: entity.position.y + phaserHandSpriteYOffset(visual, false, size.frameH),
         displayWidth: size.w,
         displayHeight: size.h,
         duration: 140,
@@ -785,7 +830,7 @@ export class SuecaTableScene extends Phaser.Scene {
 
     // Hearts pass: tap toggles selection via shell — no trick drag.
     if (this.view.passSelectionEnabled) {
-      this.emitPlay(entity.cardIndex);
+      this.emitCardIntent(entity.cardIndex);
       return;
     }
 
@@ -798,8 +843,6 @@ export class SuecaTableScene extends Phaser.Scene {
 
     this.dragCardId = cardId;
     this.dragStart = { x: pointer.x, y: pointer.y };
-    const sprite = this.handSprites.get(cardId);
-    if (sprite) sprite.setDepth(PREMIUM_TABLE.depthSelected);
 
     if (!this.pointerMoveBound) {
       this.input.on('pointermove', this.onPointerMove, this);
@@ -809,9 +852,13 @@ export class SuecaTableScene extends Phaser.Scene {
   }
 
   private onPointerMove = (pointer: Phaser.Input.Pointer): void => {
-    if (!this.dragCardId) return;
+    if (!this.dragCardId || !this.dragStart) return;
     const sprite = this.handSprites.get(this.dragCardId);
     if (!sprite) return;
+    const moved =
+      Math.abs(pointer.x - this.dragStart.x) > 10 || Math.abs(pointer.y - this.dragStart.y) > 10;
+    if (!moved) return;
+    sprite.setDepth(PREMIUM_TABLE.depthSelected);
     sprite.setPosition(pointer.x, pointer.y);
   };
 
@@ -833,13 +880,11 @@ export class SuecaTableScene extends Phaser.Scene {
 
     if (!entity || !sprite) return;
 
-    if (moved && entity.canDrag && pointInDropZone(pointer.x, pointer.y, this.view.layout)) {
-      this.emitPlay(entity.cardIndex);
-      return;
-    }
-
-    if (!moved && entity.canDrag) {
-      this.emitPlay(entity.cardIndex);
+    const intoPlay =
+      entity.canDrag &&
+      ((moved && pointInDropZone(pointer.x, pointer.y, this.view.layout)) || !moved);
+    if (intoPlay && this.emitCardIntent(entity.cardIndex)) {
+      sprite.setDepth(entity.position.depth);
       return;
     }
 
@@ -850,10 +895,21 @@ export class SuecaTableScene extends Phaser.Scene {
     const tex = texturePixelSize(sprite);
     const base = containDisplaySize(cw, ch, tex.width, tex.height);
     const s = visual.scale * presence;
+    if (entity.selected) {
+      // A cancelled drag must not leave the selected card above the fan.
+      if (moved) {
+        sprite.setPosition(
+          entity.position.x,
+          entity.position.y + phaserHandSpriteYOffset(visual, true, ch * s)
+        );
+      }
+      sprite.setDepth(entity.position.depth);
+      return;
+    }
     this.tweens.add({
       targets: sprite,
       x: entity.position.x,
-      y: entity.position.y + visual.yOffset,
+      y: entity.position.y + phaserHandSpriteYOffset(visual, false, ch * s),
       displayWidth: base.width * s,
       displayHeight: base.height * s,
       duration: 140,
@@ -879,10 +935,47 @@ export class SuecaTableScene extends Phaser.Scene {
     }
   }
 
-  private emitPlay(cardIndex: number): void {
-    if (Date.now() < this.clickLockUntil) return;
-    this.clickLockUntil = Date.now() + PLAY_CLICK_LOCK_MS;
-    this.host.onLocalCardClick?.(cardIndex);
+  /**
+   * True when the pointer is on felt that is not covered by a card, seat label,
+   * or count chip. Those objects stay non-interactive, so the felt must ignore them.
+   */
+  private pointerIsEmptyFelt(pointer: Phaser.Input.Pointer): boolean {
+    const view = this.view;
+    if (!view) return false;
+    const { cardWidth, cardHeight } = view.layout;
+    const hits = (x: number, y: number, w: number, h: number, pad = 8) =>
+      Math.abs(pointer.x - x) <= w / 2 + pad && Math.abs(pointer.y - y) <= h / 2 + pad;
+
+    for (const card of view.localHand) {
+      if (hits(card.position.x, card.position.y, cardWidth, cardHeight)) return false;
+    }
+    for (const card of view.trick) {
+      if (hits(card.position.x, card.position.y, cardWidth, cardHeight)) return false;
+    }
+    for (const seat of view.seats) {
+      const side = seat.compass === 'west' || seat.compass === 'east';
+      const faceW = side ? cardHeight : cardWidth;
+      const faceH = side ? cardWidth : cardHeight;
+      for (const pos of seat.backPositions) {
+        if (hits(pos.x, pos.y, faceW, faceH, 4)) return false;
+      }
+      if (hits(seat.labelPosition.x, seat.labelPosition.y, 148, 56, 0)) return false;
+      if (seat.countBadgePosition && hits(seat.countBadgePosition.x, seat.countBadgePosition.y, 36, 24, 0)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Selection does not arm the lock. A committed play does, so a repeat cannot play twice. */
+  private emitCardIntent(cardIndex: number): boolean {
+    if (Date.now() < this.clickLockUntil) return false;
+    const result = this.host.onLocalCardClick?.(cardIndex);
+    if (result === 'played') {
+      this.clickLockUntil = Date.now() + PLAY_CLICK_LOCK_MS;
+      return true;
+    }
+    return result === 'selected';
   }
 
   private redrawHand(view: PhaserTableViewModel, instant: boolean): void {
@@ -903,8 +996,9 @@ export class SuecaTableScene extends Phaser.Scene {
       const frameW = cardWidth * displayScale;
       const frameH = cardHeight * displayScale;
       const targetX = entity.position.x;
-      const targetY = entity.position.y + visual.yOffset;
-      // GLOBAL-CARDS-01 — selected cards lift on Y only; keep fan depth by index.
+      const spriteOffset = phaserHandSpriteYOffset(visual, entity.selected, frameH);
+      const targetY = entity.position.y + spriteOffset;
+      // Lift changes Y only. Fan depth stays with the slot, so the next card still covers this one.
       const cardDepth = entity.position.depth;
 
       const shadow = this.add
@@ -959,9 +1053,11 @@ export class SuecaTableScene extends Phaser.Scene {
       this.applyHandVisual(sprite, entity, view, visual, frameW, frameH, art);
 
       if (this.dragCardId === id) return;
+      if (this.tweens.paused) return;
 
-      if (instant) {
-        this.tweens.killTweensOf(sprite);
+      this.tweens.killTweensOf(sprite);
+      const wasLifted = sprite.y < entity.position.y - 8;
+      if (instant || entity.selected || wasLifted) {
         sprite.setPosition(targetX, targetY);
         sprite.setAngle(entity.position.rotationDeg);
         sprite.setDepth(cardDepth);
@@ -1094,6 +1190,8 @@ export class SuecaTableScene extends Phaser.Scene {
         sprite.setDepth(trickDepth);
       }
 
+      if (!sprite.input) sprite.setInteractive();
+
       const shadow = this.add
         .ellipse(
           entity.position.x + 1.5,
@@ -1158,6 +1256,7 @@ export class SuecaTableScene extends Phaser.Scene {
   }
 
   private animateTrickClear(gen: number, onDone: () => void): void {
+    if (this.tweens.paused) return;
     if (this.animatingClear) {
       onDone();
       return;
@@ -1197,14 +1296,12 @@ export class SuecaTableScene extends Phaser.Scene {
   debugTapCardIndex(cardIndex: number): boolean {
     if (!this.view) return false;
     if (this.view.passSelectionEnabled) {
-      this.emitPlay(cardIndex);
-      return true;
+      return this.emitCardIntent(cardIndex);
     }
     if (!this.view.localIsActive) return false;
     const entity = this.view.localHand.find((h) => h.cardIndex === cardIndex);
     if (!entity?.canDrag) return false;
-    this.emitPlay(cardIndex);
-    return true;
+    return this.emitCardIntent(cardIndex);
   }
 
   debugSnapshot(): {

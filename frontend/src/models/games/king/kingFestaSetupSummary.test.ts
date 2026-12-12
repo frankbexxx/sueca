@@ -14,7 +14,7 @@ describe('kingFestaSetupSummary', () => {
         noTrump: false,
         trump: 'hearts'
       })
-    ).toBe('3 positivas com Copas');
+    ).toBe('Positivas com Copas');
   });
 
   it('formats positive no trump', () => {
@@ -25,7 +25,7 @@ describe('kingFestaSetupSummary', () => {
         noTrump: true,
         trump: null
       })
-    ).toBe('2 positivas sem trunfo');
+    ).toBe('Positivas sem trunfo');
   });
 
   it('formats fallback no-trump without bid', () => {
@@ -47,7 +47,7 @@ describe('kingFestaSetupSummary', () => {
         noTrump: true,
         trump: null
       })
-    ).toBe('2 nulos');
+    ).toBe('Nulos');
     expect(
       formatFestaFinalContract({
         bid: null,
@@ -71,7 +71,8 @@ describe('kingFestaSetupSummary', () => {
       firstPlayerIndex: 0
     });
     expect(lines.winnerLine).toBe('Vencedor: Tu');
-    expect(lines.contractLine).toBe('Contrato final: 3 positivas com Paus');
+    expect(lines.offerLine).toBe('Oferta aceite: 3 positivas · 75');
+    expect(lines.contractLine).toBe('Modalidade: Positivas com Paus');
     expect(lines.firstPlayerLine).toBe('Primeiro jogador: Tu');
   });
 
@@ -88,7 +89,8 @@ describe('kingFestaSetupSummary', () => {
       firstPlayerIndex: 3
     });
     expect(lines.winnerLine).toBe('Vencedor: Amigo 1');
-    expect(lines.contractLine).toBe('Contrato final: Nulos');
+    expect(lines.offerLine).toBeNull();
+    expect(lines.contractLine).toBe('Modalidade: Nulos');
     expect(lines.firstPlayerLine).toBe('Primeiro jogador: Amigo 3');
   });
 });
@@ -102,7 +104,7 @@ describe('king HUD festa_play contract lines', () => {
         noTrump: false,
         trump: 'hearts'
       })
-    ).toBe('3 positivas · ♥ Copas');
+    ).toBe('3 positivas · 75 · Positivas · ♥ Copas');
   });
 
   it('formats positive no trump for HUD', () => {
@@ -113,7 +115,7 @@ describe('king HUD festa_play contract lines', () => {
         noTrump: true,
         trump: null
       })
-    ).toBe('3 positivas · Sem trunfo');
+    ).toBe('3 positivas · 75 · Positivas · Sem trunfo');
   });
 
   it('formats nulls for HUD', () => {
@@ -146,7 +148,7 @@ describe('king HUD festa_play contract lines', () => {
       firstPlayerName: 'Player 4'
     });
     expect(lines.primary).toBe('Festa de Player 1');
-    expect(lines.detail).toBe('3 positivas · ♥ Copas');
+    expect(lines.detail).toBe('3 positivas · 75 · Positivas · ♥ Copas');
     expect(lines.firstPlayer).toBe('1.º jogador: Player 4');
   });
 
@@ -168,7 +170,7 @@ describe('king HUD festa_play contract lines', () => {
       firstPlayerIndex: 1,
       firstPlayerName: 'Player 2'
     });
-    expect(lines.detail).toBe('3 positivas · Sem trunfo');
+    expect(lines.detail).toBe('3 positivas · 75 · Positivas · Sem trunfo');
     expect(lines.firstPlayer).toBe('1.º jogador: Player 2');
   });
 

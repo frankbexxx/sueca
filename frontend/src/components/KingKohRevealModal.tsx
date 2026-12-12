@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPauseAwareArms } from '../utils/pauseGatedTimer';
 import { Card, GameState } from '../types/game';
 import { getKingPtState } from '../models/games/KingPtGame';
 import { getTablePositionForPlayer } from '../utils/tableLayout';
@@ -43,6 +44,7 @@ export const KingKohRevealModal: React.FC<KingKohRevealModalProps> = ({
     : null;
   const syntheticSub = syntheticSession ? kingSyntheticHudSubtitle(locale) : null;
 
+  const kohDelaysRef = useRef(createPauseAwareArms());
   const current = reveal?.sequence[reveal.step];
   const isLast = reveal ? reveal.step >= reveal.sequence.length - 1 : false;
   const winner = reveal ? gameState.players[reveal.winnerIndex] : undefined;
@@ -58,13 +60,23 @@ export const KingKohRevealModal: React.FC<KingKohRevealModalProps> = ({
   }
 
   useEffect(() => {
-    if (!reveal || !dealing || isLast || gameState.isPaused) return;
-    const timer = window.setTimeout(() => {
-      if (gameState.isPaused) return;
-      onNext();
-    }, KOH_DEAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [reveal, dealing, isLast, onNext, gameState.isPaused]);
+    kohDelaysRef.current.setPaused(gameState.isPaused);
+  }, [gameState.isPaused]);
+
+  useEffect(() => {
+    if (!reveal || !dealing || isLast) {
+      kohDelaysRef.current.cancelPrefixExcept('koh-step:', '');
+      return;
+    }
+    const key = `koh-step:${reveal.step}`;
+    kohDelaysRef.current.cancelPrefixExcept('koh-step:', key);
+    kohDelaysRef.current.arm({
+      key,
+      delayMs: KOH_DEAL_MS,
+      stillPending: () => true,
+      action: () => onNext()
+    });
+  }, [dealing, isLast, onNext, reveal, reveal?.step]);
 
   if (!reveal) return null;
 

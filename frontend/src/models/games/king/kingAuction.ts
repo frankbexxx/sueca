@@ -1,11 +1,11 @@
-import { KingBid, KingBidType } from './kingContracts';
+import { KingBid, KingBidType, KingFestaChoice } from './kingContracts';
 
 export const POSITIVE_TRICK_VALUE = 25;
 export const NULL_TRICK_VALUE = 75;
 export const POSITIVE_TO_NULL_RATIO = 3;
 export const WEAK_BID_POSITIVE_THRESHOLD = 4;
 export const MAX_POSITIVE_BID = 8;
-export const MAX_NULL_BID = 4;
+export const MAX_NULL_BID = 3;
 
 /** UX-FESTA-02 — product defaults when choosing bid type. */
 export function defaultBidAmountForType(bidType: KingBidType): number {
@@ -143,6 +143,83 @@ export function clampBid(bidType: KingBidType, amount: number): number {
   return Math.max(1, Math.min(MAX_NULL_BID, Math.round(amount)));
 }
 
+/** 8 positives force the sale. No null offer does. */
+export function isMandatoryKingSale(bid: Pick<KingBid, 'bidType' | 'amount'> | null): boolean {
+  return bid?.bidType === 'positive' && bid.amount === MAX_POSITIVE_BID;
+}
+
+/** 8 positives cannot be played as nulls. Every other accepted offer can. */
+export function isLegalBuyerModality(
+  contract: Pick<KingBid, 'bidType' | 'amount'>,
+  choice: KingFestaChoice
+): boolean {
+  if (choice === 'nulos') return !isMandatoryKingSale(contract);
+  return choice === 'trump' || choice === 'no_trump' || choice === 'four_by_three';
+}
+
+export type KingNegotiationProposal =
+  | 'increase'
+  | 'conversion'
+  | 'same'
+  | 'decrease'
+  | 'illegal';
+
+/** Equal value with a different type is a conversion. A lower value is illegal. */
+export function classifyKingNegotiationProposal(
+  standing: Pick<KingBid, 'bidType' | 'amount'>,
+  proposal: Pick<KingBid, 'bidType' | 'amount'>
+): KingNegotiationProposal {
+  if (!isLegalKingBidAmount(proposal.bidType, proposal.amount)) return 'illegal';
+  if (!isLegalKingBidAmount(standing.bidType, standing.amount)) return 'illegal';
+  const next = bidAbsoluteValue(proposal);
+  const current = bidAbsoluteValue(standing);
+  if (next > current) return 'increase';
+  if (next < current) return 'decrease';
+  if (proposal.bidType !== standing.bidType) return 'conversion';
+  return 'same';
+}
+
+/** Smallest amount of `bidType` that may be proposed against the standing offer. */
+export function lowestNegotiationAmount(
+  bidType: KingBidType,
+  standing: Pick<KingBid, 'bidType' | 'amount'> | null
+): number | null {
+  if (!standing) return 1;
+  const max = maxBidAmountForType(bidType);
+  for (let amount = 1; amount <= max; amount++) {
+    const kind = classifyKingNegotiationProposal(standing, { bidType, amount });
+    if (kind === 'increase' || kind === 'conversion') return amount;
+  }
+  return null;
+}
+
+/** Auction amounts are exact integers. Invalid values are rejected, not clamped. */
+export function isLegalKingBidAmount(bidType: KingBidType, amount: number): boolean {
+  if (typeof amount !== 'number' || !Number.isInteger(amount)) return false;
+  if (bidType === 'positive') return amount >= 1 && amount <= MAX_POSITIVE_BID;
+  if (bidType === 'null') return amount >= 1 && amount <= MAX_NULL_BID;
+  return false;
+}
+
+/**
+ * Smallest legal amount of `bidType` that changes the standing winner.
+ * Null when that type cannot.
+ */
+export function lowestBeatingAmount(
+  bidType: KingBidType,
+  standing: KingBid | null,
+  order: number[],
+  bidderIndex: number
+): number | null {
+  const max = maxBidAmountForType(bidType);
+  for (let amount = 1; amount <= max; amount++) {
+    if (!isLegalKingBidAmount(bidType, amount)) continue;
+    const candidate: KingBid = { bidderIndex, bidType, amount };
+    if (compareKingOffers(candidate, standing, order) === 'beats') return amount;
+  }
+  return null;
+}
+
 /** Next active seat after `fromSeat` in preference/table order (wraps). */
 export function nextActiveBidder(
   order: number[],
@@ -173,7 +250,10 @@ export function auctionTurnIndexForSeat(order: number[], seat: number | null): n
   return idx >= 0 ? idx : 0;
 }
 
-/** Minimum bid to beat current standing (for AI / UI hints). */
+/**
+ * Cheapest legal bid that changes the winner.
+ * On a value tie, the positive form is the hint. 3 nulls beat 8 positives.
+ */
 export function minBidToBeat(
   current: KingBid | null,
   order: number[],
@@ -182,23 +262,14 @@ export function minBidToBeat(
   if (!current) {
     return { bidderIndex, bidType: 'positive', amount: 1 };
   }
-  const pref = bidderPreferenceRank(bidderIndex, order);
-  const curPref = bidderPreferenceRank(current.bidderIndex, order);
-  // Better preference may equalize on equivalent value (prefer positive form of eq).
-  if (pref < curPref) {
-    const eq = bidEquivalentPositive(current);
-    if (eq <= MAX_POSITIVE_BID && eq === Math.floor(eq)) {
-      return { bidderIndex, bidType: 'positive', amount: eq };
+  let best: KingBid | null = null;
+  for (const bidType of ['positive', 'null'] as const) {
+    const amount = lowestBeatingAmount(bidType, current, order, bidderIndex);
+    if (amount == null) continue;
+    const candidate: KingBid = { bidderIndex, bidType, amount };
+    if (!best || bidAbsoluteValue(candidate) < bidAbsoluteValue(best)) {
+      best = candidate;
     }
-    return { bidderIndex, bidType: current.bidType, amount: current.amount };
   }
-  if (current.bidType === 'positive') {
-    const next = current.amount + 1;
-    if (next > MAX_POSITIVE_BID) return null;
-    return { bidderIndex, bidType: 'positive', amount: next };
-  }
-  const eqPos = current.amount * POSITIVE_TO_NULL_RATIO;
-  const nextPos = eqPos + 1;
-  if (nextPos > MAX_POSITIVE_BID) return null;
-  return { bidderIndex, bidType: 'positive', amount: nextPos };
+  return best;
 }

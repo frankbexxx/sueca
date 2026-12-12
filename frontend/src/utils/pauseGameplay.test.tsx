@@ -258,15 +258,22 @@ describe('trick auto-continue while paused', () => {
     vi.useRealTimers();
   });
 
-  function render(isPaused: boolean) {
+  function render(isPaused: boolean, waiting = true, trickKey = 'a') {
     const state = {
-      waitingForTrickEnd: true,
+      waitingForTrickEnd: waiting,
       isGameOver: false,
       waitingForRoundEnd: false,
       waitingForRoundStart: false,
       waitingForGameStart: false,
       isPaused,
-      currentTrick: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]
+      currentTrick: waiting
+        ? [
+            { id: `${trickKey}-1` },
+            { id: `${trickKey}-2` },
+            { id: `${trickKey}-3` },
+            { id: `${trickKey}-4` }
+          ]
+        : []
     } as GameState;
     act(() => {
       ReactDOM.render(
@@ -294,5 +301,148 @@ describe('trick auto-continue while paused', () => {
       vi.advanceTimersByTime(TRICK_AUTO_CONTINUE_SECONDS * 1000);
     });
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('F2.2 F226 F227 keeps the remaining continue second across manual pause', () => {
+    render(false);
+    act(() => {
+      vi.advanceTimersByTime((TRICK_AUTO_CONTINUE_SECONDS - 1) * 1000);
+    });
+    render(true);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    render(false);
+    act(() => {
+      vi.advanceTimersByTime(999);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('F2.2 F230 F231 auto pause waits for Continuar and is not a global pause', () => {
+    localStorage.setItem(STORAGE_KEYS.AUTO_PAUSE_TRICK, 'true');
+    render(false);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    const button = container.querySelector('.action-continue-btn') as HTMLButtonElement;
+    expect(button.textContent ?? '').not.toMatch(/\(\d+\)/);
+    act(() => {
+      button.click();
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('F2.2 F232 auto pause can be turned off and then counts the remainder once', () => {
+    render(false);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    const toggle = () => container.querySelector('.action-auto-pause-btn') as HTMLButtonElement;
+    act(() => {
+      toggle().click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    act(() => {
+      toggle().click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(3999);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-pause keeps the exact continue remainder across toggles, manual pause, and the next trick', () => {
+    const label = () =>
+      container.querySelector('.action-continue-btn__label')?.textContent ?? '';
+    const toggle = () => container.querySelector('.action-auto-pause-btn') as HTMLButtonElement;
+    const intervals = vi.spyOn(window, 'setInterval');
+
+    render(false);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(label()).toBe('Continuar (3)');
+
+    act(() => {
+      toggle().click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    const intervalsWhileHeld = intervals.mock.calls.length;
+    act(() => {
+      toggle().click();
+    });
+    expect(intervals.mock.calls.length).toBe(intervalsWhileHeld + 1);
+    expect(label()).toBe('Continuar (3)');
+    act(() => {
+      toggle().click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    act(() => {
+      toggle().click();
+    });
+    expect(label()).toBe('Continuar (3)');
+    expect(onContinue).not.toHaveBeenCalled();
+
+    act(() => {
+      toggle().click();
+    });
+    render(true);
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    act(() => {
+      toggle().click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(7000);
+    });
+    expect(onContinue).not.toHaveBeenCalled();
+    render(false);
+    expect(label()).toBe('Continuar (3)');
+    const continueButton = container.querySelector('.action-continue-btn') as HTMLButtonElement;
+    act(() => {
+      continueButton.click();
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    render(false, false);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+
+    render(false, true, 'next');
+    expect(label()).toBe('Continuar (5)');
+    act(() => {
+      vi.advanceTimersByTime(4999);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(2);
+    intervals.mockRestore();
   });
 });

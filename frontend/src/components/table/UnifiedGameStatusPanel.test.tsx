@@ -151,7 +151,7 @@ describe('UnifiedGameStatusPanel King festa_play contract', () => {
       firstPlayerIndex: 3
     });
     expect(container.textContent).toContain('Festa de Player 1');
-    expect(container.textContent).toContain('3 positivas · ♥ Copas');
+    expect(container.textContent).toContain('3 positivas · 75 · Positivas · ♥ Copas');
     expect(container.textContent).toContain('1.º jogador: Player 4');
   });
 
@@ -161,7 +161,7 @@ describe('UnifiedGameStatusPanel King festa_play contract', () => {
       festaMode: 'positive',
       firstPlayerIndex: 1
     });
-    expect(container.textContent).toContain('3 positivas · Sem trunfo');
+    expect(container.textContent).toContain('3 positivas · 75 · Positivas · Sem trunfo');
     expect(container.textContent).toContain('1.º jogador: Player 2');
   });
 

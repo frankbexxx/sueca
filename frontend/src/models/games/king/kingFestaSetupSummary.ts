@@ -6,7 +6,7 @@ import {
   KingPhase,
   kingHudContractPrimary
 } from './kingContracts';
-import { formatBid } from './kingAuction';
+import { bidAbsoluteValue, formatBid } from './kingAuction';
 
 const SUIT_LABEL_PT: Record<Suit, string> = {
   clubs: 'Paus',
@@ -44,6 +44,7 @@ export interface FestaSetupSummaryInput {
 
 export interface FestaSetupSummaryLines {
   winnerLine: string;
+  offerLine: string | null;
   contractLine: string;
   firstPlayerLine: string;
 }
@@ -74,29 +75,21 @@ export function formatFestaFinalContract(
   const locale = input.locale ?? 'pt';
   const suitLabels = locale === 'pt' ? SUIT_LABEL_PT : SUIT_LABEL_EN;
 
-  if (input.festaMode === 'negative_festa' || input.bid?.bidType === 'null') {
-    if (input.bid?.bidType === 'null') {
-      return formatBid(input.bid, locale);
-    }
+  if (input.festaMode === 'negative_festa') {
     return locale === 'pt' ? 'Nulos' : 'Nulls';
   }
 
-  const amountPart =
-    input.bid?.bidType === 'positive'
-      ? formatBid(input.bid, locale)
-      : locale === 'pt'
-        ? 'Positivas'
-        : 'Positive';
+  if (input.festaMode !== 'positive') {
+    return input.bid ? formatBid(input.bid, locale) : locale === 'pt' ? 'Festa' : 'Festa';
+  }
 
   if (input.noTrump || !input.trump) {
-    if (!input.bid) {
-      return locale === 'pt' ? 'Sem trunfo' : 'No trump';
-    }
-    return locale === 'pt' ? `${amountPart} sem trunfo` : `${amountPart} no trump`;
+    if (!input.bid) return locale === 'pt' ? 'Sem trunfo' : 'No trump';
+    return locale === 'pt' ? 'Positivas sem trunfo' : 'Positive no trump';
   }
 
   const suit = suitLabels[input.trump];
-  return locale === 'pt' ? `${amountPart} com ${suit}` : `${amountPart} with ${suit}`;
+  return locale === 'pt' ? `Positivas com ${suit}` : `Positive with ${suit}`;
 }
 
 /**
@@ -112,29 +105,20 @@ export function formatFestaPlayHudDetail(
   const locale = input.locale ?? 'pt';
   const suitLabels = locale === 'pt' ? SUIT_LABEL_PT : SUIT_LABEL_EN;
 
-  if (input.festaMode === 'negative_festa' || input.bid?.bidType === 'null') {
-    if (input.bid?.bidType === 'null') {
-      return formatBid(input.bid, locale);
-    }
-    return locale === 'pt' ? 'Nulos' : 'Nulls';
-  }
+  const modality =
+    input.festaMode === 'negative_festa'
+      ? locale === 'pt'
+        ? 'Nulos'
+        : 'Nulls'
+      : input.noTrump || !input.trump
+        ? locale === 'pt'
+          ? 'Positivas · Sem trunfo'
+          : 'Positive · No trump'
+        : `${locale === 'pt' ? 'Positivas' : 'Positive'} · ${SUIT_SYMBOL[input.trump]} ${suitLabels[input.trump]}`;
 
-  const amountPart =
-    input.bid?.bidType === 'positive'
-      ? formatBid(input.bid, locale)
-      : locale === 'pt'
-        ? 'Positivas'
-        : 'Positive';
-
-  if (input.noTrump || !input.trump) {
-    return locale === 'pt'
-      ? `${amountPart} · Sem trunfo`
-      : `${amountPart} · No trump`;
-  }
-
-  const symbol = SUIT_SYMBOL[input.trump];
-  const suit = suitLabels[input.trump];
-  return `${amountPart} · ${symbol} ${suit}`;
+  if (!input.bid) return modality;
+  const price = bidAbsoluteValue(input.bid);
+  return `${formatBid(input.bid, locale)} · ${price} · ${modality}`;
 }
 
 export interface KingHudFestaPlayLinesInput {
@@ -236,12 +220,19 @@ export function buildFestaSetupSummaryLines(
     locale
   );
 
+  const offerLine = input.bid
+    ? locale === 'pt'
+      ? `Oferta aceite: ${formatBid(input.bid, locale)} · ${bidAbsoluteValue(input.bid)}`
+      : `Accepted offer: ${formatBid(input.bid, locale)} · ${bidAbsoluteValue(input.bid)}`
+    : null;
+
   return {
     winnerLine: locale === 'pt' ? `Vencedor: ${winner}` : `Winner: ${winner}`,
+    offerLine,
     contractLine:
       locale === 'pt'
-        ? `Contrato final: ${formatFestaFinalContract(input)}`
-        : `Final contract: ${formatFestaFinalContract(input)}`,
+        ? `Modalidade: ${formatFestaFinalContract(input)}`
+        : `Modality: ${formatFestaFinalContract(input)}`,
     firstPlayerLine:
       locale === 'pt' ? `Primeiro jogador: ${first}` : `First player: ${first}`
   };

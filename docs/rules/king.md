@@ -8,7 +8,11 @@ Produto irmão: King Sintético (`king-pt-synthetic`). A variante histórica «K
 
 - 4 jogadores **individuais**; a soma dos quatro no fim da partida é zero (1300 negativos e 1300 positivos)
 - **10 jogos:** 6 negativos fixos + 4 festas (uma por jogador)
-- Viragem **K♥** define ordem de festas; primeiro a jogar no 1.º negativo = oposto a quem tirou K♥
+- **King Sintético:** 5 jogos, um negativo com os seis contratos em simultâneo e 4 festas
+- A partida termina no último jogo, haja ou não empate. Vencem todos os jogadores com a pontuação individual máxima. Não há jogo extra, desempate artificial nem critério secundário. O resultado não é de equipas
+- Viragem **K♥**. O jogador que a recebe é o lugar K e o primeiro beneficiário. No primeiro Negativo abre (K+2) mod 4 e o distribuidor é (K+1) mod 4. Na primeira festa o beneficiário é K e o distribuidor é (K+3) mod 4. Distribuidor, primeiro jogador e beneficiário rodam no sentido horário
+- Cada mão reparte as 52 cartas, uma a uma e no sentido horário, a começar no jogador imediatamente a seguir ao distribuidor. A última carta fica com o distribuidor. Cada jogador recebe 13. A animação não define esta ordem
+- Nas festas, quem abre a primeira vaza pode ser escolhido
 
 ## Fase negativa (sem trunfo)
 
@@ -25,7 +29,7 @@ Não se abre de Copas, havendo outro naipe, apenas em Não Fazer Copas, Não Faz
 
 ## Festas (fase positiva)
 
-- Ordem = ordem de jogo (começa quem tirou K♥)
+- Ordem = ordem de jogo. A primeira festa começa em quem tirou K♥. Quem abre a primeira vaza pode ser escolhido
 - **Positiva:** +25/vaza (325 total), mais a transferência da oferta quando exista
 - **Negativa (nulos):** cada jogador parte de 325 e desconta 75 por vaza; a transferência da oferta entra uma vez nessa base; total da festa = 325
 - **Leilão sempre primeiro** (3 licitadores); **13 cartas distribuídas** antes do leilão
@@ -34,18 +38,25 @@ Não se abre de Copas, havendo outro naipe, apenas em Não Fazer Copas, Não Faz
 
 ## Leilão e negociação
 
-Decisão do autor de 2026-12-09. O motor ainda não a cumpre. Este texto não inicia a implementação.
+Decisão do autor, 2026-12-11, B1–B13. Substitui, nesse ponto, o texto de 2026-12-09 que deixava em aberto três Nulos, a equivalência especial e o direito de opção sobre ofertas anteriores. Também substitui a leitura de «8 ou nulos» em que a recusa devolvia a festa e em que 8 Positivas só ficavam aceites se já existissem. O leilão, B1–B6 e B13, a negociação, B7–B10, a modalidade, D1 e F1, e o 4×3×3, B11 e B12, estão no motor. A modalidade já não segue o tipo da oferta aceite.
 
-- No leilão é permitido aumentar a oferta de forma estratégica.
-- Na negociação final, a oferta pode aumentar e não pode diminuir.
-- A oferta final aceite é irrevogável.
-- O comprador escolhe Positivas ou Nulos, qualquer que seja o tipo da oferta aceite.
-- Se a oferta aceite for de 8 positivas, não pode escolher Nulos.
-- Preferência sequencial, pelo jogador a seguir ao beneficiário. A equivalência em vigor é 3 positivas = 1 nulo. A introdução de três Nulos, a equivalência especial de três Nulos e o direito de opção sobre ofertas anteriores continuam por decidir. Não se adoptam regras de outras variantes.
-- A transferência depende só do valor da oferta final aceite e aplica-se uma vez. Positivas: `oferta × 25`. Nulos: `oferta × 75`. A modalidade escolhida depois não altera esse valor.
-- Festa em positivas: as vazas reais valem +25 e a transferência soma-se uma vez. Total da festa = 325.
-- Festa em nulos: a base é 325 por jogador, mais ou menos a transferência, e cada vaza desconta 75. Oferta de 5 positivas jogada em Nulos: transferência 125; bases 450, 200, 325 e 325. Oferta de 2 nulos jogada em Nulos: transferência 150; bases 475 e 175 para beneficiário e comprador.
-- **8 ou nulos:** o beneficiário pode exigir 8 positivas. Se essa oferta existir, fica aceite e não se joga em Nulos.
+Valor: Positivas `n × 25`, de 1 a 8. Nulos `n × 75`, de 1 a 3. Quatro Nulos não existem. Escala: 1P 25, 2P 50, 3P = 1N 75, 4P 100, 5P 125, 6P = 2N 150, 7P 175, 8P 200, 3N 225. Três Nulos superam oito Positivas.
+
+- Quem tem preferência, pela ordem a seguir ao beneficiário, pode igualar o valor e manter ou converter o tipo. Quem não tem preferência tem de superar o valor.
+- Quem passa sai daquele leilão. Não volta a licitar nem usa a preferência. O detentor da melhor oferta não é chamado a licitar contra si: o turno dele é ignorado, a oferta mantém-se, e um passe para a retirar é rejeitado. Se outro jogador assumir a liderança, o anterior pode voltar a licitar, desde que não tenha passado.
+- O leilão fecha quando nenhum participante ainda activo pode fazer uma oferta legal que mude o vencedor, contando o máximo e a preferência.
+- Terminado o leilão, o beneficiário negoceia só com o vencedor. Não recupera ofertas anteriores.
+- Na negociação o valor não desce. Conversões equivalentes, como 6P e 2N, exigem acordo. O vencedor não retira a oferta: mantém, converte por acordo ou sobe. Recusar uma contraproposta deixa a oferta de pé, e o beneficiário pode aceitá-la.
+- O beneficiário pode pedir 8 ou Nulos. O vencedor recusa, mantém a oferta ou apresenta outra oferta legal. O beneficiário pode aceitar menos de 8 Positivas. Nenhuma oferta em Nulos o obriga a vender.
+- Uma oferta vencedora de 8 Positivas obriga a vender, mesmo sem pedido prévio. Não se joga em Nulos.
+- A transferência é o valor da oferta aceite, uma vez. A modalidade escolhida depois não a altera. Positivas jogadas: vazas reais a +25, mais a transferência. Nulos jogados: base 325 por jogador, mais ou menos a transferência, e cada vaza desconta 75.
+- O beneficiário que fica com a festa só escolhe 4×3×3 se nenhuma oferta do leilão tiver atingido 100 pontos. O comprador pode escolher 4×3×3 com qualquer valor, e a transferência mantém-se. 4×3×3 conclui a festa: 4 vazas a quem escolhe e 3 a cada outro, base 100, 75, 75 e 75, sem cartas, sem trunfo e sem primeiro jogador. A liquidação é única.
+
+Oferta de 3 Nulos jogada em 4×3×3: transferência 225. Beneficiário 75+225=300, comprador 100−225=−125, os outros 75. Total 325.
+
+## Fora da Release 01
+
+A Release 01 usa só estas regras. Configurações alternativas do King, para outras variantes, ficam como possibilidade futura e não entram nesta release.
 
 ## UI
 

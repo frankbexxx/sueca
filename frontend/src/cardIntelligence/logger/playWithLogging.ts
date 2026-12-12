@@ -1,5 +1,6 @@
 import { playFirstLegal } from '../../ai/core/FallbackMoveSelector';
 import { CARD_INTELLIGENCE_LOGGER_ENABLED } from '../../config/features';
+import { devFixtureBlocksUserDataWrites } from '../../dev/devFixtureIsolation';
 import {
   recordAiDecision,
   recordCardPlayed,
@@ -16,6 +17,12 @@ import { recordLogFailure } from './logFailureTelemetry';
 export interface PlayLogOptions {
   gameConfigMode?: string | null;
   isMultiplayer?: boolean;
+  /** Set from the DEV fixture isolation authority. The play still runs. */
+  devFixtureIsolated?: boolean;
+}
+
+function cardIntelligenceWriteBlocked(options: PlayLogOptions): boolean {
+  return devFixtureBlocksUserDataWrites(options.devFixtureIsolated === true);
 }
 
 function createPlayLogSnapshot(
@@ -150,7 +157,8 @@ export function playCardAndLogDecision(
   options: PlayLogOptions = {}
 ): boolean {
   const needsSnapshot =
-    CARD_INTELLIGENCE_LOGGER_ENABLED || !!getActiveDiagnosticLog();
+    !cardIntelligenceWriteBlocked(options) &&
+    (CARD_INTELLIGENCE_LOGGER_ENABLED || !!getActiveDiagnosticLog());
   const stateSnapshot = needsSnapshot
     ? cloneGameStateSnapshot(stateBefore)
     : null;
@@ -178,7 +186,8 @@ export function playFirstLegalAndLogDecision(
   options: PlayLogOptions = {}
 ): number {
   const needsSnapshot =
-    CARD_INTELLIGENCE_LOGGER_ENABLED || !!getActiveDiagnosticLog();
+    !cardIntelligenceWriteBlocked(options) &&
+    (CARD_INTELLIGENCE_LOGGER_ENABLED || !!getActiveDiagnosticLog());
   const stateSnapshot = needsSnapshot
     ? cloneGameStateSnapshot(stateBefore)
     : null;

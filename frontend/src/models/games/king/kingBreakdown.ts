@@ -30,6 +30,8 @@ export interface KingRoundBreakdown {
   nullTransfer: { beneficiary: number; bidder: number; amount: number } | null;
   /** Sold positive festa transfer (offer amount in tricks); presentation only. */
   positiveTransfer: { beneficiary: number; bidder: number; amount: number } | null;
+  /** Accepted-offer transfer in points. Independent of the modality played. */
+  offerTransfer?: { beneficiary: number; bidder: number; points: number } | null;
   lines: string[];
 }
 
@@ -54,6 +56,7 @@ export function emptyBreakdown(): KingRoundBreakdown {
     festaMode: null,
     nullTransfer: null,
     positiveTransfer: null,
+    offerTransfer: null,
     lines: []
   };
 }

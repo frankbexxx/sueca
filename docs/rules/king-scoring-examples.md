@@ -71,7 +71,7 @@ Bases: beneficiário 475, comprador 175, restantes 325. Cada vaza desconta 75. A
 
 ## C — Compra por 2 Nulos, jogo positivo
 
-Regra aprovada em 2026-12-09. O motor ainda não a implementa.
+Regra aprovada em 2026-12-09. O motor aplica esta regra.
 
 Oferta aceite: **2 nulos**. Transferência: `2 × 75 = 150`. O comprador escolhe Positivas. A transferência mantém-se em 150.
 
@@ -87,7 +87,7 @@ Vazas: beneficiário 2, comprador 7, jogador 3: 2, jogador 4: 2.
 
 ## E — Compra por 8 positivas
 
-Regra aprovada em 2026-12-09. O motor ainda não a implementa.
+Regra aprovada em 2026-12-09. O motor aplica esta regra.
 
 Oferta aceite: **8 positivas**. Transferência: `8 × 25 = 200`. O comprador não pode escolher Nulos.
 
@@ -103,4 +103,16 @@ Vazas: beneficiário 1, comprador 8, jogador 3: 2, jogador 4: 2.
 
 ## 4×3×3
 
-Dono +100 (4×25); cada adversário +75 (3×25); total 325.
+Decisão de 2026-12-11. A festa fica concluída: 4 vazas a quem escolhe e 3 a cada outro. Base 100, 75, 75 e 75. Sem cartas. A liquidação é única.
+
+Sem venda, quem escolhe é o beneficiário: +100, e cada outro +75. Só é legal se nenhuma oferta do leilão tiver atingido 100 pontos.
+
+Com venda, a transferência da oferta aceite soma-se a essa base. Oferta aceite de 3 Nulos, transferência 225, comprador escolhe 4×3×3:
+
+| Jogador | Cálculo | Pontos |
+|---------|---------|--------|
+| Beneficiário | 75 + 225 | **300** |
+| Comprador | 100 − 225 | **−125** |
+| Jogador 3 | 75 | **75** |
+| Jogador 4 | 75 | **75** |
+| **Controlo** | | **325** |

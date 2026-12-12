@@ -8,14 +8,14 @@ import { HeartsGame } from './HeartsGame';
 import { KingPtGame } from './KingPtGame';
 
 describe('Spades / Hearts / King deal+play defaults', () => {
-  it('Spades: 13 cards each; one-at-a-time seat loop; dealingDirection left', () => {
+  it('Spades: 13 cards each; deal and first bidder sit to the dealer’s left', () => {
     const game = new SpadesGame();
     const state = game.initialize(['A', 'B', 'C', 'D'], { aiDifficulty: 'medium' });
     state.players.forEach((p) => expect(p.hand).toHaveLength(13));
     expect(state.dealingDirection).toBe('left');
-    expect(state.dealerIndex).toBe(0);
-    // Play / lead after bids uses dealer+1 (see SpadesGame.applyBids path)
-    expect((state.dealerIndex + 1) % 4).toBe(1);
+    expect(state.dealerIndex).toBeGreaterThanOrEqual(0);
+    expect(state.dealerIndex).toBeLessThan(4);
+    expect(state.currentPlayerIndex).toBe((state.dealerIndex + 1) % 4);
   });
 
   it('Hearts: 13 cards each; dealingDirection left; dealer rotates by round', () => {

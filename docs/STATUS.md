@@ -1,6 +1,6 @@
 # SUECÃO — Estado actual
 
-**Data:** 2026-12-09
+**Data:** 2026-12-12
 
 ## Objectivo actual
 
@@ -70,7 +70,7 @@ F1.0 está integralmente concluída. O autor aceitou visual e funcionalmente o C
 
 ## F1 — Levantamento e roadmap
 
-F1.1 a F1.4 estão consolidadas. F1.5 fecha o inventário, a arquitectura e o roadmap, em [audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md](audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md). F1 fica concluída como levantamento. Nenhum jogo está aceite para publicação. F2 não está iniciada.
+F0 está concluída. F1.1 a F1.4 estão consolidadas. F1.5 fecha o inventário, a arquitectura e o roadmap, em [audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md](audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md). F1 fica concluída como levantamento. Nenhum jogo está aceite para publicação. F2.1 a F2.6 estão implementadas. A validação técnica está concluída. O autor aceitou funcionalmente os cenários VF01–VF09 em 2026-12-11. A auditoria independente F2.7 correu. A reauditoria F2.7-R4 ficou PASS WITH RESERVATIONS, com P0 0, P1 0 e P2 1. F2.7-R5 fornece remediação e validação técnica dessa reserva; não é uma nova auditoria independente. Em 2026-12-12 o autor aceita a F2, incluindo as reservas de F2.7-R6. F2 fica concluída com reservas aceites. F3 não está iniciada. F4 a F7 não estão iniciadas.
 
 Foram observados problemas de geometria no renderer DOM. A origem não ficou demonstrada. Esse renderer está descontinuado: não se investe na correcção desses defeitos. O código, o fallback e as dependências do multiplayer existente preservam-se. A remoção do fallback avalia-se em F4, com evidência de estabilidade.
 
@@ -80,11 +80,39 @@ Identificar URL, renderer, resolução e perfil geométrico. Comparar antes e de
 
 ## Trabalho pendente
 
-F2 a F7 estão aprovadas em [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) e não estão iniciadas. A sequência anterior, com geometria em F2 e IA em F3, foi substituída em 2026-12-09.
+F2 a F7 estão aprovadas em [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md). F2.1 a F2.8 estão implementadas e a F2 está concluída com reservas aceites. O autor aceitou funcionalmente os nove cenários finais. Em 2026-12-12 o autor manteve a política comum de interacção. Os cenários DEV ficam isolados em memória, incluindo o registo de Card Intelligence. As reservas de apresentação ficam em F4. F3 não está iniciada. F4 a F7 não estão iniciadas. A sequência anterior, com geometria em F2 e IA em F3, foi substituída em 2026-12-09.
 
-Implementação futura já decidida: fundação funcional em F2, incluindo o empate individual do King e as regras D1 e F1; persistência em F3; geometria, apresentação e retirada do bloqueio artificial de landscape em F4, no Phaser; IA local e competente em F5, preservando o serviço remoto e sem o tornar obrigatório; acabamento em F6; validação e publicação em F7. O nível Especialista fica para uma release posterior. «Session is full» adia-se para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto. Não há tarefa de melhoria visual do renderer DOM.
+Implementação futura já decidida: persistência em F3; geometria, apresentação e retirada do bloqueio artificial de landscape em F4, no Phaser; IA local e competente em F5, preservando o serviço remoto e sem o tornar obrigatório; acabamento em F6; validação e publicação em F7. O nível Especialista fica para uma release posterior. «Session is full» adia-se para a fase multiplayer futura. PostgreSQL mantém-se, sem classificação de obsoleto. Não há tarefa de melhoria visual do renderer DOM.
 
-D1 e F1 do King estão aprovadas e ainda não estão no motor. Três Nulos, a sua equivalência especial e o direito de opção continuam por decidir. O distribuidor do Spades também.
+Decisão do autor, 2026-12-10: a reserva F2.3-13 fica encerrada. Na Sueca, a apresentação visual não é estado do motor.
+
+Decisão do autor, 2026-12-11: o leilão do King fica em B1–B13, em `docs/rules/king.md`. B1–B13, D1, F1 e o 4×3×3 estão no motor. O empate individual também está no motor: a partida acaba no último jogo e todos os lugares com a pontuação máxima vencem, sem jogo extra e sem desempate. O autor aceitou funcionalmente esse resultado em VF02 e VF03. O histórico e as estatísticas das vitórias partilhadas ficam para F3.
+
+Consolidação de 2026-12-11: VF05–VF09 fecham pelo motor de cada jogo. A ronda de Hearts soma 26, com liquidação de moon quando um jogador leva todas as penalizações. A vaza final é 13/13 em Hearts e Spades e 10/10 na Sueca. Os contratos de Spades da fixture são 3, 4, 3 e 3. As mãos ficam vazias. A regressão final foi 286 ficheiros e 2237 testes, com TypeScript e o build de produção sem falhas. A build não contém `devFinal`.
+
+F2.7-R2, 2026-12-11, foi uma auditoria só de leitura sobre F2.7-03. Não há artefacto original dessa auditoria no repositório. Este parágrafo reconstrói a conclusão da sessão: o DOM, a mão acessível e o multiplayer já jogavam por seleccionar e confirmar; o Phaser solo passou a usar a mesma política; o protocolo multiplayer não mudou.
+
+Decisão do autor, 2026-12-12, sobre F2.7-03: mantém a política comum. Os efeitos transversais do ciclo de vida da selecção e as protecções comuns de pausa ficam aceites. O protocolo multiplayer preserva-se. O DOM legado e o multiplayer permanecem congelados. Este finding não altera código.
+
+F2.7-R4, 2026-12-12: PASS WITH RESERVATIONS. P0 0, P1 0, P2 1. F2.7-01 e F2.7-02 resolvidos. F2.7-03 aceite pelo autor. F2.7-04 parcialmente resolvido, porque uma jogada dentro da fixture ainda podia gravar Card Intelligence como `live_game`.
+
+F2.7-R5, na mesma data: a causa era o wrapper comum de jogadas registar decisões sem receber a autoridade de isolamento da fixture. As acções canónicas humanas e os caminhos locais/alternativos da IA passam agora o sinal de isolamento ao logger; o wrapper omite snapshots e eventos para fixtures, sem bloquear a jogada. C01–C08 passam: jogo real continua a registar; jogada humana canónica e jogada IA em fixture não alteram IndexedDB nem fallback localStorage; os registos reais anteriores mantêm-se; o fallback foi exercitado com IndexedDB a falhar; uma jogada real posterior volta a registar; legalidade e decisão mantêm-se. Não há migração, retenção ou alteração de esquema.
+
+R306–R309 foram exercitados no Chromium real, a 390×844, com Phaser: reload efectivo de VF05; navegação completa VF05→VF02 pelas URLs existentes (não existe selector SPA de fixtures); Pin, Novo jogo e Sair pelos controlos e confirmações da fixture; retoma pela UI de uma sessão Sueca real previamente gravada. As sessões e os contadores de estatísticas permaneceram; a chave de estatísticas actualiza apenas a metadata `lastPlayedAt` ao retomar. Evidência técnica em `E:\SUECAO_EVIDENCE\2026-12-12\F2.7-R5\`.
+
+A regressão da R5 foi 290 ficheiros e 2254 testes; TypeScript e build de produção PASS. A varredura dos JavaScript de produção não encontrou `devFinal`, `devFestaScene`, `devKingNeg` ou `devKingSynthetic`. A remediação foi validada localmente, não constitui uma nova auditoria independente. Nessa data a F2 continuava formalmente pendente.
+
+Validação visual da pausa preparada no mecanismo existente `?ritualDebug=1`, sem alterar durações de produção. URL local: `http://localhost:3000/?ritualDebug=1`. Instruções: iniciar o frontend e abrir a URL num perfil de teste isolado; entrar em Sueca e começar; avançar o ritual pelo Continuar (na escolha do distribuidor, escolher «Pela direita» e «Distribuir»), avançar até «play-ready» e libertar; activar «Pausa auto» e, quando a vaza mostrar Continuar, pausar manualmente durante a animação da última carta. Confirmar congelamento e Continuar indisponível; retomar e observar a animação concluir. Evidência técnica automática confirma tween congelado e retomado.
+
+F2.8, 2026-12-12: o autor aceita formalmente a F2, incluindo as reservas de F2.7-R6. F2.7-R6 ficou PASS WITH RESERVATIONS. P0 0, P1 0, P2 1. F2.7-01 e F2.7-02 resolvidos. F2.7-03 aceite pelo autor. F2.7-04 resolvido. A baseline da F2 está pronta. A APK experimental está pronta; esta intervenção não a gera. A suite completa não foi repetida na R6, porque alguns testes escrevem evidências fora do repositório. A R6 confirmou TypeScript, o build de produção, o isolamento DEV em produção e `git diff --check`. A última suite completa é a da R5, 290 ficheiros e 2254 testes PASS, e não é uma execução da R6.
+
+Reservas aceites, que não bloqueiam a F2 nem a APK experimental: testes que escrevem evidências externas, com separação futura entre essa geração e a regressão; Card Intelligence validada com adaptadores de armazenamento simulados; origem do teste adicional não identificada com certeza; validação visual da pausa aceite; congelamento individual de uma carta demonstrado tecnicamente e não observado manualmente pelo autor.
+
+Validação contínua informal: um jogador externo recebe APKs experimentais quando existirem alterações relevantes. Não é um beta tester formal. A participação é espontânea, sem calendário, obrigações ou planos de testes. O feedback não é um gate do roadmap. Não é um programa beta nem publicação.
+
+Reservas de F4 registadas na mesma data, sem implementação: classificação final do Hearts por ordem crescente; substituir «NÓS Venceu!» por «Vencemos!»; uniformizar a comunicação dos resultados. As observações de UX já registadas no roadmap mantêm-se.
+
+Decisão do autor, 2026-12-10: no Spades, o distribuidor inicial é sorteado e roda no sentido horário. O jogador à sua esquerda licita primeiro e abre a primeira vaza. Só um inteiro de 0 a 13 é aceite. Enquanto as Espadas estão fechadas, não se sai a Espadas, salvo se a mão só tiver Espadas.
 
 A investigação dos requisitos actuais da Google Play está por fazer. A verificação dos direitos de distribuição é obrigatória antes da publicação e ainda não tem evidência.
 

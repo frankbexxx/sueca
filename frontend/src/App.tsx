@@ -32,6 +32,7 @@ import { resolveUiClickTarget } from './uiClickSfx';
 import { useShellNavigation } from './navigation/useShellNavigation';
 import { bindCapacitorBackButton, useShellBrowserBack } from './navigation/useShellBrowserBack';
 import { useCustomThemeCSS } from './hooks/useCustomThemeCSS';
+import { parseDevFinalParams } from './dev/finalValidationJump';
 import { parseDevKingFestaParams } from './dev/kingFestaJump';
 import { parseDevKingNegParams } from './dev/kingNegativeJump';
 import { parseDevKingSyntheticParams } from './dev/kingSyntheticJump';
@@ -100,9 +101,15 @@ function App() {
     handleHistoryReset();
   }, [resetToHome, handleHistoryReset]);
 
-  const startGame = useCallback((config: GameConfig, session?: SavedGameSession | null) => {
-    const soloConfig = config.multiplayerEnabled ? config : stripMultiplayerFields(config);
-    saveLastConfig(soloConfig);
+  const startGame = useCallback((
+    config: GameConfig,
+    session?: SavedGameSession | null,
+    options?: { persistPreferences?: boolean }
+  ) => {
+    if (options?.persistPreferences !== false) {
+      const soloConfig = config.multiplayerEnabled ? config : stripMultiplayerFields(config);
+      saveLastConfig(soloConfig);
+    }
     setGameConfig(config);
     setResumeSession(session ?? null);
     setScreen('game');
@@ -110,17 +117,32 @@ function App() {
 
   useEffect(() => {
     const search = typeof window !== 'undefined' ? window.location.search : '';
+    const finalJump = parseDevFinalParams(search);
+    if (finalJump) {
+      startGame(
+        {
+          ...buildSoloConfigForVariant(finalJump.variant),
+          ...(finalJump.rulesPresetId ? { rulesPresetId: finalJump.rulesPresetId } : {}),
+          multiplayerEnabled: false
+        },
+        null,
+        { persistPreferences: false }
+      );
+      return;
+    }
     const festaJump = parseDevKingFestaParams(search);
     const negJump = parseDevKingNegParams(search);
     const synthJump = parseDevKingSyntheticParams(search);
     if (!festaJump && !negJump && !synthJump) return;
-    clearGameSession('king');
-    clearMultiplayerLocalStorage();
-    startGame({
-      ...buildSoloConfigForVariant('king'),
-      rulesPresetId: 'king-pt-normal',
-      multiplayerEnabled: false
-    });
+    startGame(
+      {
+        ...buildSoloConfigForVariant('king'),
+        rulesPresetId: 'king-pt-normal',
+        multiplayerEnabled: false
+      },
+      null,
+      { persistPreferences: false }
+    );
   }, [startGame]);
 
   const exitGame = useCallback(() => {

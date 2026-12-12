@@ -190,9 +190,21 @@ export interface TableRenderModel {
  * (`selectCard` / `activateCard` / `togglePassSelection` via
  * `table/canonicalCardActions`) — renderers stay dumb.
  */
+/**
+ * Phaser physical result.
+ * `selected` lifts the card and must not arm the play lock.
+ * `played` means one legal card was committed.
+ */
+export type LocalCardActivationResult = 'played' | 'selected' | false;
+
 export interface TableRendererEvents {
-  /** Phaser: tap/drop → shell maps to activateCard or togglePassSelection. */
-  onLocalCardClick?: (cardIndex: number) => void;
+  /**
+   * Phaser tap or drop. The shell selects, confirms, or toggles a Hearts pass.
+   * `played` only when one card play was committed.
+   */
+  onLocalCardClick?: (cardIndex: number) => LocalCardActivationResult | void;
+  /** Empty felt. Cancels a gameplay selection and does not play. */
+  onEmptyTableTap?: () => void;
   onContinueTrick?: () => void;
 }
 

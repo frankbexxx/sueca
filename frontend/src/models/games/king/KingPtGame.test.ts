@@ -248,7 +248,7 @@ describe('KingPtGame', () => {
     internal.state.variantState = { ...internal.state.variantState, kingPt: king };
   }
 
-  it('accepting null bid forces no-trump before setup', () => {
+  it('accepting a null bid waits for a modality and does not force nulls', () => {
     const game = new KingPtGame();
     enterFestaSetup(game, {
       festaPhase: 'negotiation',
@@ -265,11 +265,12 @@ describe('KingPtGame', () => {
     game.acceptContract();
     const afterState = game.getCurrentState();
     const after = getKingPtState(afterState);
-    expect(after.festaMode).toBe('negative_festa');
-    expect(after.waitingForFestaSetup).toBe(true);
-    expect(after.noTrumpChosen).toBe(true);
-    expect(after.chosenTrump).toBeNull();
-    expect(afterState.trumpSuit).toBeNull();
+    expect(after.festaPhase).toBe('modality');
+    expect(after.festaMode).toBeNull();
+    expect(after.waitingForFestaSetup).toBe(false);
+    expect(after.noTrumpChosen).toBe(false);
+    expect(after.activeContract?.bidType).toBe('null');
+    expect(after.activeContract?.amount).toBe(2);
   });
 
   it('setupFesta ignores trump when festa is nulls', () => {
@@ -566,7 +567,7 @@ describe('KingPtGame', () => {
     expect(king.activeContract).toBeNull();
   });
 
-  it('respondEightOrNulls with 8 auto-accepts positive-8 contract', () => {
+  it('respondEightOrNulls with 8 makes 8 positives the standing offer', () => {
     const game = new KingPtGame();
     enterFestaSetup(game, {
       festaPhase: 'negotiation',
@@ -583,18 +584,25 @@ describe('KingPtGame', () => {
     const after = getKingPtState(game.getCurrentState());
     expect(after.eightOrNullsPending).toBe(false);
     expect(after.eightOrNullsTarget).toBeNull();
-    expect(after.activeContract).toEqual({
+    expect(after.festaPhase).toBe('negotiation');
+    expect(after.bestBid).toEqual({ bidderIndex: 1, bidType: 'positive', amount: 8 });
+    expect(after.activeContract).toBeNull();
+    game.rejectContract();
+    expect(getKingPtState(game.getCurrentState()).festaPhase).toBe('negotiation');
+    game.acceptContract();
+    const sold = getKingPtState(game.getCurrentState());
+    expect(sold.activeContract).toEqual({
       bidType: 'positive',
       amount: 8,
       bidderIndex: 1,
       beneficiaryIndex: 0
     });
-    expect(after.festaMode).toBe('positive');
-    expect(after.waitingForFestaSetup).toBe(true);
-    expect(after.benefitOwnerIndex).toBe(1);
+    expect(sold.festaPhase).toBe('modality');
+    expect(sold.festaMode).toBeNull();
+    expect(sold.waitingForFestaSetup).toBe(false);
   });
 
-  it('respondEightOrNulls decline returns festa to owner fallback', () => {
+  it('respondEightOrNulls decline keeps the standing offer', () => {
     const game = new KingPtGame();
     enterFestaSetup(game, {
       festaPhase: 'negotiation',
@@ -610,9 +618,9 @@ describe('KingPtGame', () => {
     game.respondEightOrNulls(2, false);
     const after = getKingPtState(game.getCurrentState());
     expect(after.eightOrNullsPending).toBe(false);
-    expect(after.waitingForFallback).toBe(true);
-    expect(after.fallbackReason).toBe('eight_or_nulls_declined');
-    expect(after.benefitOwnerIndex).toBe(0);
+    expect(after.festaPhase).toBe('negotiation');
+    expect(after.waitingForFallback).toBe(false);
+    expect(after.bestBid).toEqual({ bidderIndex: 2, bidType: 'positive', amount: 2 });
     expect(after.activeContract).toBeNull();
   });
 
@@ -668,7 +676,7 @@ describe('KingPtGame', () => {
     expect(after.bestBid?.amount).toBe(4);
   });
 
-  it('declined raise sets fallbackReason negotiation_failed', () => {
+  it('declined raise keeps the standing offer open', () => {
     const game = new KingPtGame();
     enterFestaSetup(game, {
       festaPhase: 'negotiation_counter',
@@ -683,8 +691,10 @@ describe('KingPtGame', () => {
     });
     game.respondToHigherBid(false);
     const after = getKingPtState(game.getCurrentState());
-    expect(after.waitingForFallback).toBe(true);
-    expect(after.fallbackReason).toBe('negotiation_failed');
+    expect(after.festaPhase).toBe('negotiation');
+    expect(after.waitingForFallback).toBe(false);
+    expect(after.requestedBid).toBeNull();
+    expect(after.bestBid).toEqual({ bidderIndex: 1, bidType: 'positive', amount: 3 });
   });
 
   it('normal accept of positive bid still works without eight-or-nulls', () => {
@@ -702,7 +712,9 @@ describe('KingPtGame', () => {
     game.acceptContract();
     const after = getKingPtState(game.getCurrentState());
     expect(after.activeContract?.amount).toBe(5);
-    expect(after.waitingForFestaSetup).toBe(true);
+    expect(after.festaPhase).toBe('modality');
+    expect(after.festaMode).toBeNull();
+    expect(after.waitingForFestaSetup).toBe(false);
     expect(after.eightOrNullsPending).toBe(false);
   });
 
@@ -721,9 +733,10 @@ describe('KingPtGame', () => {
     });
     game.acceptContract();
     const after = getKingPtState(game.getCurrentState());
-    expect(after.festaMode).toBe('negative_festa');
-    expect(after.noTrumpChosen).toBe(true);
-    expect(after.waitingForFestaSetup).toBe(true);
+    expect(after.festaPhase).toBe('modality');
+    expect(after.festaMode).toBeNull();
+    expect(after.activeContract?.bidType).toBe('null');
+    expect(after.waitingForFestaSetup).toBe(false);
   });
 
   it('positive trump and no-trump setups still work', () => {

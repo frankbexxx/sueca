@@ -10,7 +10,8 @@ export function getHeartsRulesHint(locale: 'pt' | 'en'): HeartsRulesHint {
       lines: [
         'Copas: 1 pt/carta',
         'Dama Espadas: 13 pts',
-        'Tirar a lua: 0 · outros +26'
+        'Tirar a lua: 0 · outros +26',
+        'Fim: 100+ e um único menor. Empate: continua.'
       ]
     };
   }
@@ -19,7 +20,8 @@ export function getHeartsRulesHint(locale: 'pt' | 'en'): HeartsRulesHint {
     lines: [
       'Hearts: 1 pt each',
       'Q♠: 13 pts',
-      'Shoot the moon: 0 · others +26'
+      'Shoot the moon: 0 · others +26',
+      'End: 100+ and one lowest score. A tie continues.'
     ]
   };
 }

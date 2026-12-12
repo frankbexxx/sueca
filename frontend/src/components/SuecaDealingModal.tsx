@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPauseAwareArms } from '../utils/pauseGatedTimer';
 import { DealAlignment, PlayDirection, PlayerType } from '../types/game';
 import { useLanguage } from '../i18n/useLanguage';
 import {
@@ -39,6 +40,8 @@ interface SuecaDealingModalProps {
    * UX-SUECA-08 — freeze timers; parent Continuar bumps `debugAdvanceNonce`.
    */
   ritualDebug?: boolean;
+  /** Manual pause. Freezes the current phase and keeps the remaining time. */
+  manualPause?: boolean;
   /** Increment to request exactly one phase advance (debug only). */
   debugAdvanceNonce?: number;
   onRitualDebugPhase?: (phase: SuecaRitualDebugPhase) => void;
@@ -62,6 +65,7 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
   random = Math.random,
   timings: timingOverrides,
   ritualDebug = false,
+  manualPause = false,
   debugAdvanceNonce = 0,
   onRitualDebugPhase
 }) => {
@@ -92,6 +96,7 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
   randomRef.current = random;
   const confirmedRef = useRef(false);
   const lastAdvanceNonceRef = useRef(debugAdvanceNonce);
+  const ritualDelaysRef = useRef(createPauseAwareArms());
 
   const resolvedTimings = useMemo(
     () => resolveRitualTimings(timingOverrides, random),
@@ -125,6 +130,10 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
   useEffect(() => {
     if (!ritualDebug) return;
     if (debugAdvanceNonce === lastAdvanceNonceRef.current) return;
+    if (manualPause) {
+      lastAdvanceNonceRef.current = debugAdvanceNonce;
+      return;
+    }
     lastAdvanceNonceRef.current = debugAdvanceNonce;
     if (debugAdvanceNonce <= 0) return;
 
@@ -153,6 +162,7 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
     }
   }, [
     ritualDebug,
+    manualPause,
     debugAdvanceNonce,
     phase,
     dealerIsAi,
@@ -161,39 +171,65 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
   ]);
 
   useEffect(() => {
-    if (ritualDebug) return;
-    if (phase !== 'shuffle') return;
-    const id = window.setTimeout(() => setPhase('cut'), resolvedTimings.shuffleMs);
-    return () => window.clearTimeout(id);
+    ritualDelaysRef.current.setPaused(manualPause);
+  }, [manualPause]);
+
+  useEffect(() => () => ritualDelaysRef.current.cancelAll(), []);
+
+  useEffect(() => {
+    if (ritualDebug || phase !== 'shuffle') return;
+    const key = 'ritual:shuffle';
+    ritualDelaysRef.current.arm({
+      key,
+      delayMs: resolvedTimings.shuffleMs,
+      stillPending: () => true,
+      action: () => setPhase('cut')
+    });
+    return () => ritualDelaysRef.current.cancel(key);
   }, [phase, resolvedTimings.shuffleMs, ritualDebug]);
 
   useEffect(() => {
-    if (ritualDebug) return;
-    if (phase !== 'cut') return;
-    const id = window.setTimeout(() => setPhase('dealer-decision'), resolvedTimings.cutMs);
-    return () => window.clearTimeout(id);
+    if (ritualDebug || phase !== 'cut') return;
+    const key = 'ritual:cut';
+    ritualDelaysRef.current.arm({
+      key,
+      delayMs: resolvedTimings.cutMs,
+      stillPending: () => true,
+      action: () => setPhase('dealer-decision')
+    });
+    return () => ritualDelaysRef.current.cancel(key);
   }, [phase, resolvedTimings.cutMs, ritualDebug]);
 
   useEffect(() => {
-    if (ritualDebug) return;
-    if (phase !== 'dealer-decision' || !dealerIsAi) return;
-    const id = window.setTimeout(() => {
-      const physical = pickAiPhysicalDealDirection(randomRef.current);
-      setAiResult(physical);
-      setPhase('dealer-decision-result');
-    }, resolvedTimings.aiDecisionMs);
-    return () => window.clearTimeout(id);
+    if (ritualDebug || phase !== 'dealer-decision' || !dealerIsAi) return;
+    const key = 'ritual:ai-decision';
+    ritualDelaysRef.current.arm({
+      key,
+      delayMs: resolvedTimings.aiDecisionMs,
+      stillPending: () => true,
+      action: () => {
+        const physical = pickAiPhysicalDealDirection(randomRef.current);
+        setAiResult(physical);
+        setPhase('dealer-decision-result');
+      }
+    });
+    return () => ritualDelaysRef.current.cancel(key);
   }, [phase, dealerIsAi, resolvedTimings.aiDecisionMs, ritualDebug]);
 
   useEffect(() => {
-    if (ritualDebug) return;
-    if (phase !== 'dealer-decision-result' || !dealerIsAi || !aiResult) return;
-    const id = window.setTimeout(() => {
-      if (confirmedRef.current) return;
-      confirmedRef.current = true;
-      onConfirmRef.current(alignmentFromPhysicalDealChoice(playDirection, aiResult));
-    }, resolvedTimings.decisionResultMs);
-    return () => window.clearTimeout(id);
+    if (ritualDebug || phase !== 'dealer-decision-result' || !dealerIsAi || !aiResult) return;
+    const key = 'ritual:ai-result';
+    ritualDelaysRef.current.arm({
+      key,
+      delayMs: resolvedTimings.decisionResultMs,
+      stillPending: () => !confirmedRef.current,
+      action: () => {
+        if (confirmedRef.current) return;
+        confirmedRef.current = true;
+        onConfirmRef.current(alignmentFromPhysicalDealChoice(playDirection, aiResult));
+      }
+    });
+    return () => ritualDelaysRef.current.cancel(key);
   }, [
     phase,
     dealerIsAi,
@@ -204,7 +240,7 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
   ]);
 
   const handleConfirm = () => {
-    if (!physicalChoice || confirmedRef.current) return;
+    if (manualPause || !physicalChoice || confirmedRef.current) return;
     confirmedRef.current = true;
     onConfirm(alignmentFromPhysicalDealChoice(playDirection, physicalChoice));
   };
@@ -313,7 +349,7 @@ export const SuecaDealingModal: React.FC<SuecaDealingModalProps> = ({
             <button
               type="button"
               className="sueca-btn sueca-btn--primary dealing-modal-start"
-              disabled={!physicalChoice}
+              disabled={!physicalChoice || manualPause}
               onClick={handleConfirm}
             >
               {t.modals.dealConfirm}

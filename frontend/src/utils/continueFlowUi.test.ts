@@ -44,6 +44,12 @@ describe('continueFlowUi', () => {
     expect(
       isTrickContinueActionAllowed(baseState({ waitingForTrickEnd: true }))
     ).toBe(true);
+    expect(
+      isTrickContinueActionAllowed(baseState({ waitingForTrickEnd: true, isPaused: true }))
+    ).toBe(false);
+    expect(
+      shouldShowTrickContinueCta(baseState({ waitingForTrickEnd: true, isPaused: true }))
+    ).toBe(true);
   });
 
   it('blocks Continue during round/game waits and game over', () => {

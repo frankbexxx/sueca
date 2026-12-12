@@ -8,6 +8,7 @@ import {
   handlePhaserCardPhysicalActivation,
   resolveDomHandIntent,
   resolvePhaserHandIntent,
+  shouldCancelSelectionOnEmptyFelt,
   type CanonicalCardActionContext
 } from './canonicalCardActions';
 
@@ -125,9 +126,10 @@ describe('canonicalCardActions intent translation', () => {
     expect(resolveDomHandIntent(2, 1, false)).toEqual({ type: 'selectCard', cardIndex: 2 });
   });
 
-  it('Phaser: legal tap/drop activates directly (no select)', () => {
-    expect(resolvePhaserHandIntent(0, false)).toEqual({ type: 'activateCard', cardIndex: 0 });
-    expect(resolvePhaserHandIntent(3, false)).toEqual({ type: 'activateCard', cardIndex: 3 });
+  it('Phaser: first tap selects; second tap on the same card activates', () => {
+    expect(resolvePhaserHandIntent(0, null, false)).toEqual({ type: 'selectCard', cardIndex: 0 });
+    expect(resolvePhaserHandIntent(0, 0, false)).toEqual({ type: 'activateCard', cardIndex: 0 });
+    expect(resolvePhaserHandIntent(3, 0, false)).toEqual({ type: 'selectCard', cardIndex: 3 });
   });
 
   it('Hearts pass: DOM and Phaser both toggle pass selection', () => {
@@ -135,7 +137,7 @@ describe('canonicalCardActions intent translation', () => {
       type: 'togglePassSelection',
       cardIndex: 2
     });
-    expect(resolvePhaserHandIntent(2, true)).toEqual({
+    expect(resolvePhaserHandIntent(2, 2, true)).toEqual({
       type: 'togglePassSelection',
       cardIndex: 2
     });
@@ -251,7 +253,7 @@ describe('dispatchCanonicalCardAction', () => {
 });
 
 describe('physical activation helpers share the same dispatch vocabulary', () => {
-  it('DOM two-step and Phaser one-step both reach activateCard semantics', () => {
+  it('DOM and Phaser both select before they play', () => {
     const setSelectedCard = vi.fn();
     let selected: number | null = null;
     const afterHostMutation = vi.fn();
@@ -283,19 +285,23 @@ describe('physical activation helpers share the same dispatch vocabulary', () =>
 
     afterHostMutation.mockClear();
     selected = null;
-    const phaser = handlePhaserCardPhysicalActivation(
-      0,
+    const phaserCtx = () =>
       makeCtx({
-        selectedCard: null,
+        get selectedCard() {
+          return selected;
+        },
         setSelectedCard: (i) => {
           selected = i;
         },
         afterHostMutation,
         playCardSound,
         source: 'phaser'
-      })
-    );
-    expect(phaser.ok && phaser.action.type === 'activateCard').toBe(true);
+      });
+    const phaserFirst = handlePhaserCardPhysicalActivation(0, phaserCtx());
+    expect(phaserFirst.ok && phaserFirst.action.type === 'selectCard').toBe(true);
+    expect(afterHostMutation).not.toHaveBeenCalled();
+    const phaserSecond = handlePhaserCardPhysicalActivation(0, phaserCtx());
+    expect(phaserSecond.ok && phaserSecond.action.type === 'activateCard').toBe(true);
     expect(afterHostMutation).toHaveBeenCalledTimes(1);
   });
 

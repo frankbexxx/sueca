@@ -30,6 +30,24 @@ export interface KingBid {
   amount: number;
 }
 
+/**
+ * One spoken step of the negotiation. Presentation only; not a rules input.
+ * Stays on the sheet after the reply, including when the standing offer does not change.
+ */
+export type KingNegotiationLineKind =
+  | 'eight_or_nulls'
+  | 'ask'
+  | 'refuses'
+  | 'accepts_request'
+  | 'offers';
+
+export interface KingNegotiationLine {
+  seat: number;
+  kind: KingNegotiationLineKind;
+  bidType?: KingBidType;
+  amount?: number;
+}
+
 /** Chronological auction history — presentation/state only; not a rules input. */
 export interface KingAuctionHistoryEntry {
   seat: number;
@@ -47,6 +65,7 @@ export type KingFestaPhase =
   | 'negotiation'
   | 'negotiation_counter'
   | 'fallback'
+  | 'modality'
   | 'setup'
   | null;
 
@@ -108,6 +127,22 @@ export function resolveKingMatchDisplay(
     };
   }
   return { current: gameIndex + 1, total: KING_TOTAL_GAMES };
+}
+
+/** Score-sheet and history label for the 5-game synthetic arc. */
+export function kingSyntheticGameTitle(
+  gameIndex: number,
+  festaOwnerName: string | null,
+  locale: 'pt' | 'en'
+): string {
+  const { current, total } = resolveKingMatchDisplay(gameIndex, { syntheticSession: true });
+  if (gameIndex < KING_NEGATIVE_GAMES) return kingSyntheticRoundLabel(locale);
+  if (festaOwnerName) {
+    return locale === 'pt'
+      ? `Festa de ${festaOwnerName} · ${current}/${total}`
+      : `${festaOwnerName}'s festa · ${current}/${total}`;
+  }
+  return locale === 'pt' ? `Jogo ${current}/${total}` : `Game ${current}/${total}`;
 }
 
 export function kingContractLabel(contract: KingNegativeContract, locale: 'pt' | 'en'): string {

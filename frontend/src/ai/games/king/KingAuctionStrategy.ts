@@ -1,7 +1,10 @@
 import { AIDifficulty, Player } from '../../../types/game';
 import { KingPtVariantState } from '../../../models/games/KingPtGame';
 import { KingBidType } from '../../../models/games/king/kingContracts';
-import { canUseFourThreeThree } from '../../../models/games/king/kingAuction';
+import {
+  canUseFourThreeThree,
+  classifyKingNegotiationProposal
+} from '../../../models/games/king/kingAuction';
 import { decideAiAuctionBid } from './kingAuctionHandEval';
 
 /**
@@ -39,6 +42,7 @@ export function runOneAiFestaStep(
     if (!king.activeBidders.includes(current)) return false;
 
     const standing = king.standingBid ?? king.bestBid ?? null;
+    if (standing?.bidderIndex === current) return false;
     const hand = players[current]?.hand ?? [];
     const decision = decideAiAuctionBid({
       hand,
@@ -61,9 +65,17 @@ export function runOneAiFestaStep(
     if (bidder === undefined) return false;
     if (players[bidder]?.type !== 'ai') return false;
     // Slightly less eager on easy; still can accept.
+    const standing = king.standingBid ?? king.bestBid;
+    const request = king.requestedBid;
+    const kind =
+      standing && request ? classifyKingNegotiationProposal(standing, request) : 'illegal';
     const acceptRate = difficulty === 'easy' ? 0.35 : difficulty === 'hard' ? 0.55 : 0.45;
-    if (king.requestedBid && Math.random() < acceptRate) {
-      controller.respondToHigherBid(true, king.requestedBid.bidType, king.requestedBid.amount);
+    if (
+      request &&
+      (kind === 'increase' || kind === 'conversion') &&
+      Math.random() < acceptRate
+    ) {
+      controller.respondToHigherBid(true, request.bidType, request.amount);
     } else {
       controller.respondToHigherBid(false);
     }
@@ -75,9 +87,13 @@ export function runOneAiFestaStep(
     if (king.eightOrNullsPending) {
       const target = king.eightOrNullsTarget;
       if (target !== null && players[target]?.type === 'ai') {
-        const acceptEight =
-          difficulty === 'hard' ? Math.random() < 0.2 : Math.random() < 0.12;
-        controller.respondEightOrNulls(target, acceptEight);
+        const standing = king.standingBid ?? king.bestBid;
+        const kind = standing
+          ? classifyKingNegotiationProposal(standing, { bidType: 'positive', amount: 8 })
+          : 'illegal';
+        const rate = difficulty === 'hard' ? 0.2 : 0.12;
+        const offerEight = kind !== 'decrease' && kind !== 'illegal' && Math.random() < rate;
+        controller.respondEightOrNulls(target, offerEight);
         return true;
       }
       return false;
@@ -87,6 +103,13 @@ export function runOneAiFestaStep(
       return true;
     }
     return false;
+  }
+
+  if (king.festaPhase === 'modality' && king.activeContract) {
+    const buyer = players[king.activeContract.bidderIndex];
+    if (buyer?.type !== 'ai') return false;
+    controller.chooseFallback(king.activeContract.bidType === 'null' ? 'nulos' : 'trump');
+    return true;
   }
 
   if (king.waitingForFallback) {

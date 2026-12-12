@@ -77,11 +77,10 @@ describe('GameOverModal canonical result', () => {
     expect(winnerNames(container)).toEqual(['B']);
   });
 
-  it('shows a Hearts tie instead of the first seat that shares the low score', () => {
-    const container = renderModal(finishHearts([50, 120, 50, 90]), 'hearts');
-    expect(container.textContent).toContain('Empate');
-    expect(container.textContent).not.toContain('venceu (menos pontos)');
-    expect(winnerNames(container).sort()).toEqual(['A', 'C']);
+  it('does not finish Hearts when the lowest score is shared', () => {
+    const state = finishHearts([50, 120, 50, 90]);
+    expect(state.isGameOver).toBe(false);
+    expect(state.matchResult).toBeNull();
   });
 
   it('highlights the unique King winner', () => {
@@ -92,8 +91,13 @@ describe('GameOverModal canonical result', () => {
 
   it('shows a King tie instead of the first seat that shares the high score', () => {
     const container = renderModal(finishKing([80, 10, 80, 5]), 'king');
-    expect(container.textContent).toContain('Empate');
+    expect(container.textContent).toContain('A, C · Empate');
     expect(container.textContent).not.toContain('Venceu!');
+    expect(container.textContent).not.toContain('Team One');
     expect(winnerNames(container).sort()).toEqual(['A', 'C']);
+    const rows = Array.from(container.querySelectorAll('.hearts-modal-score-row span:first-child')).map(
+      (cell) => cell.textContent
+    );
+    expect(rows).toEqual(['A', 'C', 'B', 'D']);
   });
 });

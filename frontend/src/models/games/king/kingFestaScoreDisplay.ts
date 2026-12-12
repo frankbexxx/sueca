@@ -103,19 +103,23 @@ export function nullFestaPlayerBreakdowns(
   tricksWon: number[],
   nullAmount: number | null,
   beneficiaryIndex: number | null,
-  bidderIndex: number | null
+  bidderIndex: number | null,
+  transferPoints?: number | null
 ): NullFestaPlayerBreakdown[] {
+  const transfer =
+    typeof transferPoints === 'number'
+      ? transferPoints
+      : nullAmount !== null && nullAmount > 0
+        ? nullAmount * 75
+        : 0;
   const hasTransfer =
-    nullAmount !== null &&
-    nullAmount > 0 &&
-    beneficiaryIndex !== null &&
-    bidderIndex !== null;
+    transfer !== 0 && beneficiaryIndex !== null && bidderIndex !== null;
 
-  const totals = hasTransfer
-    ? settleNullAuctionFesta(tricksWon, beneficiaryIndex!, bidderIndex!, nullAmount!)
-    : settleNegativeFesta(tricksWon);
-
-  const transfer = hasTransfer ? nullAmount! * 75 : 0;
+  const totals = settleNegativeFesta(tricksWon);
+  if (hasTransfer) {
+    totals[beneficiaryIndex!] += transfer;
+    totals[bidderIndex!] -= transfer;
+  }
 
   return tricksWon.map((t, i) => {
     const trickPts = nullFestaRunningScore(t);

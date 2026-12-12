@@ -13,6 +13,7 @@ import {
 import { cloneGameState } from './games/cloneGameState';
 import { chooseSuecaCard, SuecaStrategyContext } from '../ai/games/sueca/SuecaStrategy';
 import { teamMatchResult } from './matchResult';
+import { manualPauseBlocksMutation } from '../utils/pauseGatedTimer';
 
 export class Game {
   private state: GameState;
@@ -272,6 +273,16 @@ export class Game {
    * Check if a card can be played (public method for UI)
    */
   canPlayCard(playerIndex: number, cardIndex: number): boolean {
+    if (
+      this.state.isGameOver ||
+      this.state.isPaused ||
+      this.state.waitingForTrickEnd ||
+      this.state.waitingForRoundStart ||
+      this.state.waitingForRoundEnd ||
+      this.state.waitingForGameStart
+    ) {
+      return false;
+    }
     if (playerIndex !== this.state.currentPlayerIndex) {
       return false;
     }
@@ -284,25 +295,12 @@ export class Game {
   }
 
   playCard(playerIndex: number, cardIndex: number): boolean {
-    // Do not allow any new cards while waiting for the user to close the trick or if paused
-    if (this.state.waitingForTrickEnd || this.state.isPaused) {
-      return false;
-    }
-    if (playerIndex !== this.state.currentPlayerIndex) {
+    if (!this.canPlayCard(playerIndex, cardIndex)) {
       return false;
     }
 
     const player = this.state.players[playerIndex];
-    if (cardIndex < 0 || cardIndex >= player.hand.length) {
-      return false;
-    }
-
     const card = player.hand[cardIndex];
-
-    // Check if card is valid to play
-    if (!this.isValidCard(card, playerIndex)) {
-      return false;
-    }
 
     // Remove card from hand and add to trick
     player.hand.splice(cardIndex, 1);
@@ -421,6 +419,7 @@ export class Game {
 
   // Called from the UI when the player clicks "Next Trick"
   finishTrick(): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     if (!this.state.waitingForTrickEnd) {
       return;
     }
@@ -525,6 +524,7 @@ export class Game {
 
   // Called from UI to continue after showing round results
   continueToNextRound(): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     if (this.state.waitingForRoundEnd) {
       this.state.waitingForRoundEnd = false;
       this.startNewRound();
@@ -532,10 +532,12 @@ export class Game {
   }
 
   setPlayDirection(direction: PlayDirection): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     this.state.playDirection = direction === 'left' ? 'left' : 'right';
   }
 
   setDealAlignment(alignment: DealAlignment): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     this.state.dealAlignment = alignment === 'opposite' ? 'opposite' : 'same';
   }
 
@@ -566,6 +568,7 @@ export class Game {
 
   // Called from UI when user is ready to start the round
   startRound(): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     if (this.state.waitingForRoundStart) {
       this.state.partnerSignals = [];
       if (this.state.players[0].hand.length === 0) {
@@ -583,6 +586,7 @@ export class Game {
 
   // Called from UI when user is ready to start a new game
   startNewGame(): void {
+    if (manualPauseBlocksMutation(this.state)) return;
     if (this.state.waitingForGameStart) {
       this.state.waitingForGameStart = false;
     }

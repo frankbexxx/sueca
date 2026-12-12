@@ -160,12 +160,16 @@ describe('canonical match result', () => {
     expect(uniqueSurfaces.audio).toBe('lose');
 
     const tied = finishHearts([50, 120, 50, 90]);
-    expect(tied.matchResult).toEqual({
-      kind: 'individual',
-      winnerSeats: [0, 2],
-      draw: true
-    });
-    const tiedSurfaces = agree(tied, 1);
+    expect(tied.isGameOver).toBe(false);
+    expect(tied.matchResult).toBeNull();
+    expect(tied.winner).toBeNull();
+    const tiedSurfaces = agree(
+      {
+        ...tied,
+        matchResult: { kind: 'individual', winnerSeats: [0, 2], draw: true }
+      },
+      1
+    );
     expect(tiedSurfaces.focus.winnerSeats).toEqual([0, 2]);
     expect(tiedSurfaces.focus.draw).toBe(true);
     expect(tiedSurfaces.history.winner).toBeNull();
@@ -201,7 +205,7 @@ describe('canonical match result', () => {
       winnerSeats: [3],
       draw: false
     });
-    expect(unique.winner).toBe(2);
+    expect(unique.winner).toBeNull();
     const uniqueSurfaces = agree(unique, 3);
     expect(uniqueSurfaces.focus.winnerSeats).toEqual([3]);
     expect(uniqueSurfaces.history.winner).toBe(3);

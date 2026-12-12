@@ -1,4 +1,5 @@
 import { Card } from '../../../types/game';
+import { bidAbsoluteValue } from './kingAuction';
 import { KING_NEGATIVE_CONTRACTS, KingNegativeContract } from './kingContracts';
 
 export function countHearts(trick: Card[]): number {
@@ -129,6 +130,45 @@ export function settleNegativeAuction(ownerTricks: number, offeredTricks: number
 /** 4×3×3 assignment: owner 4 tricks, each opponent 3 (325 pts at 25 each). */
 export function settleFourByThree(): { owner: number; others: number } {
   return { owner: 4 * FESTA_POSITIVE_TRICK, others: 3 * FESTA_POSITIVE_TRICK };
+}
+
+export interface KingPlayedContract {
+  bidType: 'positive' | 'null';
+  amount: number;
+  beneficiaryIndex: number;
+  bidderIndex: number;
+}
+
+/**
+ * Played festa. Base follows the chosen modality.
+ * The accepted offer adds its own transfer, once, on top of that base.
+ */
+export function settlePlayedFesta(
+  mode: 'positive' | 'negative_festa',
+  tricksWon: number[],
+  contract: KingPlayedContract | null
+): number[] {
+  const deltas =
+    mode === 'positive'
+      ? tricksWon.map((tricks) => tricks * FESTA_POSITIVE_TRICK)
+      : settleNegativeFesta(tricksWon);
+  if (!contract) return deltas;
+  const transfer = bidAbsoluteValue(contract);
+  deltas[contract.beneficiaryIndex] += transfer;
+  deltas[contract.bidderIndex] -= transfer;
+  return deltas;
+}
+
+/** 4×3×3 is already finished: 4 tricks to the chooser, 3 to each other, plus the offer transfer. */
+export function settleFourByThreeFesta(
+  chooser: number,
+  contract: KingPlayedContract | null
+): { tricks: number[]; deltas: number[] } {
+  const tricks = [3, 3, 3, 3];
+  tricks[chooser] = 4;
+  const base: KingPlayedContract | null = contract;
+  const deltas = settlePlayedFesta('positive', tricks, base);
+  return { tricks, deltas };
 }
 
 export function sumScores(scores: number[]): number {

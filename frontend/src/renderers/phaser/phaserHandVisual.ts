@@ -89,3 +89,18 @@ export function getHandCardVisualPresentation(
 
   return { alpha, tint, scale, yOffset, interactive };
 }
+
+/**
+ * Y offset applied to the card face.
+ * The reserved pad (~18) only clears the rim. The face has to travel far
+ * enough for the rank to leave the fan at portrait size (~87px).
+ */
+export function phaserHandSpriteYOffset(
+  presentation: Pick<HandCardVisualPresentation, 'yOffset'>,
+  selected: boolean,
+  cardHeight: number
+): number {
+  if (!selected) return presentation.yOffset;
+  const clear = Math.max(44, Math.round(Math.max(0, cardHeight) * 0.55));
+  return -Math.max(clear, Math.abs(presentation.yOffset));
+}

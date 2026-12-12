@@ -37,7 +37,7 @@ function enterHumanAuction(game: KingPtGame): void {
 }
 
 describe('King multi-round festa auction', () => {
-  it('exact regression: P1 2V → P2 1N → P3 3V → P1 3V → P2 pass → P3 4V → P1 pass → P3 wins', () => {
+  it('rejects an equal bid without preference, then a higher bid can win', () => {
     const game = new KingPtGame();
     enterHumanAuction(game);
     const [p1, p2, p3] = auctionBidderOrder(0);
@@ -46,39 +46,25 @@ describe('King multi-round festa auction', () => {
     game.confirmAuctionContinue();
     game.submitAuctionBid(p2, 'null', 1);
     game.confirmAuctionContinue();
+
+    const before = JSON.stringify(getKingPtState(game.getCurrentState()));
     game.submitAuctionBid(p3, 'positive', 3);
+    expect(JSON.stringify(getKingPtState(game.getCurrentState()))).toBe(before);
 
-    let mid = getKingPtState(game.getCurrentState());
-    expect(mid.festaPhase).toBe('auction');
-    expect(mid.standingBid).toEqual({ bidderIndex: p2, bidType: 'null', amount: 1 });
-    expect(mid.currentBidder).toBe(p1);
-    expect(mid.activeBidders.sort()).toEqual([p1, p2, p3].sort());
-
-    game.confirmAuctionContinue();
-    game.submitAuctionBid(p1, 'positive', 3);
-    mid = getKingPtState(game.getCurrentState());
-    expect(mid.standingBid).toEqual({ bidderIndex: p1, bidType: 'positive', amount: 3 });
-    expect(mid.bestBid?.bidderIndex).toBe(p1);
-
-    game.confirmAuctionContinue();
-    game.submitAuctionPass(p2);
-    mid = getKingPtState(game.getCurrentState());
-    expect(mid.passedBidders).toContain(p2);
-    expect(mid.activeBidders.sort()).toEqual([p1, p3].sort());
-
-    game.confirmAuctionContinue();
     game.submitAuctionBid(p3, 'positive', 4);
-    mid = getKingPtState(game.getCurrentState());
+    let mid = getKingPtState(game.getCurrentState());
     expect(mid.standingBid).toEqual({ bidderIndex: p3, bidType: 'positive', amount: 4 });
-    expect(mid.highestEquivalentValue).toBeGreaterThanOrEqual(4);
+    expect(mid.currentBidder).not.toBe(p3);
 
     game.confirmAuctionContinue();
     game.submitAuctionPass(p1);
+    game.confirmAuctionContinue();
+    game.submitAuctionPass(p2);
     const done = getKingPtState(game.getCurrentState());
-    expect(done.activeBidders).toEqual([p3]);
     expect(done.festaPhase).toBe('auction_result');
     expect(done.standingBid).toEqual({ bidderIndex: p3, bidType: 'positive', amount: 4 });
     expect(done.bestBid).toEqual(done.standingBid);
+    expect(done.activeBidders).toEqual([p3]);
 
     game.confirmAuctionContinue();
     const negotiated = getKingPtState(game.getCurrentState());

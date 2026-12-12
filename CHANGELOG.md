@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F2 functional foundation (2026-12-11)
+- F2.1–F2.6 are implemented on `release/01-solo`. Technical validation is the frontend suite, TypeScript and the production build.
+- The author functionally accepted DEV scenes VF01–VF09. VF02 and VF03 were corrected and revalidated: King totals come from the engine and sum to 0.
+- VF05–VF09 now finish through the Hearts, Spades and Sueca engines. The Hearts round is a complete 26-point moon. The final trick is 13/13 or 10/10. Spades bids are 3, 4, 3 and 3. Hands are empty.
+- Final regression: 286 files, 2237 tests, TypeScript and the production build clean. `?devFinal=` is absent from the production build.
+- F3 and F4 reservations are unchanged. F4 also records, without implementation: Hearts ranking in ascending order, «Vencemos!» in place of «NÓS Venceu!», and one result wording across the four games.
+- At that date the independent audit had not started. No APK. F2 is not accepted for publication.
+
+### F2.7 DEV isolation (2026-12-12)
+- F2.7-R2 was a read-only review of the shared tap policy. There is no original audit file; this is a reconstruction of the session, not the original artifact. DOM, accessible hand and multiplayer already confirmed a selected card; solo Phaser moved to that policy; the multiplayer protocol did not change. The author explicitly kept the common policy and accepted its shared selection/pause effects; DOM and multiplayer remain frozen. No code change for this finding.
+- F2.7-R4: PASS WITH RESERVATIONS. P0 0, P1 0, P2 1. Pause findings resolved. The tap-policy finding accepted. Fixture isolation partial, because a fixture play could still be stored as a live Card Intelligence event.
+- F2.7-R5: the shared play logger now receives the existing DEV-fixture isolation authority through canonical human actions and AI play paths. Fixture plays remain legal and do not write Card Intelligence to IndexedDB or the localStorage fallback; real play still logs, including after a fixture. Existing records remain intact. C01–C08 PASS, including a forced IndexedDB failure to exercise fallback protection.
+- R306–R309 were exercised in Chromium at 390×844 with Phaser: actual fixture reload; full URL navigation VF05→VF02 (no SPA fixture switcher exists); Pin, New Game and Exit via UI; UI resume of a saved real Sueca match. Session and statistics counters remained; `lastPlayedAt` metadata refreshed on resume. Evidence: `E:\SUECAO_EVIDENCE\2026-12-12\F2.7-R5\`.
+- R5 regression: 290 files, 2254 tests, global TypeScript and production build PASS. Production JavaScript contains none of the `devFinal`, `devFestaScene`, `devKingNeg` or `devKingSynthetic` query strings. R5 is local remediation/validation, not a new independent audit. At that date F2 remained pending. Scenario: `http://localhost:3000/?ritualDebug=1` (steps in `docs/STATUS.md`). No APK.
+
+### F2.8 formal baseline closure (2026-12-12)
+- The author accepts F2, including the F2.7-R6 reservations. F2 is concluded with accepted reservations. F3 is not started.
+- F2.7-R6: PASS WITH RESERVATIONS. P0 0, P1 0, P2 1. F2.7-01 and F2.7-02 resolved. F2.7-03 accepted by the author. F2.7-04 resolved. F2 baseline readiness and experimental APK readiness are yes. This closure does not build an APK.
+- R6 did not repeat the full suite, because some tests write evidence outside the repository. R6 confirmed TypeScript, the production build, DEV production isolation and `git diff --check`. The 290-file, 2254-test run belongs to R5 and is not an R6 execution.
+- Accepted reservations, which do not block F2 or an experimental APK: external evidence writes, to be separated from regression later; Card Intelligence checked with simulated storage adapters; the extra test's origin not identified with certainty; visual pause validation accepted; an individual card freeze shown technically and not watched manually by the author.
+- Informal continuous validation: an external player receives experimental APKs when relevant product changes exist. This is not a formal beta tester, not a beta programme and not publication. Participation is spontaneous, with no calendar, duties or assigned test plans. Feedback is not a roadmap gate.
+
 ### Trick continue placement
 - Place the shared trick-end Continue and auto-pause bar in the canonical `actionStatusRect`.
 - Author accepted the correction on Sueca, Hearts, Spades and King, Phaser renderer.
@@ -17,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Consolidate F1.1–F1.4, the integrated inventory and the approved architecture.
 - Replace the provisional F2–F7 order. Functional foundation, persistence, geometry, local competent AI, finish, then publication validation.
 - Record the King auction, negotiation and transfer decisions of 2026-12-09 in the King analysis addendum. Author originals are unchanged.
-- No game is accepted for publication. F2 is not started.
+- No game is accepted for publication. F2.1–F2.6 are recorded above; F2 is not accepted for publication.
 
 ### Sueca portrait geometry V3
 - Adopt approved Sueca Phaser portrait V3 canonical geometry (`layoutProfile: suecaPortraitV3`).

@@ -62,15 +62,15 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     descriptionPt: 'Spades clássico — bids individuais somados por equipa, corrida a 500.',
     isDefault: true,
     bullets: [
-      '4 players, 2 teams. Spades always trump; follow suit.',
-      'Sequential individual bids (0–13); first bidder drawn at random, then rotates.',
-      'Made bid: 10×bid + overtricks (bags). Miss: −10×bid.',
+      '4 players, 2 teams. Spades are trump; follow suit. While spades are closed, a spade cannot be led unless the hand is all spades.',
+      'The opening dealer is drawn and then rotates clockwise. The player to the dealer’s left bids first, clockwise, and leads the first trick.',
+      'Bids are integers from 0 to 13. Any other value is rejected. Made bid: 10×bid + overtricks (bags). Miss: −10×bid.',
       'Every 10 bags → −100. First team to 500 wins. If both reach 500 on the same hand, the higher score wins; an exact tie plays another hand.'
     ],
     bulletsPt: [
-      '4 jogadores, 2 equipas. Espadas trunfo; seguir naipe.',
-      'Bids individuais sequenciais (0–13); 1.º por sorteio, rotação a cada ronda.',
-      'Contrato cumprido: 10×bid + overtricks (bags). Falha: −10×bid.',
+      '4 jogadores, 2 equipas. Espadas trunfo; seguir naipe. Fechadas, não se sai a Espadas salvo se a mão só tiver Espadas.',
+      'O distribuidor inicial é sorteado e roda no sentido horário. Quem está à sua esquerda licita primeiro, no sentido horário, e abre a primeira vaza.',
+      'Bids inteiros de 0 a 13. Qualquer outro valor é recusado. Contrato cumprido: 10×bid + overtricks (bags). Falha: −10×bid.',
       'A cada 10 bags → −100. Primeira equipa a 500 ganha. Se ambas atingem 500 na mesma mão, ganha a maior pontuação; um empate exato joga outra mão.'
     ]
   },
@@ -83,15 +83,15 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     descriptionPt: 'Spades clássico com nil e blind nil, corrida a 500.',
     isDefault: false,
     bullets: [
-      'Same as normal mode plus nil (+100/−100) after seeing the hand, and blind nil (+200/−200) only before the hand is revealed.',
-      'Sequential bidding; first bidder drawn at random, then rotates each round.',
-      'Nil bids add 0 to team contract; bonus scored individually per player.',
+      'Same as normal mode, including the closed-spades lead, plus nil (+100/−100) after seeing the hand, and blind nil (+200/−200) only before the hand is revealed.',
+      'The player to the dealer’s left bids first and leads the first trick. The dealer rotates clockwise. A bid outside the integers 0–13 is rejected.',
+      'Nil and blind nil add 0 to the team contract; the bonus is scored for that player. Numeric zero stays a normal bid.',
       'Made bid: 10×bid + bags. Every 10 bags → −100. First team to 500 wins. If both reach 500 on the same hand, the higher score wins; an exact tie plays another hand.'
     ],
     bulletsPt: [
-      'Igual ao modo normal mais nil (+100/−100) depois de ver a mão, e blind nil (+200/−200) só antes de a mão ser revelada.',
-      'Bids sequenciais; 1.º bidder por sorteio, rotação a cada ronda.',
-      'Nil conta 0 no contrato de equipa; bónus individual por jogador.',
+      'Igual ao modo normal, incluindo a saída com Espadas fechadas, mais nil (+100/−100) depois de ver a mão, e blind nil (+200/−200) só antes de a mão ser revelada.',
+      'Quem está à esquerda do distribuidor licita primeiro e abre a primeira vaza. O distribuidor roda no sentido horário. Um valor fora dos inteiros 0–13 é recusado.',
+      'Nil e blind nil contam 0 no contrato de equipa; o bónus é do jogador. O zero numérico continua a ser uma bid normal.',
       'Contrato: 10×bid + bags. A cada 10 bags → −100. Primeira equipa a 500 ganha. Se ambas atingem 500 na mesma mão, ganha a maior pontuação; um empate exato joga outra mão.'
     ]
   },
@@ -107,13 +107,13 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
       '4 individual players. Avoid hearts (1 pt) and Q♠ (13 pts).',
       'Pass 3 cards: left → right → across → hold.',
       '2♣ opens; on first trick, hearts/Q♠ may not be discarded while another legal card exists; if void in clubs with only penalty cards, one of them may be played.',
-      'Shoot the moon: 26 pts → shooter 0, others +26. Game ends at 100+; lowest wins.'
+      'Shoot the moon: 26 pts → shooter 0, others +26. The match ends only at 100+ with a single lowest score. A shared lowest score continues with all four players.'
     ],
     bulletsPt: [
       '4 jogadores individuais. Evitar copas (1 pt) e Q♠ (13 pts).',
       'Passar 3 cartas: esquerda → direita → frente → sem passagem.',
       '2♣ abre; na 1ª vaza, Copas/Q♠ só são legais se não houver outra carta legal (void em ♣ só com cartas de penalização).',
-      'Shoot the moon: 26 pts → shooter 0, outros +26. Fim aos 100+; ganha quem tem menos.'
+      'Shoot the moon: 26 pts → shooter 0, outros +26. A partida acaba só com 100+ e um único menor total. Se esse menor estiver empatado, continua com os quatro.'
     ]
   },
   'king-pt-normal': {
@@ -128,15 +128,17 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
       '4 individual players. K♥ draw sets festa order; zero-sum (1300 neg + 1300 pos).',
       '6 negative games (no trump): tricks, hearts, queens, men, K♥, last two.',
       'Hearts lead ban (with other suits); forced K♥ play in NO_KING.',
-      '4 festas: auction always first; 3 pos = 1 null; 8 or nulls; 4×3×3 if weak bids.',
-      'Positive +25/trick; nulls 325−75×tricks; contract settlement preserves +325/round.'
+      '4 festas: auction first; positives 1–8, nulls 1–3; modality is independent of the offer; 8 positives cannot be nulls; buyer 4×3×3 is always legal.',
+      'Positive +25/trick; nulls 325−75×tricks; contract settlement preserves +325/round.',
+      'The match ends after 10 games. Every player with the highest score wins. No tie-break.'
     ],
     bulletsPt: [
       '4 jogadores individuais. Viragem K♥ define ordem; zero-sum (1300 neg + 1300 pos).',
       '6 negativos (sem trunfo): vazas, copas, damas, homens, K♥, duas últimas.',
       'Proibido puxar Copas (com outro naipe); obrigação de jogar K♥ no negativo King.',
-      '4 festas: leilão sempre primeiro; 3 pos = 1 nulo; 8 ou nulos; 4×3×3 se ofertas fracas.',
-      'Positivo +25/vaza; nulos 325−75×vazas; contratos preservam +325/ronda.'
+      '4 festas: leilão primeiro; positivas 1–8, nulos 1–3; a modalidade é independente da oferta; 8 positivas não se jogam em nulos; o comprador pode sempre escolher 4×3×3.',
+      'Positivo +25/vaza; nulos 325−75×vazas; contratos preservam +325/ronda.',
+      'A partida acaba ao fim de 10 jogos. Vencem todos os que tiverem a pontuação máxima. Não há desempate.'
     ]
   },
   'king-pt-synthetic': {
@@ -152,12 +154,14 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     bullets: [
       '5 games: 1 combined negatives (all six scorers) + 4 festas with auction.',
       'Same legality/scoring as King PT (composed penalties); no early end on game 1.',
-      'K♥ draw sets festa order; zero-sum preserved across the match.'
+      'K♥ draw sets festa order; zero-sum preserved across the match.',
+      'The match ends after 5 games. Every player with the highest score wins. No tie-break.'
     ],
     bulletsPt: [
       '5 jogos: 1 ronda com todos os negativos + 4 festas com leilão.',
       'Mesma legalidade/pontuação do King PT (penalizações compostas); sem fim antecipado no jogo 1.',
-      'Viragem K♥ define ordem das festas; zero-sum preservado.'
+      'Viragem K♥ define ordem das festas; zero-sum preservado.',
+      'A partida acaba ao fim de 5 jogos. Vencem todos os que tiverem a pontuação máxima. Não há desempate.'
     ]
   }
 };

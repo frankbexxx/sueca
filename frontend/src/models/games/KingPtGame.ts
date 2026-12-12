@@ -4,6 +4,8 @@ import { chooseKingPtCard } from '../../ai/games/king/KingPlayStrategy';
 import { runOneAiFestaStep, KingAuctionController } from '../../ai/games/king/KingAuctionStrategy';
 import { Deck } from '../Deck';
 import { individualMatchResult } from '../matchResult';
+import { manualPauseBlocksMutation } from '../../utils/pauseGatedTimer';
+import { asSeat, physicalLeftOf } from './suecaRules';
 import { trickWinnerIndex } from './trickUtils';
 import {
   auctionBidderOrder,
@@ -11,8 +13,12 @@ import {
   bidAbsoluteValue,
   bidEquivalentPositive,
   canUseFourThreeThree,
-  clampBid,
+  classifyKingNegotiationProposal,
   compareKingOffers,
+  isLegalBuyerModality,
+  isLegalKingBidAmount,
+  isMandatoryKingSale,
+  minBidToBeat,
   nextActiveBidder
 } from './king/kingAuction';
 import {
@@ -30,7 +36,6 @@ import {
   initBreakdownForRound,
   nullAuctionStartNote
 } from './king/kingBreakdownHelpers';
-import { nullFestaStartScores } from './king/kingFestaScoreDisplay';
 import {
   KING_NEGATIVE_CONTRACTS,
   KING_NEGATIVE_GAMES,
@@ -45,8 +50,10 @@ import {
   KingNegativeContract,
   KingPhase,
   kingGameTitle,
+  kingSyntheticGameTitle,
   kingSyntheticRoundLabel,
-  KingAuctionHistoryEntry
+  KingAuctionHistoryEntry,
+  KingNegotiationLine
 } from './king/kingContracts';
 import {
   isKingSyntheticPreset,
@@ -59,12 +66,9 @@ import {
   buildDevAuctionHistoryFromActions
 } from './king/kingAuctionHistory';
 import {
-  FESTA_POSITIVE_TRICK,
   negativeTrickPenalty,
-  settleFourByThree,
-  settleNegativeFesta,
-  settleNullAuctionFesta,
-  settlePositiveAuctionRound,
+  settleFourByThreeFesta,
+  settlePlayedFesta,
   syntheticAllNegativesTrickPenalty
 } from './king/kingScoring';
 import { applyHandSortToState } from '../../utils/handSort';
@@ -120,6 +124,13 @@ export interface KingPtVariantState {
   auctionPlayerActions: Partial<Record<number, KingBid | 'pass'>>;
   /** Chronological auction log for UI — reset each festa auction. */
   auctionHistory: KingAuctionHistoryEntry[];
+  /** Latest negotiation exchange, visible without opening the auction history. */
+  negotiationLines: KingNegotiationLine[];
+  /**
+   * DEV ONLY — next scripted bidder replies, in order.
+   * Used by the V02 validation scene. Normal play keeps the AI rates.
+   */
+  devNegotiationScript?: Array<'refuse-eight' | 'accept-request'>;
   /**
    * DEV ONLY — when true, runAiFestaSteps / tickFestaAi are no-ops so auction
    * entry stays observable. Never set in production paths.
@@ -187,6 +198,7 @@ function defaultKingState(): KingPtVariantState {
     earlyEndOffered: false,
     auctionPlayerActions: {},
     auctionHistory: [],
+    negotiationLines: [],
     waitingForAuctionContinue: false
   };
 }
@@ -211,6 +223,7 @@ export function getKingPtState(state: GameState): KingPtVariantState {
     },
     gameHistory: vs.gameHistory ?? [],
     auctionHistory: vs.auctionHistory ?? [],
+    negotiationLines: vs.negotiationLines ?? [],
     waitingForAuctionContinue: Boolean(vs.waitingForAuctionContinue),
     activeBidders: Array.isArray(vs.activeBidders)
       ? [...vs.activeBidders]
@@ -304,6 +317,7 @@ function isFestaFlowBlocking(king: KingPtVariantState): boolean {
     king.festaPhase === 'auction_result' ||
     king.festaPhase === 'negotiation' ||
     king.festaPhase === 'negotiation_counter' ||
+    king.festaPhase === 'modality' ||
     king.waitingForFallback ||
     king.waitingForFestaSetup ||
     king.eightOrNullsPending
@@ -358,7 +372,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   advanceKohRevealStep(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.phase !== 'koh_reveal' || !king.kohReveal) return;
     if (king.kohReveal.step < king.kohReveal.sequence.length - 1) {
@@ -368,7 +382,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   confirmKohReveal(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.phase !== 'koh_reveal' || !king.kohReveal) return;
     king.phase = 'negative';
@@ -388,22 +402,21 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   submitAuctionPass(playerIndex: number): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.festaPhase !== 'auction') return;
     if (king.waitingForAuctionContinue) return;
     if (this.getCurrentAuctionPlayer(king) !== playerIndex) return;
     if (!king.activeBidders.includes(playerIndex)) return;
+    if (king.passedBidders.includes(playerIndex)) return;
+    // B13 — the standing leader cannot pass the offer away.
+    if (this.winningBid(king)?.bidderIndex === playerIndex) return;
 
     king.auctionPlayerActions[playerIndex] = 'pass';
     king.auctionHistory = appendKingAuctionHistory(king.auctionHistory, playerIndex, 'pass');
     king.activeBidders = king.activeBidders.filter((s) => s !== playerIndex);
     if (!king.passedBidders.includes(playerIndex)) {
       king.passedBidders = [...king.passedBidders, playerIndex];
-    }
-    // Leader forfeits standing offer; watermark kept.
-    if (king.standingBid?.bidderIndex === playerIndex) {
-      this.setStandingBid(king, null);
     }
 
     this.continueAuctionAfterVoice(king, playerIndex);
@@ -413,26 +426,24 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   submitAuctionBid(playerIndex: number, bidType: KingBidType, amount: number): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.festaPhase !== 'auction') return;
     if (king.waitingForAuctionContinue) return;
     if (this.getCurrentAuctionPlayer(king) !== playerIndex) return;
     if (!king.activeBidders.includes(playerIndex)) return;
     if (king.passedBidders.includes(playerIndex)) return;
+    if (this.winningBid(king)?.bidderIndex === playerIndex) return;
+    if (!isLegalKingBidAmount(bidType, amount)) return;
 
-    const bid: KingBid = {
-      bidderIndex: playerIndex,
-      bidType,
-      amount: clampBid(bidType, amount)
-    };
+    const bid: KingBid = { bidderIndex: playerIndex, bidType, amount };
+    const standing = this.winningBid(king);
+    if (compareKingOffers(bid, standing, king.auctionOrder) !== 'beats') return;
 
     king.auctionPlayerActions[playerIndex] = bid;
     king.auctionHistory = appendKingAuctionHistory(king.auctionHistory, playerIndex, 'bid', bid);
     this.bumpWatermark(king, bid);
-    if (compareKingOffers(bid, king.standingBid ?? king.bestBid, king.auctionOrder) === 'beats') {
-      this.setStandingBid(king, bid);
-    }
+    this.setStandingBid(king, bid);
 
     this.continueAuctionAfterVoice(king, playerIndex);
     king.waitingForAuctionContinue = true;
@@ -445,7 +456,7 @@ export class KingPtGame extends BaseGameAdapter {
    * exactly one step — next AI voice, or negotiation/fallback from result.
    */
   confirmAuctionContinue(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (!king.waitingForAuctionContinue) return;
 
@@ -473,95 +484,167 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   acceptContract(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
-    if (king.festaPhase !== 'negotiation' || !king.bestBid || king.eightOrNullsPending) return;
-    this.applyContractFromBid(king, king.bestBid);
+    if (king.festaPhase !== 'negotiation' || king.eightOrNullsPending) return;
+    if (king.activeContract || king.waitingForFestaSetup) return;
+    const standing = this.winningBid(king);
+    if (!standing) return;
+    if (king.requestedBid) {
+      const kind = classifyKingNegotiationProposal(standing, king.requestedBid);
+      if (kind !== 'conversion' && kind !== 'increase') return;
+      this.bumpWatermark(king, king.requestedBid);
+      this.setStandingBid(king, king.requestedBid);
+      this.applyContractFromBid(king, king.requestedBid);
+    } else {
+      this.applyContractFromBid(king, standing);
+    }
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   rejectContract(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.festaPhase !== 'negotiation' || king.eightOrNullsPending) return;
+    if (king.activeContract || king.waitingForFestaSetup) return;
+    const standing = this.winningBid(king);
+    if (!standing) return;
+    if (isMandatoryKingSale(standing)) return;
     this.enterFallback(king, 'negotiation_failed');
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   requestHigherBid(bidType: KingBidType, amount: number): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
-    if (king.festaPhase !== 'negotiation' || !king.bestBid || king.eightOrNullsPending) return;
-    const requested: KingBid = {
-      bidderIndex: king.bestBid.bidderIndex,
-      bidType,
-      amount: clampBid(bidType, amount)
-    };
-    if (bidAbsoluteValue(requested) < bidAbsoluteValue(king.bestBid)) return;
+    if (king.festaPhase !== 'negotiation' || king.eightOrNullsPending) return;
+    if (king.activeContract || king.waitingForFestaSetup) return;
+    const standing = this.winningBid(king);
+    if (!standing) return;
+    if (!isLegalKingBidAmount(bidType, amount)) return;
+    const requested: KingBid = { bidderIndex: standing.bidderIndex, bidType, amount };
+    const kind = classifyKingNegotiationProposal(standing, requested);
+    if (kind !== 'increase' && kind !== 'conversion') return;
     king.requestedBid = requested;
     king.festaPhase = 'negotiation_counter';
+    this.replaceNegotiationLines(king, {
+      seat: king.festaOwnerIndex,
+      kind: 'ask',
+      bidType,
+      amount
+    });
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   respondToHigherBid(raise: boolean, bidType?: KingBidType, amount?: number): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
-    if (king.festaPhase !== 'negotiation_counter' || !king.requestedBid || !king.bestBid) return;
-    if (raise && bidType !== undefined && amount !== undefined) {
-      const newBid: KingBid = {
-        bidderIndex: king.bestBid.bidderIndex,
-        bidType,
-        amount: clampBid(bidType, amount)
-      };
-      if (bidAbsoluteValue(newBid) >= bidAbsoluteValue(king.requestedBid)) {
-        this.bumpWatermark(king, newBid);
-        this.setStandingBid(king, newBid);
-        king.requestedBid = null;
-        king.festaPhase = 'negotiation';
+    const standing = this.winningBid(king);
+    if (!standing) return;
+    const inCounter = king.festaPhase === 'negotiation_counter' && !!king.requestedBid;
+    const inEight =
+      king.eightOrNullsPending && king.eightOrNullsTarget === standing.bidderIndex;
+    const pendingConversion =
+      king.festaPhase === 'negotiation' && !!king.requestedBid && !king.eightOrNullsPending;
+    if (!inCounter && !inEight && !(pendingConversion && !raise)) return;
+    if (king.activeContract || king.waitingForFestaSetup) return;
+
+    if (!raise) {
+      if (inCounter) {
+        this.appendNegotiationLine(king, { seat: standing.bidderIndex, kind: 'refuses' });
       }
-    } else {
-      king.requestedBid = null;
-      this.enterFallback(king, 'negotiation_failed');
+      this.clearNegotiationProposal(king);
+      this.syncKing(king);
+      this.runAiFestaSteps();
+      return;
     }
+    if (bidType === undefined || amount === undefined) return;
+    const proposal: KingBid = { bidderIndex: standing.bidderIndex, bidType, amount };
+    const kind = classifyKingNegotiationProposal(standing, proposal);
+    if (kind === 'illegal' || kind === 'decrease') return;
+    const matchesRequest =
+      !!king.requestedBid &&
+      king.requestedBid.bidType === proposal.bidType &&
+      king.requestedBid.amount === proposal.amount;
+    if (kind === 'increase' || kind === 'same' || (kind === 'conversion' && matchesRequest)) {
+      if (kind !== 'same') {
+        this.bumpWatermark(king, proposal);
+        this.setStandingBid(king, proposal);
+      }
+      this.appendNegotiationLine(king, {
+        seat: standing.bidderIndex,
+        kind: matchesRequest ? 'accepts_request' : 'offers',
+        bidType: proposal.bidType,
+        amount: proposal.amount
+      });
+      this.clearNegotiationProposal(king);
+      this.syncKing(king);
+      this.runAiFestaSteps();
+      return;
+    }
+    king.requestedBid = proposal;
+    king.eightOrNullsPending = false;
+    king.eightOrNullsTarget = null;
+    king.festaPhase = 'negotiation';
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   declareEightOrNulls(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
-    if (king.festaPhase !== 'negotiation' || !king.bestBid || king.eightOrNullsPending) return;
+    if (king.festaPhase !== 'negotiation' || !this.winningBid(king) || king.eightOrNullsPending) return;
+    if (king.activeContract || king.waitingForFestaSetup) return;
+    const standing = this.winningBid(king);
+    if (!standing) return;
     king.eightOrNullsPending = true;
-    king.eightOrNullsTarget = king.bestBid.bidderIndex;
+    king.eightOrNullsTarget = standing.bidderIndex;
+    this.replaceNegotiationLines(king, { seat: king.festaOwnerIndex, kind: 'eight_or_nulls' });
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   respondEightOrNulls(bidderIndex: number, offerEight: boolean): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (!king.eightOrNullsPending || king.eightOrNullsTarget !== bidderIndex) return;
-    king.eightOrNullsPending = false;
-    king.eightOrNullsTarget = null;
-    if (offerEight) {
-      const bid: KingBid = { bidderIndex, bidType: 'positive', amount: 8 };
-      this.bumpWatermark(king, bid);
-      this.setStandingBid(king, bid);
-      this.applyContractFromBid(king, bid);
-    } else {
-      king.benefitOwnerIndex = king.festaOwnerIndex;
-      this.enterFallback(king, 'eight_or_nulls_declined');
+    const standing = this.winningBid(king);
+    if (!standing || standing.bidderIndex !== bidderIndex) return;
+    if (!offerEight) {
+      this.appendNegotiationLine(king, { seat: bidderIndex, kind: 'refuses' });
+      this.clearNegotiationProposal(king);
+      this.syncKing(king);
+      this.runAiFestaSteps();
+      return;
     }
+    const proposal: KingBid = { bidderIndex, bidType: 'positive', amount: 8 };
+    const kind = classifyKingNegotiationProposal(standing, proposal);
+    if (kind === 'illegal' || kind === 'decrease') return;
+    if (kind === 'increase') {
+      this.bumpWatermark(king, proposal);
+      this.setStandingBid(king, proposal);
+    }
+    this.appendNegotiationLine(king, {
+      seat: bidderIndex,
+      kind: 'offers',
+      bidType: 'positive',
+      amount: 8
+    });
+    this.clearNegotiationProposal(king);
     this.syncKing(king);
     this.runAiFestaSteps();
   }
 
   chooseFallback(choice: KingFestaChoice): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
+    if (king.festaPhase === 'modality') {
+      this.chooseBuyerModality(king, choice);
+      return;
+    }
     if (!king.waitingForFallback) return;
 
     if (choice === 'four_by_three') {
@@ -569,21 +652,7 @@ export class KingPtGame extends BaseGameAdapter {
       king.waitingForFallback = false;
       king.fallbackReason = null;
       king.benefitOwnerIndex = king.festaOwnerIndex;
-      const split = settleFourByThree();
-      const deltas = empty4();
-      deltas[king.festaOwnerIndex] = split.owner;
-      for (let i = 0; i < 4; i++) {
-        if (i !== king.festaOwnerIndex) deltas[i] = split.others;
-      }
-      king.roundBreakdown.lines = [
-        '4×3×3',
-        `Dono +${split.owner}`,
-        `Outros +${split.others} cada`
-      ];
-      this.applyDeltas(king, deltas);
-      this.advanceOrFinish(king);
-      this.syncKing(king);
-      this.runAiFestaSteps();
+      this.completeFourByThree(king, king.festaOwnerIndex);
       return;
     }
 
@@ -612,7 +681,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   setupFesta(trump: Suit | null, noTrump: boolean, firstPlayerIndex: number): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (!king.waitingForFestaSetup) return;
     const forceNoTrump = king.festaMode === 'negative_festa';
@@ -625,7 +694,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   confirmFestaSetup(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (!king.waitingForFestaSetup) return;
     const owner = king.benefitOwnerIndex ?? king.festaOwnerIndex;
@@ -640,7 +709,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   dismissScorePopup(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     king.showScorePopup = null;
     this.syncKing(king);
@@ -651,7 +720,7 @@ export class KingPtGame extends BaseGameAdapter {
    * No-op unless `showScorePopup === synthetic_complete`.
    */
   promoteSyntheticRoundComplete(): void {
-    if (!this.state) return;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
     const king = getKingPtState(this.state);
     if (king.showScorePopup !== KING_SCORE_POPUP_SYNTHETIC_COMPLETE) return;
     king.showScorePopup = KING_SCORE_POPUP_ROUND;
@@ -666,14 +735,77 @@ export class KingPtGame extends BaseGameAdapter {
       beneficiaryIndex: king.festaOwnerIndex
     };
     king.benefitOwnerIndex = bid.bidderIndex;
-    king.festaMode = bid.bidType === 'positive' ? 'positive' : 'negative_festa';
+    king.festaMode = null;
+    king.festaPhase = 'modality';
+    king.waitingForFestaSetup = false;
+    king.waitingForFallback = false;
+    king.requestedBid = null;
+    king.eightOrNullsPending = false;
+    king.eightOrNullsTarget = null;
+    king.negotiationLines = [];
+    king.noTrumpChosen = false;
+    king.chosenTrump = null;
+  }
+
+  /** Buyer chooses the modality. The accepted offer stays as it was. */
+  private chooseBuyerModality(king: KingPtVariantState, choice: KingFestaChoice): void {
+    const contract = king.activeContract;
+    if (!this.state || king.festaPhase !== 'modality' || !contract) return;
+    if (this.state.waitingForRoundEnd || this.state.isGameOver) return;
+    if (!isLegalBuyerModality(contract, choice)) return;
+    if (choice === 'four_by_three') {
+      this.completeFourByThree(king, contract.bidderIndex);
+      return;
+    }
+    king.festaMode = choice === 'nulos' ? 'negative_festa' : 'positive';
     king.festaPhase = 'setup';
     king.waitingForFestaSetup = true;
-    king.requestedBid = null;
-    if (bid.bidType === 'null') {
-      king.noTrumpChosen = true;
-      king.chosenTrump = null;
+    king.noTrumpChosen = choice !== 'trump';
+    king.chosenTrump = null;
+    if (choice === 'trump') {
+      const suits: Suit[] = ['clubs', 'diamonds', 'hearts', 'spades'];
+      king.chosenTrump = suits[king.gameIndex % 4];
     }
+    this.syncKing(king);
+    this.runAiFestaSteps();
+  }
+
+  /** 4×3×3 ends the festa. No tricks are played and the deal is left as it is. */
+  private completeFourByThree(king: KingPtVariantState, chooser: number): void {
+    if (!this.state) return;
+    if (this.state.waitingForRoundEnd || this.state.isGameOver) return;
+    const contract = king.activeContract;
+    const settled = settleFourByThreeFesta(chooser, contract);
+    king.tricksWonThisGame = settled.tricks;
+    king.trickNumber = 13;
+    king.festaMode = 'positive';
+    king.festaPhase = null;
+    king.waitingForFallback = false;
+    king.waitingForFestaSetup = false;
+    king.fallbackReason = null;
+    king.chosenTrump = null;
+    king.noTrumpChosen = true;
+    king.firstPlayerIndex = null;
+    this.state.trumpSuit = null;
+    this.state.currentTrick = [];
+    king.roundBreakdown = initBreakdownForRound(
+      king.gameIndex,
+      king.contract,
+      king.festaMode,
+      contract
+    );
+    king.roundBreakdown.tricksWon = [...settled.tricks];
+    king.roundBreakdown.lines = contract
+      ? [
+          '4×3×3',
+          `Transferência ${bidAbsoluteValue(contract)}`,
+          'Quem escolhe +100',
+          'Outros +75'
+        ]
+      : ['4×3×3', 'Dono +100', 'Outros +75 cada'];
+    this.applyDeltas(king, settled.deltas);
+    this.advanceOrFinish(king);
+    this.syncKing(king);
   }
 
   private syncKing(king: KingPtVariantState): void {
@@ -681,43 +813,86 @@ export class KingPtGame extends BaseGameAdapter {
     this.state!.variantState = { ...this.state!.variantState, kingPt: king, rulesPresetId };
   }
 
+  private winningBid(king: KingPtVariantState): KingBid | null {
+    return king.standingBid ?? king.bestBid;
+  }
+
+  /** Start a new exchange. The previous reply leaves the sheet. */
+  private replaceNegotiationLines(king: KingPtVariantState, line: KingNegotiationLine): void {
+    king.negotiationLines = [line];
+  }
+
+  /** Add the bidder's reply under the ask that is already on the sheet. */
+  private appendNegotiationLine(king: KingPtVariantState, line: KingNegotiationLine): void {
+    king.negotiationLines = [...(king.negotiationLines ?? []), line].slice(-4);
+  }
+
   /**
-   * After a bid/pass: finish if ≤1 active, else advance to next active seat (wrap).
+   * DEV ONLY — V02 validation replies. Does not change the AI rates.
+   * A step is consumed only when it matches the reply that is due.
+   */
+  private applyDevNegotiationScript(king: KingPtVariantState): boolean {
+    if (process.env.NODE_ENV !== 'development') return false;
+    const next = king.devNegotiationScript?.[0];
+    if (!next) return false;
+    if (next === 'refuse-eight' && king.eightOrNullsPending && king.eightOrNullsTarget != null) {
+      const target = king.eightOrNullsTarget;
+      king.devNegotiationScript = king.devNegotiationScript!.slice(1);
+      this.syncKing(king);
+      this.respondEightOrNulls(target, false);
+      return true;
+    }
+    if (next === 'accept-request' && king.festaPhase === 'negotiation_counter' && king.requestedBid) {
+      const request = king.requestedBid;
+      king.devNegotiationScript = king.devNegotiationScript!.slice(1);
+      this.syncKing(king);
+      this.respondToHigherBid(true, request.bidType, request.amount);
+      return true;
+    }
+    return false;
+  }
+
+  /** Drop a pending request or eight-or-nulls ask. The standing offer stays. */
+  private clearNegotiationProposal(king: KingPtVariantState): void {
+    king.requestedBid = null;
+    king.eightOrNullsPending = false;
+    king.eightOrNullsTarget = null;
+    king.festaPhase = 'negotiation';
+  }
+
+  /**
+   * After a legal voice: close when nobody else can change the winner.
+   * Otherwise the next turn is a challenger, never the standing leader.
    */
   private continueAuctionAfterVoice(king: KingPtVariantState, fromSeat: number): void {
-    if (king.activeBidders.length === 0) {
-      this.finishAuction(king);
-      return;
-    }
-    if (king.activeBidders.length === 1) {
-      const sole = king.activeBidders[0];
-      // Sole remaining already holds standing offer → they win without another voice.
-      if (king.standingBid?.bidderIndex === sole) {
+    const standing = this.winningBid(king);
+    if (!standing) {
+      if (king.activeBidders.length === 0) {
         this.finishAuction(king);
         return;
       }
-      // All others passed with no standing (or orphaned) — sole must bid or pass.
-      this.syncAuctionTurnPointer(king, sole);
+      const next = nextActiveBidder(king.auctionOrder, king.activeBidders, fromSeat);
+      this.syncAuctionTurnPointer(king, next);
       return;
     }
-    const standingLeader = king.standingBid?.bidderIndex ?? null;
-    const next = nextActiveBidder(king.auctionOrder, king.activeBidders, fromSeat, {
-      skipSeat: standingLeader
-    });
+
+    const live = king.activeBidders.filter(
+      (seat) =>
+        seat !== standing.bidderIndex &&
+        minBidToBeat(standing, king.auctionOrder, seat) !== null
+    );
+    if (live.length === 0) {
+      this.finishAuction(king);
+      return;
+    }
+    const next = nextActiveBidder(king.auctionOrder, live, fromSeat);
     this.syncAuctionTurnPointer(king, next);
   }
 
   private finishAuction(king: KingPtVariantState): void {
-    // Sole remaining bidder keeps standing offer if they hold it; else keep last standing.
-    if (king.activeBidders.length === 1) {
-      const winner = king.activeBidders[0];
-      if (king.standingBid && king.standingBid.bidderIndex !== winner) {
-        // Should not happen if leader-pass clears standing; keep watermark only.
-        if (!king.passedBidders.includes(king.standingBid.bidderIndex)) {
-          this.setStandingBid(king, king.standingBid);
-        }
-      }
-      this.syncAuctionTurnPointer(king, winner);
+    const standing = this.winningBid(king);
+    if (king.activeBidders.length === 1 && standing?.bidderIndex === king.activeBidders[0]) {
+      this.syncAuctionTurnPointer(king, king.activeBidders[0]);
     } else {
       this.syncAuctionTurnPointer(king, null);
     }
@@ -749,6 +924,7 @@ export class KingPtGame extends BaseGameAdapter {
     king.fallbackReason = reason;
     king.eightOrNullsPending = false;
     king.requestedBid = null;
+    king.negotiationLines = [];
   }
 
   private startAuction(king: KingPtVariantState): void {
@@ -763,6 +939,7 @@ export class KingPtGame extends BaseGameAdapter {
     king.benefitOwnerIndex = null;
     king.eightOrNullsPending = false;
     king.eightOrNullsTarget = null;
+    king.negotiationLines = [];
     king.waitingForFallback = false;
     king.fallbackReason = null;
     king.waitingForFestaSetup = false;
@@ -814,6 +991,7 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   private runOneAiFestaStep(king: KingPtVariantState): boolean {
+    if (this.applyDevNegotiationScript(king)) return true;
     const controller: KingAuctionController = {
       getCurrentAuctionPlayer: (k) => this.getCurrentAuctionPlayer(k),
       submitAuctionPass: (p) => this.submitAuctionPass(p),
@@ -894,6 +1072,7 @@ export class KingPtGame extends BaseGameAdapter {
       round: gameIndex + 1,
       isGameOver: false,
       winner: null,
+      matchResult: null,
       lastTrickWinner: null,
       waitingForTrickEnd: false,
       nextTrickLeader: null,
@@ -933,6 +1112,15 @@ export class KingPtGame extends BaseGameAdapter {
       festaGameNumber: number;
       festaPhase?: KingFestaPhase | string | null;
       liveAuction?: boolean;
+      devScene?: {
+        id: string;
+        bidType?: KingBidType;
+        amount?: number;
+        buyerLocal?: boolean;
+        keptFesta?: boolean;
+        zeroScores?: boolean;
+        negotiationScript?: Array<'refuse-eight' | 'accept-request'>;
+      };
     },
     options?: Record<string, unknown>
   ): GameState {
@@ -952,6 +1140,7 @@ export class KingPtGame extends BaseGameAdapter {
       'negotiation',
       'negotiation_counter',
       'fallback',
+      'modality',
       'setup'
     ];
     const festaPhase: KingFestaPhase = validPhases.includes(phaseRaw as KingFestaPhase)
@@ -974,7 +1163,8 @@ export class KingPtGame extends BaseGameAdapter {
     );
 
     const king = getKingPtState(this.state);
-    this.applyDevFestaPhaseFixture(king, festaPhase);
+    if (jump.devScene) this.applyDevValidationScene(king, festaPhase, jump.devScene);
+    else this.applyDevFestaPhaseFixture(king, festaPhase);
     this.syncKing(king);
     return this.getCurrentState();
   }
@@ -1039,6 +1229,73 @@ export class KingPtGame extends BaseGameAdapter {
     return this.getCurrentState();
   }
 
+  /**
+   * DEV ONLY — land an author-validation scene on the real festa controls.
+   * Auction scenes stay on the auction already started by buildState.
+   */
+  private applyDevValidationScene(
+    king: KingPtVariantState,
+    phase: KingFestaPhase,
+    scene: {
+      id: string;
+      bidType?: KingBidType;
+      amount?: number;
+      buyerLocal?: boolean;
+      keptFesta?: boolean;
+      zeroScores?: boolean;
+      negotiationScript?: Array<'refuse-eight' | 'accept-request'>;
+    }
+  ): void {
+    if (phase === 'auction' || phase == null) return;
+    const owner = king.festaOwnerIndex;
+    const bidder = scene.buyerLocal ? 0 : (owner + 1) % 4;
+    if (bidder === owner || !scene.bidType || !scene.amount) return;
+    const bid: KingBid = { bidderIndex: bidder, bidType: scene.bidType, amount: scene.amount };
+    king.auctionOrder = auctionBidderOrder(owner);
+    king.auctionTurnIndex = king.auctionOrder.length;
+    king.passedBidders = king.auctionOrder.filter((seat) => seat !== bidder);
+    king.activeBidders = [bidder];
+    king.currentBidder = bidder;
+    king.auctionPlayerActions = { [bidder]: bid };
+    king.passedBidders.forEach((seat) => {
+      king.auctionPlayerActions[seat] = 'pass';
+    });
+    king.auctionHistory = buildDevAuctionHistoryFromActions(
+      king.auctionOrder,
+      king.auctionPlayerActions
+    );
+    king.pauseFestaAiForDev = false;
+    this.setStandingBid(king, bid);
+    king.highestEquivalentValue = bidEquivalentPositive(bid);
+
+    if (scene.keptFesta) {
+      king.activeContract = null;
+      this.enterFallback(king, 'negotiation_failed');
+      return;
+    }
+
+    if (phase === 'negotiation') {
+      king.festaPhase = 'negotiation';
+      king.activeContract = null;
+      king.festaMode = null;
+      king.negotiationLines = [];
+      if (scene.negotiationScript) {
+        king.devNegotiationScript = [...scene.negotiationScript];
+      }
+      return;
+    }
+
+    if (phase === 'modality') {
+      this.applyContractFromBid(king, bid);
+      if (scene.zeroScores) {
+        king.playerScores = [0, 0, 0, 0];
+        if (this.state) {
+          this.state.scores = { team1: 0, team2: 0 };
+        }
+      }
+    }
+  }
+
   /** Advance a post-auction festa fixture to a valid later phase (DEV). */
   private applyDevFestaPhaseFixture(king: KingPtVariantState, phase: KingFestaPhase): void {
     if (phase === 'auction' || phase == null) return;
@@ -1095,6 +1352,10 @@ export class KingPtGame extends BaseGameAdapter {
       return;
     }
 
+    if (phase === 'modality') {
+      this.applyContractFromBid(king, bid);
+    }
+
     if (phase === 'setup') {
       // DEV: local seat (0) configures so jump is interactive for UX smoke.
       const setupBid: KingBid = { bidderIndex: 0, bidType: 'positive', amount: 5 };
@@ -1117,6 +1378,11 @@ export class KingPtGame extends BaseGameAdapter {
         king.auctionPlayerActions
       );
       this.applyContractFromBid(king, setupBid);
+      // DEV jump named "setup" already has a modality. Product play stops on modality first.
+      king.festaMode = 'positive';
+      king.festaPhase = 'setup';
+      king.waitingForFestaSetup = true;
+      king.noTrumpChosen = false;
     }
   }
 
@@ -1149,11 +1415,10 @@ export class KingPtGame extends BaseGameAdapter {
     state.players.forEach((p) => {
       p.hand = [];
     });
-    for (let i = 0; i < 13; i++) {
-      for (let p = 0; p < 4; p++) {
-        const c = deck.deal(1)[0];
-        if (c) state.players[p].hand.push(c);
-      }
+    const firstDealt = physicalLeftOf(asSeat(state.dealerIndex));
+    for (let n = 0; n < 52; n++) {
+      const card = deck.deal(1)[0];
+      if (card) state.players[asSeat(firstDealt + n)].hand.push(card);
     }
     applyHandSortToState(state);
   }
@@ -1175,28 +1440,38 @@ export class KingPtGame extends BaseGameAdapter {
       king.activeContract
     );
 
-    if (king.activeContract?.bidType === 'null') {
-      const { beneficiaryIndex, bidderIndex, amount } = king.activeContract;
-      king.roundBreakdown.nullTransfer = { beneficiary: beneficiaryIndex, bidder: bidderIndex, amount };
-      king.nullAuctionStartNote = nullAuctionStartNote(beneficiaryIndex, bidderIndex, amount, 'pt');
-    } else if (king.activeContract?.bidType === 'positive') {
-      const { beneficiaryIndex, bidderIndex, amount } = king.activeContract;
-      king.roundBreakdown.positiveTransfer = {
+    if (king.activeContract) {
+      const { beneficiaryIndex, bidderIndex, bidType, amount } = king.activeContract;
+      const points = bidAbsoluteValue(king.activeContract);
+      king.roundBreakdown.offerTransfer = {
         beneficiary: beneficiaryIndex,
         bidder: bidderIndex,
-        amount
+        points
       };
-      king.nullAuctionStartNote = null;
+      if (bidType === 'null') {
+        king.roundBreakdown.nullTransfer = {
+          beneficiary: beneficiaryIndex,
+          bidder: bidderIndex,
+          amount
+        };
+      }
+      if (king.festaMode === 'positive') {
+        king.roundBreakdown.positiveTransfer = {
+          beneficiary: beneficiaryIndex,
+          bidder: bidderIndex,
+          amount: points / 25
+        };
+      }
+      king.nullAuctionStartNote =
+        king.festaMode === 'negative_festa' && bidType === 'null'
+          ? nullAuctionStartNote(beneficiaryIndex, bidderIndex, amount, 'pt')
+          : null;
     } else {
       king.nullAuctionStartNote = null;
     }
 
     if (king.festaMode === 'negative_festa') {
-      const start = nullFestaStartScores(
-        king.activeContract?.bidType === 'null' ? king.activeContract.beneficiaryIndex : null,
-        king.activeContract?.bidType === 'null' ? king.activeContract.bidderIndex : null,
-        king.activeContract?.bidType === 'null' ? king.activeContract.amount : null
-      );
+      const start = settlePlayedFesta('negative_festa', empty4(), king.activeContract);
       for (let i = 0; i < 4; i++) {
         king.lastRoundDeltas[i] = start[i];
         king.playerScores[i] = king.roundStartScores[i] + start[i];
@@ -1220,6 +1495,9 @@ export class KingPtGame extends BaseGameAdapter {
     const s = this.state!;
     const king = getKingPtState(s);
     if (
+      s.isGameOver ||
+      s.waitingForRoundEnd ||
+      s.waitingForGameStart ||
       s.waitingForRoundStart ||
       king.phase === 'koh_reveal' ||
       king.waitingForEarlyEnd ||
@@ -1276,6 +1554,8 @@ export class KingPtGame extends BaseGameAdapter {
 
   finishTrick(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
+    if (s.waitingForRoundEnd || s.isGameOver) return;
     if (!s.waitingForTrickEnd) return;
     const king = getKingPtState(s);
     const winner = s.nextTrickLeader ?? s.lastTrickWinner ?? 0;
@@ -1315,45 +1595,19 @@ export class KingPtGame extends BaseGameAdapter {
       accumulateFestaTrickBreakdown(king.roundBreakdown, s.currentTrick, winner);
     }
 
-    // UX-KING-SCORE-LIVE-01 — auction Festa: provisional deltas from full settlement
-    // so HUD round scores track play; endGame recomputes the same formula.
     if (
       !king.scoringFrozen &&
       king.gameIndex >= KING_NEGATIVE_GAMES &&
-      king.activeContract
+      (king.festaMode === 'positive' || king.festaMode === 'negative_festa')
     ) {
-      const { beneficiaryIndex, bidderIndex, bidType, amount } = king.activeContract;
-      const deltas =
-        bidType === 'positive'
-          ? settlePositiveAuctionRound(
-              amount,
-              king.tricksWonThisGame,
-              beneficiaryIndex,
-              bidderIndex
-            )
-          : settleNullAuctionFesta(
-              king.tricksWonThisGame,
-              beneficiaryIndex,
-              bidderIndex,
-              amount
-            );
+      const deltas = settlePlayedFesta(
+        king.festaMode,
+        king.tricksWonThisGame,
+        king.activeContract
+      );
       king.lastRoundDeltas = [...deltas];
       for (let i = 0; i < 4; i++) {
         king.playerScores[i] = king.roundStartScores[i] + deltas[i];
-      }
-    } else {
-      const scoreDuringPlay =
-        !king.scoringFrozen &&
-        (king.gameIndex < KING_NEGATIVE_GAMES ||
-          (king.festaMode === 'positive' && !king.activeContract) ||
-          king.festaMode === 'negative_festa');
-
-      if (scoreDuringPlay && king.festaMode === 'positive') {
-        king.lastRoundDeltas[winner] += FESTA_POSITIVE_TRICK;
-        king.playerScores[winner] += FESTA_POSITIVE_TRICK;
-      } else if (scoreDuringPlay && king.festaMode === 'negative_festa') {
-        king.lastRoundDeltas[winner] -= 75;
-        king.playerScores[winner] -= 75;
       }
     }
 
@@ -1381,14 +1635,16 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   acceptEarlyEnd(): void {
-    const king = getKingPtState(this.state!);
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
+    const king = getKingPtState(this.state);
     if (!king.waitingForEarlyEnd) return;
     king.waitingForEarlyEnd = false;
     this.endGame(king);
   }
 
   declineEarlyEnd(): void {
-    const king = getKingPtState(this.state!);
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
+    const king = getKingPtState(this.state);
     if (!king.waitingForEarlyEnd) return;
     king.waitingForEarlyEnd = false;
     king.scoringFrozen = true;
@@ -1396,28 +1652,17 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   private endGame(king: KingPtVariantState): void {
-    if (king.activeContract) {
-      const { beneficiaryIndex, bidderIndex, bidType, amount } = king.activeContract;
-      let deltas: number[];
-      if (bidType === 'positive') {
-        deltas = settlePositiveAuctionRound(amount, king.tricksWonThisGame, beneficiaryIndex, bidderIndex);
-      } else {
-        deltas = settleNullAuctionFesta(king.tricksWonThisGame, beneficiaryIndex, bidderIndex, amount);
-      }
+    if (!this.state || this.state.waitingForRoundEnd || this.state.isGameOver) return;
+    if (king.festaMode === 'positive' || king.festaMode === 'negative_festa') {
+      const deltas = settlePlayedFesta(
+        king.festaMode,
+        king.tricksWonThisGame,
+        king.activeContract
+      );
       for (let i = 0; i < 4; i++) {
         king.playerScores[i] = king.roundStartScores[i] + deltas[i];
       }
       king.lastRoundDeltas = deltas;
-    } else if (king.festaMode === 'negative_festa') {
-      const settlements = settleNegativeFesta(king.tricksWonThisGame);
-      for (let i = 0; i < 4; i++) {
-        king.playerScores[i] = king.roundStartScores[i] + settlements[i];
-        king.lastRoundDeltas[i] = settlements[i];
-      }
-    } else if (king.festaMode === 'positive') {
-      for (let i = 0; i < 4; i++) {
-        king.lastRoundDeltas[i] = king.playerScores[i] - king.roundStartScores[i];
-      }
     } else if (king.gameIndex < KING_NEGATIVE_GAMES) {
       for (let i = 0; i < 4; i++) {
         king.lastRoundDeltas[i] = king.playerScores[i] - king.roundStartScores[i];
@@ -1443,7 +1688,9 @@ export class KingPtGame extends BaseGameAdapter {
     const ownerName = this.state!.players[king.festaOwnerIndex]?.name ?? '';
     const title = isSyntheticAllNegatives(king)
       ? kingSyntheticRoundLabel('pt')
-      : kingGameTitle(king.gameIndex, king.contract, king.gameIndex >= 6 ? ownerName : null, 'pt');
+      : isKingSyntheticPreset(this.readRulesPresetId())
+        ? kingSyntheticGameTitle(king.gameIndex, ownerName, 'pt')
+        : kingGameTitle(king.gameIndex, king.contract, king.gameIndex >= 6 ? ownerName : null, 'pt');
     king.gameHistory.push({
       gameIndex: king.gameIndex,
       title,
@@ -1469,13 +1716,12 @@ export class KingPtGame extends BaseGameAdapter {
   private advanceOrFinish(king: KingPtVariantState): void {
     if (king.gameIndex + 1 >= KING_TOTAL_GAMES) {
       const max = Math.max(...king.playerScores);
-      const idx = king.playerScores.indexOf(max);
       const winnerSeats = king.playerScores.flatMap((score, seat) =>
         score === max ? [seat] : []
       );
       this.state!.isGameOver = true;
       this.state!.matchResult = individualMatchResult(winnerSeats);
-      this.state!.winner = idx < 2 ? 1 : 2;
+      this.state!.winner = null;
       this.state!.waitingForGameStart = true;
       king.phase = 'game_over';
     } else {
@@ -1487,6 +1733,7 @@ export class KingPtGame extends BaseGameAdapter {
 
   continueToNextRound(_state: GameState): void {
     const s = this.state!;
+    if (manualPauseBlocksMutation(s)) return;
     if (!s.waitingForRoundEnd) return;
     const king = getKingPtState(s);
     const humanIndex = s.players.findIndex((p) => p.type === 'human');
@@ -1522,6 +1769,7 @@ export class KingPtGame extends BaseGameAdapter {
     if (!this.state) {
       return this.getCurrentState();
     }
+    if (manualPauseBlocksMutation(this.state)) return this.getCurrentState();
     const king = getKingPtState(this.state);
     if (king.phase === 'koh_reveal' || king.gameIndex >= KING_NEGATIVE_GAMES) {
       return this.getCurrentState();
@@ -1560,7 +1808,8 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   startRound(_state: GameState): void {
-    if (this.state) this.state.waitingForRoundStart = false;
+    if (!this.state || manualPauseBlocksMutation(this.state)) return;
+    this.state.waitingForRoundStart = false;
   }
 
   restoreState(state: GameState): GameState {

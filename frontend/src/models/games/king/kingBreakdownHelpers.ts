@@ -3,6 +3,7 @@ import {
   countHearts,
   countMen,
   countQueens,
+  FESTA_POSITIVE_TRICK,
   hasKingHearts,
   heartsInTrick,
   kingHeartsInTrick,
@@ -192,7 +193,15 @@ export function buildBreakdownLines(
   }
 
   if (breakdown.festaMode === 'positive') {
-    const transfer = breakdown.positiveTransfer;
+    const transfer =
+      breakdown.positiveTransfer ??
+      (breakdown.offerTransfer
+        ? {
+            beneficiary: breakdown.offerTransfer.beneficiary,
+            bidder: breakdown.offerTransfer.bidder,
+            amount: breakdown.offerTransfer.points / FESTA_POSITIVE_TRICK
+          }
+        : null);
     const parts = positiveFestaPlayerBreakdowns(
       breakdown.tricksWon,
       transfer?.amount ?? null,
@@ -206,12 +215,14 @@ export function buildBreakdownLines(
     });
   }
   if (breakdown.festaMode === 'negative_festa') {
+    const offer = breakdown.offerTransfer;
     const transfer = breakdown.nullTransfer;
     const parts = nullFestaPlayerBreakdowns(
       breakdown.tricksWon,
-      transfer?.amount ?? null,
-      transfer?.beneficiary ?? null,
-      transfer?.bidder ?? null
+      offer ? null : (transfer?.amount ?? null),
+      offer?.beneficiary ?? transfer?.beneficiary ?? null,
+      offer?.bidder ?? transfer?.bidder ?? null,
+      offer?.points
     );
     parts.forEach((part) => {
       lines.push(formatNullFestaBreakdownLine(part, locale));
