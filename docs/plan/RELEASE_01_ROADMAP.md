@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-12. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 não iniciada. Nenhum jogo está aceite para publicação.
+**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 não está validada.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -112,6 +112,8 @@ Reservas aceites, sem bloqueio da F2 nem da APK experimental: escrita externa de
 
 Validação contínua informal: um jogador externo recebe APKs experimentais quando houver alterações relevantes. Não é beta tester formal. A participação é espontânea, sem calendário, obrigações ou planos de testes. O feedback não é gate do roadmap. Não é publicação.
 
+EXP01-ANDROID, 2026-12-13: o HUD portrait cortava no OPPO (360×707 dp, DPR 3, escala de texto 1.15). A altura do HUD passa a seguir o conteúdo, também na V3 da Sueca. O autor aceitou essa geometria no browser para a APK experimental: Sueca, King normal e King Sintético PASS; Hearts e Spades PASS com reservas F4. A prova no aparelho continua pendente. A APK 02 não foi gerada. Sueca em 320×640 permanece sem mesa. As chaves repetidas do mosaico sintético eram a mesma carta em penalizações simultâneas; a lista e a pontuação (−1300) mantêm-se. F3 e F4 não começam. As reservas F4 desta validação ficam para a fase de apresentação: passagem do Hearts, licitação do Spades, e abreviaturas, painéis e folha do King.
+
 ## F3 — Persistência e integridade
 
 Objectivo: interromper e reabrir a mesma partida, sem perder progresso e sem duplicar o fim.
@@ -149,6 +151,8 @@ Gates: comparação visual das três referências; mesa completa em Phaser; land
 Riscos: regressão da Sueca, que hoje ocupa melhor o portrait; painéis a tapar lugares e contratos.
 
 Decisões pendentes: a geometria definitiva, só depois da comparação. Proposta não definitiva do autor, 2026-12-10, sem implementação: explorar a concentração de Continuar, Pausa auto, Pausa manual, Pin e Menu numa zona comum, possivelmente inferior, e a libertação do canto superior direito para o HUD.
+
+Observações de UX do autor, 2026-12-13, para F4, sem implementação e sem agravar o que já estava aceite: no Hearts, o painel de passagem sobrepõe a identificação do jogador local; no Spades, a licitação sobrepõe cartas e identificações; no King, abreviaturas, espaços dos painéis e a folha de pontuação.
 
 Observações de UX do autor, 2026-12-11, para F4, sem implementação: estado permanente dos ofertadores e dos passes; contraste do diálogo de negociação; histórico cortado durante contrapropostas; comunicação explícita da aquisição da festa; identificação do comprador e do beneficiário; apresentação e ritmo das decisões da IA; folha de pontuação e coluna de controlo; apresentação da mesa após 4×3×3; justificação da disponibilidade do 4×3×3. A estas junta-se a proposta já registada de os passes do leilão permanecerem visíveis sem abrir o histórico.
 

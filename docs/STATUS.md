@@ -1,6 +1,6 @@
 # SUECÃO — Estado actual
 
-**Data:** 2026-12-12
+**Data:** 2026-12-13
 
 ## Objectivo actual
 
@@ -109,6 +109,14 @@ F2.8, 2026-12-12: o autor aceita formalmente a F2, incluindo as reservas de F2.7
 Reservas aceites, que não bloqueiam a F2 nem a APK experimental: testes que escrevem evidências externas, com separação futura entre essa geração e a regressão; Card Intelligence validada com adaptadores de armazenamento simulados; origem do teste adicional não identificada com certeza; validação visual da pausa aceite; congelamento individual de uma carta demonstrado tecnicamente e não observado manualmente pelo autor.
 
 Validação contínua informal: um jogador externo recebe APKs experimentais quando existirem alterações relevantes. Não é um beta tester formal. A participação é espontânea, sem calendário, obrigações ou planos de testes. O feedback não é um gate do roadmap. Não é um programa beta nem publicação.
+
+EXP01-ANDROID, 2026-12-13: no OPPO Reno13 5G o HUD portrait cortava pontuações no King Sintético. Área útil medida 360×707 dp, DPR esperado 3, escala de texto 1.15. A correcção adapta a altura do HUD ao conteúdo, inclusive na geometria V3 da Sueca, sem coordenadas do aparelho. O autor validou no browser, viewport 360×707 e DPR 3: Sueca PASS; Hearts e Spades PASS com reservas F4; King normal negativos, King normal Festa e King Sintético PASS. A geometria fica aceite para a APK experimental. A validação física da correcção continua pendente. A APK 02 não está validada e não foi gerada.
+
+A Sueca em 320×640 continua sem mesa: a V3 já recusava esse viewport por mínimos, com ou sem a adaptação do HUD.
+
+Durante o King Sintético a consola repetia chaves React iguais (`hearts_Q_…`, `hearts_J_…`) em `UnifiedGameStatusPanel`. A mesma carta entra na lista uma vez por cada penalização simultânea: a Dama de Copas em Copas e Damas, o Valete de Copas em Copas e Homens, o Rei de Copas em Copas, Homens e Rei. As contagens da pontuação não usam o comprimento dessa lista. O total regulamentar dos negativos permanece −1300. A correcção dá a cada entrada uma chave estável com a penalização, sem apagar entradas e sem alterar o motor. A regressão desta etapa foi 291 ficheiros e 2266 testes, com TypeScript e o build de produção sem falhas.
+
+Reservas F4 dessa validação, sem correcção: no Hearts, o painel de passagem sobrepõe a identificação do jogador local; no Spades, a licitação sobrepõe cartas e identificações; no King, abreviaturas, espaços dos painéis e a folha de pontuação.
 
 Reservas de F4 registadas na mesma data, sem implementação: classificação final do Hearts por ordem crescente; substituir «NÓS Venceu!» por «Vencemos!»; uniformizar a comunicação dos resultados. As observações de UX já registadas no roadmap mantêm-se.
 

@@ -1,5 +1,7 @@
 import {
   KING_PENALTY_CARD_CONTRACTS,
+  kingPenaltyCardKeys,
+  kingPenaltyContributions,
   shouldShowKingPenaltyCards
 } from './kingHudPenaltyDisplay';
 import {
@@ -37,6 +39,46 @@ describe('kingHudPenaltyDisplay', () => {
     expect(
       shouldShowKingPenaltyCards('no_tricks', { syntheticAllNegatives: false })
     ).toBe(false);
+  });
+
+  it('names each simultaneous penalty of the same card', () => {
+    expect(kingPenaltyContributions({ rank: 'Q', suit: 'hearts' })).toEqual([
+      'hearts',
+      'queens'
+    ]);
+    expect(kingPenaltyContributions({ rank: 'J', suit: 'hearts' })).toEqual([
+      'hearts',
+      'men'
+    ]);
+    expect(kingPenaltyContributions({ rank: 'K', suit: 'hearts' })).toEqual([
+      'hearts',
+      'men',
+      'king_hearts'
+    ]);
+    expect(kingPenaltyContributions({ rank: 'Q', suit: 'spades' })).toEqual(['queens']);
+  });
+
+  it('keeps every mosaic entry and gives each a distinct key', () => {
+    const cards = [
+      { id: 'hearts_Q_a', rank: 'Q' as const, suit: 'hearts' as const },
+      { id: 'hearts_J_a', rank: 'J' as const, suit: 'hearts' as const },
+      { id: 'hearts_K_a', rank: 'K' as const, suit: 'hearts' as const },
+      { id: 'hearts_Q_a', rank: 'Q' as const, suit: 'hearts' as const },
+      { id: 'hearts_J_a', rank: 'J' as const, suit: 'hearts' as const },
+      { id: 'hearts_K_a', rank: 'K' as const, suit: 'hearts' as const },
+      { id: 'hearts_K_a', rank: 'K' as const, suit: 'hearts' as const }
+    ];
+    const keys = kingPenaltyCardKeys(cards);
+    expect(keys).toEqual([
+      'hearts_Q_a#hearts',
+      'hearts_J_a#hearts',
+      'hearts_K_a#hearts',
+      'hearts_Q_a#queens',
+      'hearts_J_a#men',
+      'hearts_K_a#men',
+      'hearts_K_a#king_hearts'
+    ]);
+    expect(new Set(keys).size).toBe(cards.length);
   });
 });
 

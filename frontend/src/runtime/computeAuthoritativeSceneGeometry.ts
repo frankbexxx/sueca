@@ -3,7 +3,10 @@
  * No React, no listeners — callable from the authority hook and tests.
  */
 
-import { calculateSceneGeometry } from '../scene/calculateSceneGeometry';
+import {
+  calculateSceneGeometry,
+  type SceneGeometryFitOptions
+} from '../scene/calculateSceneGeometry';
 import type { GeometryLayoutProfile } from '../scene/sceneGeometry';
 import { normalizeViewport, type RawViewportGeometry } from '../scene/normalizeViewport';
 import type { SceneGeometryResult } from '../scene/sceneGeometry';
@@ -20,13 +23,14 @@ export type AuthoritativeGeometryCompute =
  */
 export function computeAuthoritativeSceneGeometry(
   raw: RawViewportGeometry,
-  layoutProfile: GeometryLayoutProfile = 'default'
+  layoutProfile: GeometryLayoutProfile = 'default',
+  options?: SceneGeometryFitOptions
 ): AuthoritativeGeometryCompute {
   const normalized = normalizeViewport(raw);
   if (!normalized.ok) {
     return { ok: false, reason: normalized.reason };
   }
-  const result = calculateSceneGeometry(normalized.input, layoutProfile);
+  const result = calculateSceneGeometry(normalized.input, layoutProfile, options);
   return {
     ok: true,
     result,

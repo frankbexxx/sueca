@@ -18,7 +18,7 @@ export function resolveAndroidAllowMixedContent(
 
 const config: CapacitorConfig = {
   appId: 'com.suecao.cardgames',
-  appName: 'SUECÂO',
+  appName: 'SUECÃO',
   webDir: 'dist',
   android: {
     allowMixedContent: resolveAndroidAllowMixedContent()

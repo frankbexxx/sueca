@@ -19,8 +19,17 @@
   padding-bottom: calc(var(--sueca-bottom-nav-height, 44px) + env(safe-area-inset-bottom, 0) + 8px);
 }
 
+.app-shell--setup {
+  overflow: hidden;
+}
+
 .app-shell--setup .app-shell-content {
-  /* Setup is a focused subflow — no primary bottom nav; reclaim space. */
+  /* Setup is a focused subflow — no primary bottom nav; reclaim space.
+     Lock the column so the Começar bar stays inside the viewport. */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

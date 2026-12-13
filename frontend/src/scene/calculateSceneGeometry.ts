@@ -1,9 +1,11 @@
 /**
  * Pure deterministic scene geometry calculator.
- * Input: ViewportGeometryInput only. No game/phase/variant/DOM/Phaser.
+ * Input: ViewportGeometryInput, plus an optional measured HUD content height.
+ * No game/phase/variant/DOM/Phaser.
  */
 
 import {
+  PROVISIONAL_CARD_METRICS,
   PROVISIONAL_DESIGN_FRAMES,
   PROVISIONAL_FELT_LAYOUT,
   PROVISIONAL_GEOMETRY_MINIMUMS,
@@ -11,6 +13,8 @@ import {
   PROVISIONAL_LANDSCAPE_MIN_SHELL,
   PROVISIONAL_LOCAL_LAYOUT,
   PROVISIONAL_PORTRAIT_BANDS,
+  PROVISIONAL_PORTRAIT_HUD_FIT,
+  PROVISIONAL_SUECA_V3_HUD_FIT,
   PROVISIONAL_PROFILE_THRESHOLDS,
   PROVISIONAL_UNSUPPORTED_LIMITS,
   SUECA_PORTRAIT_V3_REF
@@ -192,14 +196,112 @@ function scaleRef(
   return rect(r.x * sceneScale, r.y * sceneScale, r.w * sceneScale, r.h * sceneScale);
 }
 
-/** DEFAULT zone construction — numerically identical to pre-layoutProfile bands. */
-function buildDefaultInternalZones(sceneW: number, sceneH: number, portrait: boolean): InternalZones {
+/** Optional measured HUD content height. Does not select a game or a phase. */
+export interface SceneGeometryFitOptions {
+  /**
+   * CSS px needed by the portrait HUD (panel or team strip + chrome padding).
+   * Portrait default bands and Sueca V3 grow to fit it. Absent, non-finite,
+   * or already inside the band: zones stay on their reference.
+   */
+  readonly portraitHudContentMinPx?: number;
+}
+
+/**
+ * Hand band may shrink only while nominal cards and the selected-card lift
+ * still fit in the interaction envelope.
+ */
+function portraitHandFloorPx(sceneScale: number): number {
+  const m = PROVISIONAL_CARD_METRICS;
+  const baseCardH = Math.round(m.baseCardWidthAtScale1 * m.aspectHeightOverWidth) * sceneScale;
+  const nominalHandDisplayH = baseCardH * m.handPresenceScale;
+  const pad = PROVISIONAL_LOCAL_LAYOUT.handInteractionPadY;
+  const cardFloor = (nominalHandDisplayH + m.selectedLiftPad) / (1 + 2 * pad);
+  return Math.max(PROVISIONAL_GEOMETRY_MINIMUMS.minHandZoneHeightPx, cardFloor);
+}
+
+/** Felt floor implied by the existing label and decision minimums. */
+function portraitFeltFloorPx(): number {
+  const felt = PROVISIONAL_FELT_LAYOUT;
+  const mins = PROVISIONAL_GEOMETRY_MINIMUMS;
+  const labelNeed =
+    mins.minExclusionLabelHeightPx /
+    (felt.northSeatHeight * PROVISIONAL_LOCAL_LAYOUT.labelHeightOfSeat);
+  const decisionNeed = mins.minDecisionZonePx / felt.decisionHeight;
+  return Math.max(labelNeed, decisionNeed);
+}
+
+function consumeBand(
+  size: number,
+  floor: number,
+  need: number
+): { size: number; need: number } {
+  const spare = Math.max(0, size - floor);
+  const used = Math.min(spare, Math.max(0, need));
+  return { size: size - used, need: need - used };
+}
+
+/**
+ * Grow the portrait HUD above 14% up to the measured content height.
+ * Spends south, then action, then hand slack, then felt.
+ */
+function fitPortraitBands(
+  sceneH: number,
+  sceneScale: number,
+  contentMinPx: number
+): { hudH: number; feltH: number; southH: number; handH: number; actionH: number } {
+  const bands = PROVISIONAL_PORTRAIT_BANDS;
+  let hudH = sceneH * bands.hud;
+  let feltH = sceneH * bands.felt;
+  let southH = sceneH * bands.southSeat;
+  let handH = sceneH * bands.hand;
+  let actionH = sceneH * bands.actionStatus;
+  const need0 = contentMinPx - hudH;
+  if (!(need0 > 0)) {
+    return { hudH, feltH, southH, handH, actionH };
+  }
+  let need = need0;
+  const south = consumeBand(
+    southH,
+    Math.min(southH, PROVISIONAL_PORTRAIT_HUD_FIT.southFloorPx),
+    need
+  );
+  southH = south.size;
+  need = south.need;
+  const action = consumeBand(
+    actionH,
+    Math.min(actionH, PROVISIONAL_PORTRAIT_HUD_FIT.actionFloorPx),
+    need
+  );
+  actionH = action.size;
+  need = action.need;
+  const hand = consumeBand(handH, Math.min(handH, portraitHandFloorPx(sceneScale)), need);
+  handH = hand.size;
+  need = hand.need;
+  const felt = consumeBand(feltH, Math.min(feltH, portraitFeltFloorPx()), need);
+  feltH = felt.size;
+  need = felt.need;
+  hudH = sceneH - feltH - southH - handH - actionH;
+  return { hudH, feltH, southH, handH, actionH };
+}
+
+/** DEFAULT zone construction — numerically identical to pre-layoutProfile bands unless the portrait HUD content is taller than 14%. */
+function buildDefaultInternalZones(
+  sceneW: number,
+  sceneH: number,
+  portrait: boolean,
+  sceneScale: number,
+  hudContentMinPx?: number
+): InternalZones {
   const bands = portrait ? PROVISIONAL_PORTRAIT_BANDS : PROVISIONAL_LANDSCAPE_BANDS;
-  const hudH = sceneH * bands.hud;
-  const feltH = sceneH * bands.felt;
-  const southH = sceneH * bands.southSeat;
-  const handH = sceneH * bands.hand;
-  const actionH = sceneH * bands.actionStatus;
+  const fitted =
+    portrait && hudContentMinPx != null && Number.isFinite(hudContentMinPx)
+      ? fitPortraitBands(sceneH, sceneScale, hudContentMinPx)
+      : null;
+  const hudH = fitted ? fitted.hudH : sceneH * bands.hud;
+  const feltH = fitted ? fitted.feltH : sceneH * bands.felt;
+  const southH = fitted ? fitted.southH : sceneH * bands.southSeat;
+  const handH = fitted ? fitted.handH : sceneH * bands.hand;
+  const actionH = fitted ? fitted.actionH : sceneH * bands.actionStatus;
 
   const hudRect = rect(0, 0, sceneW, hudH);
   const feltRect = rect(0, hudH, sceneW, feltH);
@@ -274,11 +376,104 @@ function buildDefaultInternalZones(sceneW: number, sceneH: number, portrait: boo
   });
 }
 
+function movedY(target: Rect, dy: number): Rect {
+  return rect(target.x, target.y + dy, target.width, target.height);
+}
+
+/**
+ * Grow the V3 HUD to the measured content height. South, hand and action
+ * stay put, so nominal cards do not shrink. The trick block drops only
+ * through the gap above the south seat; any remainder compresses the gap
+ * under the north seat. The felt then stops at the hand.
+ */
+function fitSuecaPortraitV3Hud(
+  parts: {
+    hudRect: Rect;
+    feltRect: Rect;
+    northSeat: Rect;
+    westSeat: Rect;
+    eastSeat: Rect;
+    southSeat: Rect;
+    trickRect: Rect;
+    handRect: Rect;
+    decisionRect: Rect;
+    decisionSheetRect: Rect;
+    statusPlaqueRect: Rect | null;
+  },
+  contentMinPx: number | undefined
+): void {
+  if (contentMinPx == null || !Number.isFinite(contentMinPx)) return;
+  const wanted = contentMinPx - parts.hudRect.height;
+  if (!(wanted > 0.5)) return;
+
+  const floors = PROVISIONAL_SUECA_V3_HUD_FIT;
+  const northBottom = parts.northSeat.y + parts.northSeat.height;
+  const upperSlack = Math.max(0, parts.trickRect.y - northBottom - floors.northToTrickFloorPx);
+  const trickBottom = parts.trickRect.y + parts.trickRect.height;
+  const sideBottom = Math.max(
+    parts.westSeat.y + parts.westSeat.height,
+    parts.eastSeat.y + parts.eastSeat.height
+  );
+  const lowerSlack = Math.max(
+    0,
+    parts.southSeat.y - Math.max(trickBottom, sideBottom) - floors.trickToSouthFloorPx
+  );
+  const decisionBottom = parts.decisionRect.y + parts.decisionRect.height;
+  const decisionSlack = Math.max(
+    0,
+    parts.handRect.y - decisionBottom - PROVISIONAL_GEOMETRY_MINIMUMS.minDecisionToHandGapPx
+  );
+  const extra = Math.min(wanted, upperSlack + lowerSlack, decisionSlack);
+  if (!(extra > 0.5)) return;
+
+  const upperUsed = Math.min(upperSlack, Math.max(0, extra - lowerSlack));
+  const blockShift = extra - upperUsed;
+
+  parts.hudRect = rect(parts.hudRect.x, parts.hudRect.y, parts.hudRect.width, parts.hudRect.height + extra);
+  parts.feltRect = rect(
+    parts.feltRect.x,
+    parts.feltRect.y + extra,
+    parts.feltRect.width,
+    parts.feltRect.height - extra
+  );
+  parts.northSeat = movedY(parts.northSeat, extra);
+  parts.westSeat = movedY(parts.westSeat, blockShift);
+  parts.eastSeat = movedY(parts.eastSeat, blockShift);
+  parts.trickRect = movedY(parts.trickRect, blockShift);
+  parts.decisionRect = movedY(parts.decisionRect, blockShift);
+  parts.decisionSheetRect = movedY(parts.decisionSheetRect, blockShift);
+  if (parts.statusPlaqueRect) parts.statusPlaqueRect = movedY(parts.statusPlaqueRect, blockShift);
+
+  const contentBottom = Math.max(
+    parts.decisionRect.y + parts.decisionRect.height,
+    parts.trickRect.y + parts.trickRect.height,
+    parts.westSeat.y + parts.westSeat.height,
+    parts.eastSeat.y + parts.eastSeat.height,
+    parts.northSeat.y + parts.northSeat.height,
+    parts.southSeat.y + parts.southSeat.height
+  );
+  const feltBottom = parts.feltRect.y + parts.feltRect.height;
+  const trimmedBottom = Math.min(feltBottom, Math.max(contentBottom, parts.handRect.y));
+  if (trimmedBottom > parts.feltRect.y && trimmedBottom < feltBottom - 0.5) {
+    parts.feltRect = rect(
+      parts.feltRect.x,
+      parts.feltRect.y,
+      parts.feltRect.width,
+      trimmedBottom - parts.feltRect.y
+    );
+  }
+}
+
 /** Approved Sueca portrait V3 zones from design-frame reference × sceneScale. */
-function buildSuecaPortraitV3Zones(sceneScale: number, sceneW: number, sceneH: number): InternalZones {
+function buildSuecaPortraitV3Zones(
+  sceneScale: number,
+  sceneW: number,
+  sceneH: number,
+  hudContentMinPx?: number
+): InternalZones {
   const ref = SUECA_PORTRAIT_V3_REF;
   const handRect = scaleRef(ref.hand, sceneScale);
-  return finishZones(sceneW, sceneH, {
+  const parts = {
     hudRect: scaleRef(ref.hud, sceneScale),
     feltRect: scaleRef(ref.felt, sceneScale),
     northSeat: scaleRef(ref.north, sceneScale),
@@ -292,7 +487,9 @@ function buildSuecaPortraitV3Zones(sceneScale: number, sceneW: number, sceneH: n
     decisionRect: scaleRef(ref.decision, sceneScale),
     decisionSheetRect: scaleRef(ref.sheet, sceneScale),
     statusPlaqueRect: scaleRef(ref.statusPlaque, sceneScale)
-  });
+  };
+  fitSuecaPortraitV3Hud(parts, hudContentMinPx);
+  return finishZones(sceneW, sceneH, parts);
 }
 
 function buildInternalZones(
@@ -300,16 +497,17 @@ function buildInternalZones(
   sceneH: number,
   portrait: boolean,
   layoutProfile: GeometryLayoutProfile,
-  sceneScale: number
+  sceneScale: number,
+  hudContentMinPx?: number
 ): { zones: InternalZones; effectiveLayout: GeometryLayoutProfile } {
   if (layoutProfile === 'suecaPortraitV3' && portrait) {
     return {
-      zones: buildSuecaPortraitV3Zones(sceneScale, sceneW, sceneH),
+      zones: buildSuecaPortraitV3Zones(sceneScale, sceneW, sceneH, hudContentMinPx),
       effectiveLayout: 'suecaPortraitV3'
     };
   }
   return {
-    zones: buildDefaultInternalZones(sceneW, sceneH, portrait),
+    zones: buildDefaultInternalZones(sceneW, sceneH, portrait, sceneScale, hudContentMinPx),
     effectiveLayout: 'default'
   };
 }
@@ -385,11 +583,13 @@ function invariantsHold(zones: InternalZones, layoutProfile: GeometryLayoutProfi
 /**
  * Calculate immutable scene geometry from a normalized viewport input.
  * Optional layoutProfile selects zone construction (default preserves legacy bands).
- * Does not accept game phase / HUD content.
+ * Optional fit options may raise the portrait HUD to a measured content height.
+ * Does not accept game phase.
  */
 export function calculateSceneGeometry(
   input: ViewportGeometryInput,
-  layoutProfile: GeometryLayoutProfile = 'default'
+  layoutProfile: GeometryLayoutProfile = 'default',
+  options?: SceneGeometryFitOptions
 ): SceneGeometryResult {
   const safeRect = rect(
     input.safeInsets.left,
@@ -446,12 +646,14 @@ export function calculateSceneGeometry(
   };
 
   const portrait = input.orientation === 'portrait';
+  const hudContentMinPx = options?.portraitHudContentMinPx;
   const { zones, effectiveLayout } = buildInternalZones(
     sceneW,
     sceneH,
     portrait,
     layoutProfile,
-    sceneScale
+    sceneScale,
+    hudContentMinPx
   );
 
   if (!invariantsHold(zones, effectiveLayout)) {
@@ -461,13 +663,22 @@ export function calculateSceneGeometry(
     return { supported: false, reason: 'minimums_unsatisfied', input };
   }
 
+  const baselineHud =
+    effectiveLayout === 'suecaPortraitV3'
+      ? SUECA_PORTRAIT_V3_REF.hud.h * sceneScale
+      : portrait && effectiveLayout === 'default'
+        ? sceneH * PROVISIONAL_PORTRAIT_BANDS.hud
+        : null;
+  const hudFitted = baselineHud != null && Math.abs(zones.hudRect.height - baselineHud) > 0.05;
   // DEFAULT keys stay v1::…; V3 appends layout suffix only when effective.
+  // hudFit is appended only when the measured content actually raised the band.
   const geometryKey = [
     'v1',
     profile,
     viewportGeometryKey(input),
     numberKey(sceneScale),
-    ...(effectiveLayout === 'default' ? [] : [effectiveLayout])
+    ...(effectiveLayout === 'default' ? [] : [effectiveLayout]),
+    ...(hudFitted ? [`hudFit:${numberKey(zones.hudRect.height)}`] : [])
   ].join('::');
 
   const geometry: SceneGeometry = {

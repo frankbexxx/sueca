@@ -74,6 +74,29 @@ export const PROVISIONAL_PORTRAIT_BANDS = {
 } as const;
 
 /**
+ * Portrait HUD may grow above the 14% band when measured content is taller.
+ * Extra pixels come from unused vertical space, in order:
+ * south-seat band, action band, hand slack that still holds nominal cards,
+ * and only then the felt. Floors are CSS px for the seat badge and the
+ * two-line continue control — not a device-specific size.
+ */
+export const PROVISIONAL_PORTRAIT_HUD_FIT = {
+  southFloorPx: 52,
+  actionFloorPx: 56
+} as const;
+
+/**
+ * Sueca V3 may grow the locked HUD when measured content is taller.
+ * The extra height comes from the air under the north seat, then the air
+ * above the south seat. Hand and trick rectangles keep their size.
+ * Floors are CSS px, not a device size.
+ */
+export const PROVISIONAL_SUECA_V3_HUD_FIT = {
+  northToTrickFloorPx: 24,
+  trickToSouthFloorPx: 12
+} as const;
+
+/**
  * PROVISIONAL — landscape vertical bands as fractions of scene height.
  * Sum must equal 1. HUD enlarged for Step 3A React hudRect fit
  * (felt/south/action redistributed; hand unchanged).

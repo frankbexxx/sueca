@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accepted reservations, which do not block F2 or an experimental APK: external evidence writes, to be separated from regression later; Card Intelligence checked with simulated storage adapters; the extra test's origin not identified with certainty; visual pause validation accepted; an individual card freeze shown technically and not watched manually by the author.
 - Informal continuous validation: an external player receives experimental APKs when relevant product changes exist. This is not a formal beta tester, not a beta programme and not publication. Participation is spontaneous, with no calendar, duties or assigned test plans. Feedback is not a roadmap gate.
 
+### EXP01-ANDROID portrait HUD (2026-12-13)
+- On the OPPO Reno13 5G the portrait HUD clipped King Synthetic scores. The measured useful area is 360×707 dp, expected DPR 3, font scale 1.15. The HUD band now follows measured content, including Sueca V3, without device coordinates.
+- The author accepted that geometry in the browser at 360×707, DPR 3: Sueca PASS; Hearts and Spades PASS with F4 reservations; King normal negatives, King normal Festa and King Synthetic PASS. Physical validation of the correction is still pending. Experimental APK 02 is not validated and was not built.
+- Sueca at 320×640 stays unsupported. V3 already rejected that viewport on minimums, with or without the HUD fit.
+- King Synthetic logged repeated React keys (`hearts_Q_…`, `hearts_J_…`). The same card is stored once per simultaneous penalty: the Queen of Hearts for hearts and queens, the Jack of Hearts for hearts and men, the King of Hearts for hearts, men and the King. Scoring uses the counts, not the list length. The regulatory negative total stays −1300. Each mosaic entry now has a stable key naming that penalty. The engine is unchanged.
+- F4 reservations from this pass stay unimplemented: Hearts pass panel over the local player, Spades bidding over cards and names, and King abbreviations, panel spacing and the score sheet.
+- Regression for this step: 291 files, 2266 tests, TypeScript and the production build clean. No APK.
+
 ### Trick continue placement
 - Place the shared trick-end Continue and auto-pause bar in the canonical `actionStatusRect`.
 - Author accepted the correction on Sueca, Hearts, Spades and King, Phaser renderer.

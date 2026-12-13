@@ -12,7 +12,10 @@ import {
 } from '../../models/games/king/kingContracts';
 import { isKingSyntheticSession, isKingPtEnginePreset } from '../../models/games/king/kingSyntheticMode';
 import { buildKingHudFestaPlayLines } from '../../models/games/king/kingFestaSetupSummary';
-import { shouldShowKingPenaltyCards } from '../../models/games/king/kingHudPenaltyDisplay';
+import {
+  kingPenaltyCardKeys,
+  shouldShowKingPenaltyCards
+} from '../../models/games/king/kingHudPenaltyDisplay';
 import {
   formatKingHudTotalLabel,
   formatSignedScore,
@@ -211,18 +214,22 @@ export const UnifiedGameStatusPanel: React.FC<UnifiedGameStatusPanelProps> = ({
                     </div>
                     {showPenaltyCards && penaltyCardsByPlayer[index]?.length > 0 && (
                       <div className="game-status-panel__penalty-cards">
-                        {penaltyCardsByPlayer[index].map((card) => {
-                          const src = penaltyCardImage(card);
-                          if (!src) return null;
-                          return (
-                            <PenaltyCardMini
-                              key={card.id}
-                              card={card}
-                              src={src}
-                              locale={locale}
-                            />
-                          );
-                        })}
+                        {kingPenaltyCardKeys(penaltyCardsByPlayer[index]).map(
+                          (penaltyKey, cardIndex) => {
+                            const card = penaltyCardsByPlayer[index][cardIndex];
+                            const src = penaltyCardImage(card);
+                            if (!src) return null;
+                            return (
+                              <PenaltyCardMini
+                                key={penaltyKey}
+                                penaltyKey={penaltyKey}
+                                card={card}
+                                src={src}
+                                locale={locale}
+                              />
+                            );
+                          }
+                        )}
                       </div>
                     )}                  </div>
                 );

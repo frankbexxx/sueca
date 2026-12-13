@@ -665,7 +665,7 @@ describe('calculateSceneGeometry', () => {
     it('calculator signature accepts ViewportGeometryInput + optional layoutProfile', () => {
       const source = readFileSync(join(sceneDir, 'calculateSceneGeometry.ts'), 'utf8');
       expect(source).toMatch(
-        /export function calculateSceneGeometry\(\s*input: ViewportGeometryInput,\s*layoutProfile: GeometryLayoutProfile = 'default'\s*\)/
+        /export function calculateSceneGeometry\(\s*input: ViewportGeometryInput,\s*layoutProfile: GeometryLayoutProfile = 'default',\s*options\?: SceneGeometryFitOptions\s*\)/
       );
       // Still must not import gameVariant / engine modules.
       expect(source).not.toMatch(/from\s+['"][^'"]*gameVariant[^'"]*['"]/);

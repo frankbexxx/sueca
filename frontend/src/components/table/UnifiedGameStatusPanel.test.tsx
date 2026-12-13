@@ -66,6 +66,66 @@ describe('UnifiedGameStatusPanel King negatives', () => {
     expect(rows[0].querySelectorAll('.game-status-panel__penalty-card')).toHaveLength(0);
     expect(container.textContent).toMatch(/P2:\s*-160/);
   });
+
+  it('shows each simultaneous synthetic penalty without a repeated React key', () => {
+    const game = new KingPtGame();
+    game.initialize(['P1', 'P2', 'P3', 'P4'], {
+      localPlayerIndex: 0,
+      rulesPresetId: 'king-pt-synthetic'
+    });
+    game.confirmKohReveal();
+    game.enableSyntheticCombinedRound();
+    const internal = game as unknown as {
+      state: GameState & { waitingForTrickEnd?: boolean; nextTrickLeader?: number };
+    };
+    const trick = [
+      { id: 'hearts_Q_live', rank: 'Q' as const, suit: 'hearts' as const },
+      { id: 'hearts_J_live', rank: 'J' as const, suit: 'hearts' as const },
+      { id: 'hearts_K_live', rank: 'K' as const, suit: 'hearts' as const },
+      { id: 'clubs_2_live', rank: '2' as const, suit: 'clubs' as const }
+    ];
+    internal.state.waitingForTrickEnd = true;
+    internal.state.nextTrickLeader = 0;
+    internal.state.currentTrick = trick;
+    const before = getKingPtState(internal.state).playerScores[0];
+    game.finishTrick(internal.state);
+    const after = getKingPtState(game.getCurrentState());
+    const taken = after.roundBreakdown.penaltyCardsTaken[0];
+    expect(taken.filter((card) => card.id === 'hearts_Q_live')).toHaveLength(2);
+    expect(taken.filter((card) => card.id === 'hearts_J_live')).toHaveLength(2);
+    expect(taken.filter((card) => card.id === 'hearts_K_live')).toHaveLength(3);
+    expect(after.playerScores[0]).toBe(before - (20 + 20 * 3 + 50 + 30 * 2 + 160));
+
+    const warnings: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      warnings.push(args.map((part) => String(part)).join(' '));
+    };
+    try {
+      act(() => {
+        ReactDOM.render(
+          <UnifiedGameStatusPanel
+            gameState={game.getCurrentState()}
+            variant="king"
+            rulesPresetId="king-pt-synthetic"
+            trickLabel="Vaza 2/13"
+          />,
+          container
+        );
+      });
+    } finally {
+      console.error = originalError;
+    }
+
+    const nodes = [...container.querySelectorAll<HTMLElement>('[data-penalty-key]')];
+    const keys = nodes.map((node) => node.getAttribute('data-penalty-key'));
+    expect(nodes).toHaveLength(taken.length);
+    expect(new Set(keys).size).toBe(taken.length);
+    expect(keys).toContain('hearts_Q_live#queens');
+    expect(keys).toContain('hearts_J_live#men');
+    expect(keys).toContain('hearts_K_live#king_hearts');
+    expect(warnings.some((line) => line.includes('same key'))).toBe(false);
+  });
 });
 
 describe('UnifiedGameStatusPanel King festa_play contract', () => {

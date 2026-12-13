@@ -6,6 +6,8 @@ export interface PenaltyCardMiniProps {
   card: Pick<Card, 'id' | 'rank' | 'suit'>;
   src: string;
   locale?: 'pt' | 'en';
+  /** Distinguishes the same card when it pays more than one penalty. */
+  penaltyKey?: string;
 }
 
 /**
@@ -15,7 +17,8 @@ export interface PenaltyCardMiniProps {
 export const PenaltyCardMini: React.FC<PenaltyCardMiniProps> = ({
   card,
   src,
-  locale = 'pt'
+  locale = 'pt',
+  penaltyKey
 }) => {
   const [previewing, setPreviewing] = useState(false);
 
@@ -46,6 +49,8 @@ export const PenaltyCardMini: React.FC<PenaltyCardMiniProps> = ({
         type="button"
         className="game-status-panel__penalty-card-btn"
         aria-label={formatPenaltyCardAriaLabel(card, locale)}
+        data-card-id={card.id}
+        data-penalty-key={penaltyKey ?? card.id}
         aria-pressed={previewing}
         onPointerDown={open}
         onPointerUp={close}
