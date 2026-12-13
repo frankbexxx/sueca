@@ -1,0 +1,128 @@
+import type { ModalityId } from './modality';
+
+export type LifecycleStatus = 'active' | 'completed' | 'abandoned';
+
+export interface MatchIdentity {
+  matchId: string;
+  modalityId: ModalityId;
+  schemaVersion: 1;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  lifecycleStatus: LifecycleStatus;
+  /** Highest revision ever committed for this match. Never decreases. */
+  highWaterRevision: number;
+}
+
+export interface PhaseTimer {
+  kind: 'hearts-pass-exchange' | 'trick-auto-continue';
+  remainingMs: number;
+}
+
+export interface PersistedConfig {
+  gameVariant: string;
+  rulesPresetId?: string;
+  playerNames?: string[];
+  aiDifficulty?: string;
+  playDirection?: string;
+  multiplayerEnabled?: boolean;
+}
+
+export interface ActiveSession {
+  modalityId: ModalityId;
+  matchId: string;
+  revision: number;
+  config: PersistedConfig;
+  state: unknown;
+  phaseTimer: PhaseTimer | null;
+  updatedAt: string;
+}
+
+export interface PinnedSession {
+  modalityId: ModalityId;
+  matchId: string;
+  pinnedRevision: number;
+  config: PersistedConfig;
+  state: unknown;
+  phaseTimer: PhaseTimer | null;
+  pinnedAt: string;
+}
+
+export interface CompletionRecord {
+  matchId: string;
+  modalityId: ModalityId;
+  completedAt: string;
+  revision: number;
+  resultKind: 'team' | 'individual';
+  winner: number | null;
+  tiedSeats?: number[];
+  localPlayerWon: boolean;
+  finalScores: { team1?: number; team2?: number; players?: number[] };
+  summary: string;
+}
+
+export interface AbandonRecord {
+  matchId: string;
+  modalityId: ModalityId;
+  abandonedAt: string;
+  revision: number;
+  reason: 'new-match' | 'explicit';
+}
+
+export interface ModalityCounters {
+  completed: number;
+  wins: number;
+  abandoned: number;
+}
+
+export interface LegacyBaseline {
+  gamesPlayed: number;
+  wins: number;
+  byVariant: Record<'sueca' | 'hearts' | 'spades' | 'king', { played: number; wins: number }>;
+}
+
+export interface StatisticsProjection {
+  id: 'projection';
+  schemaVersion: 1;
+  legacyBaseline: LegacyBaseline | null;
+  byModality: Record<ModalityId, ModalityCounters>;
+  sealedAt: string | null;
+}
+
+export type MigrationStatus = 'imported' | 'ambiguous' | 'conflict' | 'skipped-closed';
+
+export interface MigrationLedgerEntry {
+  sourceId: string;
+  sourceKey: 'active' | 'pin';
+  legacyVariant: string;
+  sourceSavedAt: number | null;
+  contentHash: string;
+  status: MigrationStatus;
+  reason?: string;
+  modalityId: ModalityId | null;
+  assignedMatchId: string | null;
+  /** Other legacy match kept beside an ambiguous pin. */
+  relatedMatchId?: string | null;
+  importedAt: string;
+}
+
+export interface IntegrityRecord {
+  id: 'integrity';
+  schemaVersion: 1;
+  databaseName: 'suecaoPersistence';
+  stores: readonly string[];
+}
+
+export interface WriterLock {
+  id: 'writer';
+  writerId: string;
+  /** Monotonic fencing token. A write must present the current value. */
+  epoch: number;
+  heartbeatAt: number;
+}
+
+export interface WriterClaim {
+  role: 'writer' | 'reader';
+  writerId: string;
+  epoch: number;
+}

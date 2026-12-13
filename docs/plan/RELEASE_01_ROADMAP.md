@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
+**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 em curso: F3.2 implementada, F3.2A endurecida, por ligar ao jogo. F3.3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -13,7 +13,7 @@ A sequência anterior, em que F2 era geometria, F3 era IA e F4 era persistência
 | F0 | Preservação e baseline | Concluída |
 | F1 | Levantamento funcional dos quatro jogos | Concluída, com reservas. Não é aceitação de produto. |
 | F2 | Fundação funcional | Concluída com reservas aceites, em 2026-12-12. F2.7-R6: PASS WITH RESERVATIONS. Baseline pronta. APK experimental pronta. |
-| F3 | Persistência e integridade | Aprovada. Não iniciada. |
+| F3 | Persistência e integridade | Em curso. F3.2, fundação e migração, implementada. F3.2A endurece o escritor, os Pins legados e as falhas de armazenamento. Ainda não está ligada ao gameplay. F3.3 não iniciada. |
 | F4 | Geometria, UX e apresentação | Aprovada. Não iniciada. |
 | F5 | Inteligência artificial | Aprovada. Não iniciada. |
 | F6 | Histórico, estatísticas e acabamento | Aprovada. Não iniciada. |
@@ -132,7 +132,11 @@ Gates: sair da aplicação a meio de uma vaza e reabrir o mesmo estado nos quatr
 
 Riscos: conviver dois caminhos de gravação; apagar a ranhura no fim antes de escrever o histórico.
 
-Decisões pendentes: nenhuma de regras. A compatibilidade das sessões já gravadas tem de ser escolhida na implementação, por escrito, antes de migrar.
+Decisões pendentes: nenhuma de regras. D06 escolhe a migração por cópia, por escrito, em [F3_PERSISTENCE_ARCHITECTURE.md](F3_PERSISTENCE_ARCHITECTURE.md).
+
+F3.2, 2026-12-13: D01–D16 estão aprovadas. A base `suecaoPersistence`, versão 1, implementa identidade permanente, seis modalidades, seis Pins, ledger de migração, escritor único e isolamento DEV. O caminho de gravação do jogo mantém-se. A migração não foi aplicada aos dados reais. F3.3 trata a gravação automática. F3.4 trata a retoma em pausa. F3.5 trata a conclusão durante a partida e a projecção apresentada fica para F6. A validação no browser de jogo e no Android está pendente.
+
+F3.2A, 2026-12-13: o `epoch` é o token de fence. Um escritor expirado ou substituído não grava, mesmo com a revisão certa. Um Pin legado só partilha a partida quando o estado guardado coincide. Uma associação ambígua preserva as duas origens e não conta duas vezes. Quota, abortamento e abertura recusada não mudam a revisão e não caem para memória. A identidade pseudónima fica registada fora desta release, em [../product/FUTURE_PSEUDONYMOUS_IDENTITY.md](../product/FUTURE_PSEUDONYMOUS_IDENTITY.md), sem implementação.
 
 ## F4 — Geometria, UX e apresentação
 

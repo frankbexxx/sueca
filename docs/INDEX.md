@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-09. Mapa de leitura. Não apaga nem move documentos existentes. A sequência F2–F7 foi actualizada nesta data; a resolução de 2026-12-07 mantém-se no fundo e muda de fase onde R1 o exige.
 
-Estado em 2026-12-13: F0 concluída, F1 concluída, F2 concluída com reservas aceites, F3 não iniciada. A APK experimental 02 está aceite para utilização informal. O registo está em [STATUS.md](STATUS.md) e [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
+Estado em 2026-12-13: F0 concluída, F1 concluída, F2 concluída com reservas aceites. F3 está em curso: a fundação F3.2 está implementada e F3.2A endurece concorrência, Pins legados e falhas de armazenamento. Ainda não está ligada ao jogo. F3.3 não está iniciada. A APK experimental 02 está aceite para utilização informal. O registo está em [STATUS.md](STATUS.md), [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) e [plan/F3_PERSISTENCE_ARCHITECTURE.md](plan/F3_PERSISTENCE_ARCHITECTURE.md).
 
 Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 
@@ -15,6 +15,8 @@ Começar pela documentação estratégica activa. As dez contradições revistas
 | [product/DEVELOPMENT_RULES.md](product/DEVELOPMENT_RULES.md) | Regras de desenvolvimento, RULE 01, RULE AI-01, RULE-AI-02 |
 | [../AGENTS.md](../AGENTS.md) | Regras persistentes dos agentes |
 | [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md) | Estrutura de fases da Release 01 |
+| [plan/F3_PERSISTENCE_ARCHITECTURE.md](plan/F3_PERSISTENCE_ARCHITECTURE.md) | Arquitectura de persistência F3, decisões D01–D16, esquema 1 |
+| [product/FUTURE_PSEUDONYMOUS_IDENTITY.md](product/FUTURE_PSEUDONYMOUS_IDENTITY.md) | Conceito futuro, fora da Release 01 Solo. Não é requisito desta release |
 | [STATUS.md](STATUS.md) | Estado actual do projecto |
 | [audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md](audits/2026-12-09_F1.5_ANALISE_INTEGRADA.md) | Fecho de F1: inventário, prioridades, arquitectura e decisões R1–R5 |
 | [reference/originals/](reference/originals/) | Seis originais preservados, sem alteração de nome nem de conteúdo |
