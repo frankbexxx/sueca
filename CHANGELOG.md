@@ -35,7 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sueca at 320×640 stays unsupported. V3 already rejected that viewport on minimums, with or without the HUD fit.
 - King Synthetic logged repeated React keys (`hearts_Q_…`, `hearts_J_…`). The same card is stored once per simultaneous penalty: the Queen of Hearts for hearts and queens, the Jack of Hearts for hearts and men, the King of Hearts for hearts, men and the King. Scoring uses the counts, not the list length. The regulatory negative total stays −1300. Each mosaic entry now has a stable key naming that penalty. The engine is unchanged.
 - F4 reservations from this pass stay unimplemented: Hearts pass panel over the local player, Spades bidding over cards and names, and King abbreviations, panel spacing and the score sheet.
-- Regression for this step: 291 files, 2266 tests, TypeScript and the production build clean. No APK.
+- Regression for this step: 291 files, 2266 tests, TypeScript and the production build clean. No APK in this step.
+
+### EXP02-ANDROID physical acceptance (2026-12-13)
+- The author accepts experimental APK 1.0-exp.2, versionCode 2, commit `591192d59c9ddbf41ec69af99d49f4be3f9c69d5`, for informal experimental use. This is not publication.
+- On the OPPO Reno13 5G (CPH2689, Android 16, 360×707 dp, font scale 1.15): update from APK 01 PASS, signature PASS, displayed name SUECÃO PASS, startup without crash PASS. The app was not uninstalled and its data was not cleared.
+- Author visual check: Sueca PASS; King normal negatives PASS; King Synthetic PASS; Hearts and Spades PASS with the existing F4 reservations. The original HUD clipping, the Começar button and the Sueca trump were fully visible. No new blocking regression was seen in this smoke test.
+- The check is not exhaustive. Offline behaviour and opening or closing the King score table were not expressly confirmed on this APK. F3–F7 reservations remain. F3 is not started.
+- The author authorizes making this APK available to the informal external player. Delivery is not recorded. That player joins spontaneously, receives a new APK when the product has a relevant change, and the feedback is not a roadmap gate.
 
 ### Trick continue placement
 - Place the shared trick-end Continue and auto-pause bar in the canonical `actionStatusRect`.

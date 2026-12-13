@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-09. Mapa de leitura. Não apaga nem move documentos existentes. A sequência F2–F7 foi actualizada nesta data; a resolução de 2026-12-07 mantém-se no fundo e muda de fase onde R1 o exige.
 
-Estado em 2026-12-13: F0 concluída, F1 concluída, F2 concluída com reservas aceites, F3 não iniciada. A geometria portrait aceite para a APK experimental está registada em [STATUS.md](STATUS.md). A validação física dessa correcção continua pendente. O registo está em [STATUS.md](STATUS.md) e [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
+Estado em 2026-12-13: F0 concluída, F1 concluída, F2 concluída com reservas aceites, F3 não iniciada. A APK experimental 02 está aceite para utilização informal. O registo está em [STATUS.md](STATUS.md) e [plan/RELEASE_01_ROADMAP.md](plan/RELEASE_01_ROADMAP.md).
 
 Começar pela documentação estratégica activa. As dez contradições revistas em F0.4B ficam resolvidas abaixo. O que ainda depende de código ou de prova continua marcado como implementação futura ou validação pendente.
 

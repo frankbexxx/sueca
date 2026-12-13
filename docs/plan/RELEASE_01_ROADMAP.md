@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 não está validada.
+**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -112,7 +112,9 @@ Reservas aceites, sem bloqueio da F2 nem da APK experimental: escrita externa de
 
 Validação contínua informal: um jogador externo recebe APKs experimentais quando houver alterações relevantes. Não é beta tester formal. A participação é espontânea, sem calendário, obrigações ou planos de testes. O feedback não é gate do roadmap. Não é publicação.
 
-EXP01-ANDROID, 2026-12-13: o HUD portrait cortava no OPPO (360×707 dp, DPR 3, escala de texto 1.15). A altura do HUD passa a seguir o conteúdo, também na V3 da Sueca. O autor aceitou essa geometria no browser para a APK experimental: Sueca, King normal e King Sintético PASS; Hearts e Spades PASS com reservas F4. A prova no aparelho continua pendente. A APK 02 não foi gerada. Sueca em 320×640 permanece sem mesa. As chaves repetidas do mosaico sintético eram a mesma carta em penalizações simultâneas; a lista e a pontuação (−1300) mantêm-se. F3 e F4 não começam. As reservas F4 desta validação ficam para a fase de apresentação: passagem do Hearts, licitação do Spades, e abreviaturas, painéis e folha do King.
+EXP01-ANDROID, 2026-12-13: o HUD portrait cortava no OPPO (360×707 dp, DPR 3, escala de texto 1.15). A altura do HUD passa a seguir o conteúdo, também na V3 da Sueca. O autor aceitou essa geometria no browser para a APK experimental: Sueca, King normal e King Sintético PASS; Hearts e Spades PASS com reservas F4. Nessa etapa a prova no aparelho ainda estava pendente e a APK 02 ainda não tinha sido gerada. Sueca em 320×640 permanece sem mesa. As chaves repetidas do mosaico sintético eram a mesma carta em penalizações simultâneas; a lista e a pontuação (−1300) mantêm-se. F3 e F4 não começam. As reservas F4 desta validação ficam para a fase de apresentação: passagem do Hearts, licitação do Spades, e abreviaturas, painéis e folha do King.
+
+EXP02-ANDROID, 2026-12-13: o autor aceita a APK 1.0-exp.2, versionCode 2, commit `591192d59c9ddbf41ec69af99d49f4be3f9c69d5`, para utilização experimental informal. No OPPO Reno13 5G (CPH2689, Android 16, 360×707 dp, escala de texto 1.15) a actualização da APK 01, a assinatura, o nome SUECÃO e o arranque sem crash ficaram PASS. Não houve desinstalação nem limpeza de dados. Validação visual: Sueca PASS; King normal negativos PASS; King Sintético PASS; Hearts e Spades PASS com as reservas F4. Os defeitos originais do HUD, o botão Começar e o trunfo da Sueca ficaram visíveis. Não houve regressões bloqueantes neste smoke test. Não é validação exaustiva. O funcionamento offline e a abertura e o fecho da tabela do King não foram confirmados nesta APK. As reservas F3–F7 mantêm-se. F3 não está iniciada. O autor autoriza a disponibilização ao jogador externo informal. A entrega não está registada.
 
 ## F3 — Persistência e integridade
 
