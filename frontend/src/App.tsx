@@ -36,6 +36,8 @@ import { parseDevFinalParams } from './dev/finalValidationJump';
 import { parseDevKingFestaParams } from './dev/kingFestaJump';
 import { parseDevKingNegParams } from './dev/kingNegativeJump';
 import { parseDevKingSyntheticParams } from './dev/kingSyntheticJump';
+import type { IndexedResumeRequest } from './persistence/continueCatalog';
+import { presetForModality, variantForModality } from './persistence/modality';
 import './App.css';
 import './styles/app-shell.css';
 import './styles/shell-screens.css';
@@ -49,6 +51,7 @@ function App() {
   const stackLengthRef = useRef(stack.length);
   const [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   const [resumeSession, setResumeSession] = useState<SavedGameSession | null>(null);
+  const [indexedResume, setIndexedResume] = useState<IndexedResumeRequest | null>(null);
   const [activeTheme, setActiveTheme] = useState<ThemeId>(() => getActiveTheme());
 
   useEffect(() => {
@@ -110,6 +113,7 @@ function App() {
       const soloConfig = config.multiplayerEnabled ? config : stripMultiplayerFields(config);
       saveLastConfig(soloConfig);
     }
+    setIndexedResume(null);
     setGameConfig(config);
     setResumeSession(session ?? null);
     setScreen('game');
@@ -171,6 +175,18 @@ function App() {
     [startGame]
   );
 
+  const handleContinueMatch = useCallback((request: IndexedResumeRequest) => {
+    const variant = variantForModality(request.modalityId);
+    setResumeSession(null);
+    setIndexedResume(request);
+    setGameConfig({
+      ...buildSoloConfigForVariant(variant),
+      rulesPresetId: presetForModality(request.modalityId),
+      multiplayerEnabled: false
+    });
+    setScreen('game');
+  }, []);
+
   const handleContinue = useCallback(
     (variant: GameVariant, session?: SavedGameSession | null) => {
       const saved = session ?? loadGameSession(variant);
@@ -228,6 +244,7 @@ function App() {
         <GameBoard
           config={gameConfig}
           resumeSession={resumeSession}
+          indexedResume={indexedResume}
           onExit={exitGame}
           onRestartAsSolo={restartSoloGame}
         />
@@ -249,6 +266,7 @@ function App() {
           onThemeChange={handleThemeChange}
           onStartGame={startGame}
           onContinue={handleContinue}
+          onContinueMatch={handleContinueMatch}
         />
       </main>
       {!hideBottomNav && (

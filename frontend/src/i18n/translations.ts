@@ -291,6 +291,8 @@ export interface Translations {
     pinCopy: string;
     pinnedAt: (time: string) => string;
     unpin: string;
+    legacySession: string;
+    pinNotPlayable: string;
     hubContinueHint: (count: number) => string;
     hubPinnedHint: (count: number) => string;
     hubFinishedHint: (count: number) => string;
@@ -459,7 +461,31 @@ export interface Translations {
     pinGame: string;
     pinConfirm: string;
     pinnedToast: string;
+    pinFailed: string;
     more: string;
+    saveFailedTitle: string;
+    saveFailedQuota: string;
+    saveFailedAborted: string;
+    saveFailedUnavailable: string;
+    saveFailedConflict: string;
+    saveRetry: string;
+    writerLostTitle: string;
+    writerLostBody: string;
+    authorityLostAction: string;
+    recoveredTitle: string;
+    recoveredBody: string;
+    recoveredAction: string;
+    replaceSavedTitle: string;
+    replaceSavedBody: string;
+    ambiguousPinTitle: string;
+    ambiguousPinBody: string;
+    understood: string;
+    terminalHeldTitle: string;
+    terminalHeldBody: string;
+    invalidSnapshotTitle: string;
+    invalidSnapshotBody: string;
+    pinRestoreTitle: string;
+    pinRestoreBody: string;
   };
   
   // Game Menu
@@ -655,6 +681,8 @@ export const translations: Record<Language, Translations> = {
       pinCopy: 'Fixar partida',
       pinnedAt: (time) => `fixada ${time}`,
       unpin: 'Desfixar',
+      legacySession: 'Sessão anterior',
+      pinNotPlayable: 'Não jogável',
       hubContinueHint: (count) =>
         count === 0 ? 'Nenhuma partida guardada' : `${count} partida(s) guardada(s)`,
       hubPinnedHint: (count) =>
@@ -821,8 +849,33 @@ export const translations: Record<Language, Translations> = {
       newGameConfirm: 'Abandonar a partida actual e começar uma nova?',
       pinGame: 'Fixar',
       pinConfirm: 'Fixar esta partida no histórico?',
-      pinnedToast: 'Partida fixada.',
-      more: 'Mais'
+      pinnedToast: 'Partida fixada com sucesso.',
+      pinFailed: 'Não foi possível fixar a partida.',
+      more: 'Mais',
+      saveFailedTitle: 'Gravação interrompida',
+      saveFailedQuota: 'Não há espaço para gravar a partida. A última versão confirmada mantém-se.',
+      saveFailedAborted: 'A gravação foi interrompida. A última versão confirmada mantém-se.',
+      saveFailedUnavailable: 'O arquivo da partida não está disponível. A última versão confirmada mantém-se.',
+      saveFailedConflict: 'Esta gravação ficou desactualizada. A versão mais recente mantém-se.',
+      saveRetry: 'Tentar novamente',
+      writerLostTitle: 'Esta mesa parou de gravar',
+      writerLostBody:
+        'A partida está a ser gravada noutro lugar. Podes retomá-la aqui, com o estado mais recente.',
+      authorityLostAction: 'Retomar aqui',
+      recoveredTitle: 'Partida recuperada',
+      recoveredBody: 'Continua exactamente onde ficaste.',
+      recoveredAction: 'Retomar partida',
+      replaceSavedTitle: 'Partida já guardada',
+      replaceSavedBody: 'Já existe uma partida guardada nesta modalidade. Substituí-la exige confirmação.',
+      ambiguousPinTitle: 'Pin por resolver',
+      ambiguousPinBody: 'Este registo legado está preservado e não pode ser jogado enquanto a associação não estiver resolvida.',
+      understood: 'Entendido',
+      terminalHeldTitle: 'Partida terminada',
+      terminalHeldBody: 'O resultado ainda está guardado. Uma partida nova desta modalidade fica para a reconciliação.',
+      invalidSnapshotTitle: 'Gravação inválida',
+      invalidSnapshotBody: 'A gravação foi preservada e não pode ser retomada.',
+      pinRestoreTitle: 'Retomar o Pin?',
+      pinRestoreBody: 'A mesa volta a este Pin, com a mesma partida e uma revisão nova. Fica em pausa até Retomar.'
     },
     startMenu: {
       title: '🃏 Sueca',
@@ -1154,6 +1207,8 @@ export const translations: Record<Language, Translations> = {
       pinCopy: 'Pin game',
       pinnedAt: (time) => `pinned ${time}`,
       unpin: 'Unpin',
+      legacySession: 'Earlier session',
+      pinNotPlayable: 'Not playable',
       hubContinueHint: (count) =>
         count === 0 ? 'No saved games' : `${count} saved game(s)`,
       hubPinnedHint: (count) =>
@@ -1318,8 +1373,33 @@ export const translations: Record<Language, Translations> = {
       newGameConfirm: 'Abandon the current game and start a new one?',
       pinGame: 'Pin',
       pinConfirm: 'Pin this game to history?',
-      pinnedToast: 'Game pinned.',
-      more: 'More'
+      pinnedToast: 'Match pinned successfully.',
+      pinFailed: 'The match could not be pinned.',
+      more: 'More',
+      saveFailedTitle: 'Save interrupted',
+      saveFailedQuota: 'There is no room to save the match. The last confirmed version is kept.',
+      saveFailedAborted: 'The save was interrupted. The last confirmed version is kept.',
+      saveFailedUnavailable: 'The match store is unavailable. The last confirmed version is kept.',
+      saveFailedConflict: 'This save is out of date. The newer version is kept.',
+      saveRetry: 'Try again',
+      writerLostTitle: 'This table stopped saving',
+      writerLostBody:
+        'The match is being saved somewhere else. You can resume it here, from the latest version.',
+      authorityLostAction: 'Resume here',
+      recoveredTitle: 'Match recovered',
+      recoveredBody: 'You continue exactly where you left off.',
+      recoveredAction: 'Resume match',
+      replaceSavedTitle: 'A match is already saved',
+      replaceSavedBody: 'A saved match already exists for this mode. Replacing it needs confirmation.',
+      ambiguousPinTitle: 'Unresolved pin',
+      ambiguousPinBody: 'This legacy record is kept and cannot be played until its association is resolved.',
+      understood: 'OK',
+      terminalHeldTitle: 'Finished match',
+      terminalHeldBody: 'The result is still stored. A new match of this mode waits for result reconciliation.',
+      invalidSnapshotTitle: 'Invalid save',
+      invalidSnapshotBody: 'The save was kept and cannot be resumed.',
+      pinRestoreTitle: 'Resume this pin?',
+      pinRestoreBody: 'The table returns to this pin, with the same match and a new revision. It stays paused until you resume.'
     },
     startMenu: {
       title: '🃏 Sueca',

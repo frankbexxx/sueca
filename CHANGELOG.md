@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F3.3 / F3.4 closure (2026-12-14)
+- F3.3 autosaves a new solo match. F3.4 restores that match in a manual pause. F3.4A takes write authority on explicit resume. F3.4B keeps the recovery dialog exclusive of decision sheets. F3.4C writes the pin and confirms only after the transaction.
+- Author visual acceptance, Chromium, 360×707: 10/10. Sueca, Hearts, Spades normal, Spades Nil, King normal reveal and negatives, King Synthetic, six sessions together, cancelled replacement, pin restore and completed replacement. The abandoned match has no playable pin. The six modalities and four legacy sessions remain available.
+- This is a visual acceptance of behaviour. It does not certify statistics. Documented regression, not repeated in this closure: 299 files, 2353 PASS, 1 skipped, TypeScript PASS, build PASS, `git diff --check` PASS.
+- F3.5 and F3.6 are not started. Real-data migration and Android validation remain pending. Earlier reservations stay.
+- Added, without implementation: intermittent Phaser horizontal compression on Spades start; Spades panel too large; Blind Nil overlapping “Ver mão”; King Synthetic trick counter 9 then 8 then 10, with a correct score after settlement and an undetermined cause; simpler technical wording; presentation of saved sessions.
+
 ### F2 functional foundation (2026-12-11)
 - F2.1–F2.6 are implemented on `release/01-solo`. Technical validation is the frontend suite, TypeScript and the production build.
 - The author functionally accepted DEV scenes VF01–VF09. VF02 and VF03 were corrected and revalidated: King totals come from the engine and sum to 0.

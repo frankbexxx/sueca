@@ -73,26 +73,66 @@ export class PersistenceGateway {
     return this.backend.run('readonly', async (tx) => tx.get<IntegrityRecord>('meta', INTEGRITY_ID));
   }
 
-  async acquireWriter(): Promise<WriterClaim> {
-    const claim = await this.backend.run('readwrite', async (tx) => {
-      const now = this.now();
-      const lock = await tx.get<WriterLock>('meta', WRITER_ID);
-      const expired = Boolean(lock && now - lock.heartbeatAt > WRITER_STALE_MS);
-      if (lock && !expired && lock.writerId !== this.writerId) {
-        return { role: 'reader' as const, writerId: lock.writerId, epoch: lock.epoch };
-      }
-      const epoch = !lock ? 1 : lock.writerId === this.writerId && !expired ? lock.epoch : lock.epoch + 1;
-      const next: WriterLock = {
-        id: WRITER_ID,
-        writerId: this.writerId,
-        epoch,
-        heartbeatAt: now
-      };
-      await tx.put('meta', next as unknown as Record<string, unknown>);
-      return { role: 'writer' as const, writerId: this.writerId, epoch };
-    });
+  async acquireWriter(options?: { takeover?: boolean }): Promise<WriterClaim> {
+    const takeover = options?.takeover === true;
+    const claim = await this.backend.run('readwrite', async (tx) => this.claimWriter(tx, takeover));
     this.heldEpoch = claim.role === 'writer' ? claim.epoch : null;
     return claim;
+  }
+
+  /**
+   * Explicit resume. The epoch moves forward in the same transaction
+   * that reads the latest active snapshot, so a newer revision cannot
+   * be overwritten by the snapshot this instance already held.
+   */
+  async takeOverActive(modalityId: ModalityId): Promise<ActiveSession | undefined> {
+    const result = await this.backend.run('readwrite', async (tx) => {
+      const claim = await this.claimWriter(tx, true);
+      const session = await tx.get<ActiveSession>('activeSessions', modalityId);
+      return { claim, session };
+    });
+    this.heldEpoch = result.claim.epoch;
+    return result.session;
+  }
+
+  /**
+   * Keeps the current fence fresh. A lost epoch is reported and not taken back.
+   */
+  async renewLease(): Promise<'held' | 'lost'> {
+    if (this.heldEpoch == null) return 'lost';
+    const status = await this.backend.run('readwrite', async (tx) => {
+      const lock = await tx.get<WriterLock>('meta', WRITER_ID);
+      if (!lock || lock.writerId !== this.writerId || lock.epoch !== this.heldEpoch) {
+        return 'lost' as const;
+      }
+      const refreshed: WriterLock = { ...lock, heartbeatAt: this.now() };
+      await tx.put('meta', refreshed as unknown as Record<string, unknown>);
+      return 'held' as const;
+    });
+    if (status === 'lost') this.heldEpoch = null;
+    return status;
+  }
+
+  private async claimWriter(tx: StoreTx, takeover: boolean): Promise<WriterClaim> {
+    const now = this.now();
+    const lock = await tx.get<WriterLock>('meta', WRITER_ID);
+    const expired = Boolean(lock && now - lock.heartbeatAt > WRITER_STALE_MS);
+    const same =
+      Boolean(lock) &&
+      lock!.writerId === this.writerId &&
+      lock!.epoch === this.heldEpoch;
+    if (lock && !same && !expired && !takeover) {
+      return { role: 'reader', writerId: lock.writerId, epoch: lock.epoch };
+    }
+    const epoch = !lock ? 1 : same ? lock.epoch : lock.epoch + 1;
+    const next: WriterLock = {
+      id: WRITER_ID,
+      writerId: this.writerId,
+      epoch,
+      heartbeatAt: now
+    };
+    await tx.put('meta', next as unknown as Record<string, unknown>);
+    return { role: 'writer', writerId: this.writerId, epoch };
   }
 
   async releaseWriter(): Promise<void> {
@@ -311,6 +351,40 @@ export class PersistenceGateway {
     );
   }
 
+  listMigrationLedger(): Promise<MigrationLedgerEntry[]> {
+    return this.backend.run('readonly', (tx) => tx.getAll<MigrationLedgerEntry>('migrationLedger'));
+  }
+
+  /**
+   * Releases a finished snapshot so a confirmed new match can take the slot.
+   * Does not write a completion, an abandon, or a statistic. The history
+   * written by the current result path remains the only result record.
+   */
+  vacateTerminalSlot(modalityId: ModalityId): Promise<boolean> {
+    return this.backend.run('readwrite', async (tx) => {
+      await this.requireWriter(tx);
+      const session = await tx.get<ActiveSession>('activeSessions', modalityId);
+      if (!session) return false;
+      const state = session.state;
+      const terminal =
+        Boolean(state) &&
+        typeof state === 'object' &&
+        (state as { isGameOver?: unknown }).isGameOver === true;
+      if (!terminal) return false;
+      const match = await tx.get<MatchIdentity>('matches', session.matchId);
+      if (!match || match.lifecycleStatus !== 'active') return false;
+      await this.assertCountable(tx, session.matchId);
+      const updated: MatchIdentity = {
+        ...match,
+        lifecycleStatus: 'completed',
+        updatedAt: new Date(this.now()).toISOString()
+      };
+      await tx.delete('activeSessions', modalityId);
+      await tx.put('matches', updated as unknown as Record<string, unknown>);
+      return true;
+    });
+  }
+
   migrate(bundle: LegacyBundle): Promise<MigrationReport> {
     return this.backend.run('readwrite', async (tx) => {
       await this.requireWriter(tx);
@@ -324,9 +398,6 @@ export class PersistenceGateway {
     if (!lock || lock.writerId !== this.writerId || lock.epoch !== this.heldEpoch) {
       this.heldEpoch = null;
       throw new StaleWriterError('writer fence is no longer current');
-    }
-    if (this.now() - lock.heartbeatAt > WRITER_STALE_MS) {
-      throw new StaleWriterError('writer control has expired');
     }
     const refreshed: WriterLock = { ...lock, heartbeatAt: this.now() };
     await tx.put('meta', refreshed as unknown as Record<string, unknown>);

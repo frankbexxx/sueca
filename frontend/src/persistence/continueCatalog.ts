@@ -1,0 +1,135 @@
+import type { PersistenceGateway } from './gateway';
+import { openIndexedDbPersistence } from './index';
+import { MODALITY_IDS, type ModalityId } from './modality';
+import { indexedDbPresent } from './soloSessionAuthority';
+import { classifyPersistedSession, snapshotIsTerminal, type SessionClass } from './terminalClass';
+import type { LifecycleStatus } from './types';
+
+export interface IndexedResumeRequest {
+  modalityId: ModalityId;
+  pin: boolean;
+}
+
+export interface CatalogEntry {
+  source: 'indexeddb';
+  kind: 'active' | 'pin';
+  playable: boolean;
+  blocked?: 'terminal' | 'abandoned' | 'ambiguous' | 'invalid';
+  sessionClass: SessionClass;
+  modalityId: ModalityId;
+  matchId: string;
+  updatedAt: number;
+}
+
+export interface IndexedContinueCatalog {
+  active: CatalogEntry[];
+  pins: CatalogEntry[];
+  openError: boolean;
+}
+
+function updatedAtMs(value: string | undefined): number {
+  const parsed = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function entryFor(input: {
+  kind: 'active' | 'pin';
+  modalityId: ModalityId;
+  matchId: string;
+  updatedAt: string;
+  lifecycleStatus: LifecycleStatus;
+  state: unknown;
+  schemaOk: boolean;
+  ambiguous: boolean;
+}): CatalogEntry {
+  const terminal = snapshotIsTerminal(input.state);
+  const sessionClass = classifyPersistedSession({
+    lifecycleStatus: input.lifecycleStatus,
+    isGameOver: terminal,
+    legacyResultEvidenced: false
+  });
+  let blocked: CatalogEntry['blocked'];
+  if (!input.schemaOk || !Array.isArray((input.state as { players?: unknown } | null)?.players)) {
+    blocked = 'invalid';
+  } else if (input.ambiguous) {
+    blocked = 'ambiguous';
+  } else if (sessionClass === 'D') {
+    blocked = 'abandoned';
+  } else if (sessionClass === 'B' || sessionClass === 'C') {
+    blocked = 'terminal';
+  }
+  return {
+    source: 'indexeddb',
+    kind: input.kind,
+    playable: blocked == null && sessionClass === 'A',
+    blocked,
+    sessionClass,
+    modalityId: input.modalityId,
+    matchId: input.matchId,
+    updatedAt: updatedAtMs(input.updatedAt)
+  };
+}
+
+export async function indexedContinueFromGateway(
+  gateway: PersistenceGateway
+): Promise<IndexedContinueCatalog> {
+  const ledger = await gateway.listMigrationLedger();
+  const ambiguous = new Set(
+    ledger
+      .filter((row) => row.reason === 'pin-association-ambiguous')
+      .map((row) => row.assignedMatchId)
+  );
+  const active: CatalogEntry[] = [];
+  const pins: CatalogEntry[] = [];
+  for (const modalityId of MODALITY_IDS) {
+    const session = await gateway.readActive(modalityId);
+    if (session) {
+      const match = await gateway.readMatch(session.matchId);
+      active.push(
+        entryFor({
+          kind: 'active',
+          modalityId,
+          matchId: session.matchId,
+          updatedAt: session.updatedAt,
+          lifecycleStatus: match?.lifecycleStatus ?? 'active',
+          state: session.state,
+          schemaOk: match?.schemaVersion === 1 && match.modalityId === modalityId,
+          ambiguous: ambiguous.has(session.matchId)
+        })
+      );
+    }
+    const pin = await gateway.readPin(modalityId);
+    if (!pin) continue;
+    const match = await gateway.readMatch(pin.matchId);
+    pins.push(
+      entryFor({
+        kind: 'pin',
+        modalityId,
+        matchId: pin.matchId,
+        updatedAt: pin.pinnedAt,
+        lifecycleStatus: match?.lifecycleStatus ?? 'active',
+        state: pin.state,
+        schemaOk: match?.schemaVersion === 1 && match.modalityId === modalityId,
+        ambiguous: ambiguous.has(pin.matchId)
+      })
+    );
+  }
+  return { active, pins, openError: false };
+}
+
+export async function listIndexedContinue(): Promise<IndexedContinueCatalog> {
+  if (!indexedDbPresent()) return { active: [], pins: [], openError: false };
+  let gateway: PersistenceGateway;
+  try {
+    gateway = await openIndexedDbPersistence();
+  } catch {
+    return { active: [], pins: [], openError: true };
+  }
+  try {
+    return await indexedContinueFromGateway(gateway);
+  } catch {
+    return { active: [], pins: [], openError: true };
+  } finally {
+    gateway.backend.close();
+  }
+}

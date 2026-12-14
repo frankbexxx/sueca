@@ -299,7 +299,7 @@ describe('F2.7-R3 DEV fixture isolation', () => {
       setSearch('?devFinal=vf05');
       await mountApp(container);
       await click('[data-testid="in-game-pin"]');
-      await click('[data-testid="confirm-dialog-confirm"]');
+      expect(container.querySelector('[data-testid="pin-notice"]')).toBeNull();
       expect(changedKeys(baseline)).toEqual([]);
       await click('[data-testid="in-game-more"]');
       await click('[data-testid="in-game-new-game"]');

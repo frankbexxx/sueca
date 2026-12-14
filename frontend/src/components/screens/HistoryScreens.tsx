@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../../i18n/useLanguage';
 import { getAvailableGames } from '../../constants/gameMetadata';
 import { GameVariant } from '../../types/game';
@@ -15,6 +15,13 @@ import {
   unpinGameSession
 } from '../../services/gameHistoryStorage';
 import { loadRecentFinishedFromHistory } from '../../services/matchHistoryStorage';
+import { getPreset } from '../../constants/rulesPresets';
+import {
+  listIndexedContinue,
+  type CatalogEntry,
+  type IndexedResumeRequest
+} from '../../persistence/continueCatalog';
+import { presetForModality } from '../../persistence/modality';
 import { ShellHeader } from '../navigation/ShellHeader';
 import { ShellHubList } from '../navigation/ShellHubList';
 import './HistoryScreen.css';
@@ -32,8 +39,22 @@ export const HistoryHubScreen: React.FC<HistoryHubScreenProps> = ({
   onOpenSection
 }) => {
   const { t } = useLanguage();
-  const continueCount = Object.keys(loadAllGameSessions()).length;
-  const pinnedCount = Object.keys(loadPinnedSessions()).length;
+  const [indexedCounts, setIndexedCounts] = useState({ continue: 0, pinned: 0 });
+  useEffect(() => {
+    let live = true;
+    void listIndexedContinue().then((catalog) => {
+      if (!live) return;
+      setIndexedCounts({
+        continue: catalog.active.filter((row) => row.playable).length,
+        pinned: catalog.pins.length
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const continueCount = Object.keys(loadAllGameSessions()).length + indexedCounts.continue;
+  const pinnedCount = Object.keys(loadPinnedSessions()).length + indexedCounts.pinned;
   const finishedCount = loadRecentFinishedFromHistory().length;
 
   return (
@@ -75,13 +96,15 @@ interface HistoryListScreenProps {
   showBack: boolean;
   onBack: () => void;
   onContinue: (variant: GameVariant, session?: SavedGameSession | null) => void;
+  onContinueMatch: (request: IndexedResumeRequest) => void;
 }
 
 export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
   section,
   showBack,
   onBack,
-  onContinue
+  onContinue,
+  onContinueMatch
 }) => {
   const { t, language } = useLanguage();
   const [, tick] = useState(0);
@@ -107,6 +130,24 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
         .filter((row) => row.session),
     [pinnedSessions, games]
   );
+  const [indexedActive, setIndexedActive] = useState<CatalogEntry[]>([]);
+  const [indexedPins, setIndexedPins] = useState<CatalogEntry[]>([]);
+  useEffect(() => {
+    let live = true;
+    void listIndexedContinue().then((catalog) => {
+      if (!live) return;
+      setIndexedActive(catalog.active);
+      setIndexedPins(catalog.pins);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+  const playableIndexed = indexedActive.filter((row) => row.playable);
+  const modalityLabel = (entry: CatalogEntry) => {
+    const preset = getPreset(presetForModality(entry.modalityId));
+    return language === 'pt' ? preset.namePt : preset.name;
+  };
 
   const handlePinFromContinue = (variant: GameVariant) => {
     const session = loadGameSession(variant);
@@ -128,15 +169,35 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
 
       {section === 'continue' && (
         <section className="shell-panel">
-          {continueRows.length === 0 ? (
+          {continueRows.length === 0 && playableIndexed.length === 0 ? (
             <p className="shell-empty">{t.historyScreen.emptyContinue}</p>
           ) : (
             <ul className="shell-list">
+              {playableIndexed.map((row) => (
+                <li key={`idb-${row.modalityId}`} className="history-row">
+                  <div>
+                    <strong>{modalityLabel(row)}</strong>
+                  </div>
+                  <div className="history-row-actions">
+                    <button
+                      type="button"
+                      className="sueca-btn sueca-btn--secondary sueca-btn--compact"
+                      data-continue-source="indexeddb"
+                      data-modality={row.modalityId}
+                      onClick={() => onContinueMatch({ modalityId: row.modalityId, pin: false })}
+                    >
+                      {t.dashboard.continueShort}
+                    </button>
+                  </div>
+                </li>
+              ))}
               {continueRows.map(({ game, session }) => (
                 <li key={game.variant} className="history-row">
                   <div>
                     <strong>{game.name}</strong>
                     <div className="shell-list-row-meta">
+                      {t.historyScreen.legacySession}
+                      {' · '}
                       {t.dashboard.savedAgo(formatRelativeTime(session!.savedAt, language))}
                     </div>
                   </div>
@@ -166,10 +227,33 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
 
       {section === 'pinned' && (
         <section className="shell-panel">
-          {pinnedRows.length === 0 ? (
+          {pinnedRows.length === 0 && indexedPins.length === 0 ? (
             <p className="shell-empty">{t.historyScreen.emptyPinned}</p>
           ) : (
             <ul className="shell-list">
+              {indexedPins.map((row) => (
+                <li key={`pin-${row.modalityId}`} className="history-row">
+                  <div>
+                    <strong>{modalityLabel(row)}</strong>
+                    {!row.playable && (
+                      <div className="shell-list-row-meta">{t.historyScreen.pinNotPlayable}</div>
+                    )}
+                  </div>
+                  {row.playable && (
+                    <div className="history-row-actions">
+                      <button
+                        type="button"
+                        className="sueca-btn sueca-btn--secondary sueca-btn--compact"
+                        data-continue-source="indexeddb-pin"
+                        data-modality={row.modalityId}
+                        onClick={() => onContinueMatch({ modalityId: row.modalityId, pin: true })}
+                      >
+                        {t.dashboard.continueShort}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
               {pinnedRows.map(({ game, session }) => (
                 <li key={game.variant} className="history-row">
                   <div>

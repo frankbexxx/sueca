@@ -177,10 +177,23 @@ import {
   SavedGameSession,
   stripMultiplayerFields
 } from '../services/gameSessionStorage';
+import {
+  classifyPersistenceFailure,
+  createSoloCoordinator,
+  type MatchPersistenceCoordinator,
+  type PersistenceFailureKind
+} from '../persistence/matchCoordinator';
+import { bindSoloLifecycle } from '../persistence/soloLifecycle';
+import { indexedDbPresent, soloSessionAuthority } from '../persistence/soloSessionAuthority';
+import type { IndexedResumeRequest } from '../persistence/continueCatalog';
+import { armPhaseTimer } from '../persistence/phaseTimer';
+import { modalOwnsInteraction, pinNoticeFor } from '../persistence/recoveryExclusivity';
+import { RecoveredMatchNotice } from './RecoveredMatchNotice';
 
 export interface GameBoardProps {
   config: GameConfig;
   resumeSession?: SavedGameSession | null;
+  indexedResume?: IndexedResumeRequest | null;
   onExit: () => void;
   onRestartAsSolo?: (variant: import('../types/game').GameVariant) => void;
 }
@@ -198,6 +211,7 @@ const SuecaPhaserRenderer = React.lazy(() =>
 export const GameBoard: React.FC<GameBoardProps> = ({
   config,
   resumeSession,
+  indexedResume = null,
   onExit,
   onRestartAsSolo
 }) => {
@@ -313,8 +327,27 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const selectionHandRef = useRef<string | null>(null);
   /** DEV query fixtures never write sessions, history, stats, or preferences. */
   const devIsolatedRef = useRef(false);
+  const coordinatorRef = useRef<MatchPersistenceCoordinator | null>(null);
+  const indexedDbAuthorityRef = useRef(false);
+  const replaceConfirmedRef = useRef(false);
+  const persistenceHoldRef = useRef<PersistenceFailureKind | null>(null);
+  const persistenceHandoffRef = useRef<Promise<void>>(Promise.resolve());
+  const awaitingManualResumeRef = useRef(false);
+  const handleLeaveScreenRef = useRef<() => void>(() => undefined);
+  const [persistenceHold, setPersistenceHold] = useState<PersistenceFailureKind | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState(false);
+  const [persistenceActive, setPersistenceActive] = useState(false);
+  const [replacePrompt, setReplacePrompt] = useState(false);
+  const [ambiguousBlocked, setAmbiguousBlocked] = useState(false);
+  const [terminalHeld, setTerminalHeld] = useState(false);
+  const [invalidSnapshot, setInvalidSnapshot] = useState(false);
+  const [persistenceBootKey, setPersistenceBootKey] = useState(0);
   const [phaserInitFailed, setPhaserInitFailed] = useState(false);
-  const [pinConfirmOpen, setPinConfirmOpen] = useState(false);
+  const [pinNotice, setPinNotice] = useState<'success' | 'failure' | null>(null);
+  const pinNoticeTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (pinNoticeTimerRef.current != null) window.clearTimeout(pinNoticeTimerRef.current);
+  }, []);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const {
@@ -593,6 +626,82 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         }
 
         const adapter = GameFactory.getAdapter(config.gameVariant);
+        if (indexedResume && !freshStartRef.current && !isMultiplayerActive) {
+          await persistenceHandoffRef.current;
+          if (cancelled) return;
+          let coordinator: MatchPersistenceCoordinator;
+          try {
+            coordinator = await createSoloCoordinator(false);
+          } catch (error) {
+            const kind = classifyPersistenceFailure(error);
+            persistenceHoldRef.current = kind;
+            setPersistenceHold(kind);
+            return;
+          }
+          if (cancelled) {
+            await coordinator.dispose();
+            return;
+          }
+          coordinatorRef.current = coordinator;
+          coordinator.setListener((kind) => {
+            if (cancelled) return;
+            persistenceHoldRef.current = kind;
+            setPersistenceHold(kind);
+          });
+          const decision = indexedResume.pin
+            ? await coordinator.resumePin(indexedResume.modalityId, replaceConfirmedRef.current)
+            : await coordinator.resumeActive(indexedResume.modalityId);
+          replaceConfirmedRef.current = false;
+          if (cancelled) return;
+          if (decision.status === 'needs-confirmation') {
+            setReplacePrompt(true);
+            return;
+          }
+          if (decision.status === 'ambiguous') {
+            setAmbiguousBlocked(true);
+            return;
+          }
+          if (decision.status === 'terminal' || decision.status === 'abandoned') {
+            setTerminalHeld(true);
+            return;
+          }
+          if (
+            decision.status === 'invalid' ||
+            decision.status === 'missing' ||
+            decision.status === 'failed'
+          ) {
+            if (decision.status === 'failed') {
+              persistenceHoldRef.current = decision.kind;
+              setPersistenceHold(decision.kind);
+            } else {
+              setInvalidSnapshot(true);
+            }
+            return;
+          }
+          if (decision.status === 'writer-lost') {
+            persistenceHoldRef.current = 'writer-lost';
+            setPersistenceHold('writer-lost');
+            return;
+          }
+          const restored = adapter.restoreState(
+            normalizeGameState(decision.state as GameState)
+          );
+          adapter.pauseGame(restored);
+          awaitingManualResumeRef.current = true;
+          pauseStartedAtRef.current = Date.now();
+          devIsolatedRef.current = false;
+          indexedDbAuthorityRef.current = true;
+          setGameAdapter(adapter);
+          gameAdapterRef.current = adapter;
+          setPersistenceActive(true);
+          coordinator.keepAlive();
+          freshStartRef.current = false;
+          setRecoveryNotice(true);
+          setGameState(adapter.getCurrentState());
+          setGameStarted(true);
+          setWaitingForHost(false);
+          return;
+        }
         let initialState: GameState;
         let isolated = false;
         const shouldResume =
@@ -716,6 +825,87 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         if (isJoiner && remoteState) {
           applyRemoteState(remoteState);
         } else {
+          const authority = soloSessionAuthority({
+            multiplayer: isMultiplayerActive,
+            fixtureIsolated: isolated,
+            legacyResume: Boolean(shouldResume),
+            indexedDbPresent: indexedDbPresent()
+          });
+          if (authority === 'indexeddb') {
+            await persistenceHandoffRef.current;
+            if (cancelled) return;
+            let coordinator: MatchPersistenceCoordinator;
+            try {
+              coordinator = await createSoloCoordinator(false);
+            } catch (error) {
+              const kind = classifyPersistenceFailure(error);
+              persistenceHoldRef.current = kind;
+              setPersistenceHold(kind);
+              return;
+            }
+            if (cancelled) {
+              await coordinator.dispose();
+              return;
+            }
+            coordinatorRef.current = coordinator;
+            coordinator.setListener((kind) => {
+              if (cancelled) return;
+              persistenceHoldRef.current = kind;
+              setPersistenceHold(kind);
+              if (!kind) return;
+              gameplayDelaysRef.current.cancelPrefixExcept('ai-play:', 'ai-play:__persistence_hold__');
+              gameplayDelaysRef.current.cancel('hearts-pass');
+              gameplayDelaysRef.current.cancelPrefixExcept('spades-bid:', 'spades-bid:__persistence_hold__');
+              gameplayDelaysRef.current.cancelPrefixExcept('king-festa:', 'king-festa:__persistence_hold__');
+              aiTurnGateRef.current.close();
+              const live = gameAdapterRef.current;
+              if (!live) return;
+              const current = live.getCurrentState();
+              if (!current.isPaused) {
+                live.pauseGame(current);
+                setGameState(live.getCurrentState());
+              }
+            });
+            const decision = await coordinator.openMatch({
+              config: {
+                gameVariant: config.gameVariant,
+                rulesPresetId: config.rulesPresetId,
+                playerNames: config.playerNames,
+                aiDifficulty: config.aiDifficulty,
+                playDirection: config.playDirection
+              },
+              state: initialState,
+              confirmReplace: replaceConfirmedRef.current
+            });
+            replaceConfirmedRef.current = false;
+            if (cancelled) return;
+            if (decision.status === 'needs-confirmation') {
+              setReplacePrompt(true);
+              return;
+            }
+            if (decision.status === 'ambiguous') {
+              setAmbiguousBlocked(true);
+              return;
+            }
+            if (decision.status === 'terminal-held') {
+              setTerminalHeld(true);
+              return;
+            }
+            if (decision.status === 'writer-lost' || decision.status === 'failed') {
+              const kind = decision.status === 'writer-lost' ? 'writer-lost' : decision.kind;
+              persistenceHoldRef.current = kind;
+              setPersistenceHold(kind);
+              return;
+            }
+            if (decision.status !== 'opened') {
+              await coordinator.dispose();
+              coordinatorRef.current = null;
+            } else {
+              indexedDbAuthorityRef.current = true;
+              setPersistenceActive(true);
+              coordinator.keepAlive();
+            }
+          }
           setGameState(initialState);
           setWaitingForHost(isJoiner);
         }
@@ -772,18 +962,46 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     void startGame();
     return () => {
       cancelled = true;
+      awaitingManualResumeRef.current = false;
+      const coordinator = coordinatorRef.current;
+      coordinatorRef.current = null;
+      indexedDbAuthorityRef.current = false;
+      persistenceHandoffRef.current = coordinator ? coordinator.dispose() : Promise.resolve();
     };
   }, [
     config,
     resumeSession,
+    indexedResume,
     gameInitKey,
+    persistenceBootKey,
     onExit,
     t.startMenu.errorStartingGame,
     isJoiner,
     isHost,
+    isMultiplayerActive,
     applyRemoteState,
     scheduleDealRoundSfx,
   ]);
+
+  useEffect(() => {
+    if (!persistenceActive || !gameStarted || awaitingManualResumeRef.current) return;
+    const coordinator = coordinatorRef.current;
+    if (!coordinator || !indexedDbAuthorityRef.current) return;
+    void coordinator.noteBoundary(gameState);
+  }, [gameState, gameStarted, persistenceActive]);
+
+  useEffect(() => {
+    if (!persistenceActive) return;
+    return bindSoloLifecycle({
+      onFlush: () => {
+        const state = gameAdapterRef.current?.getCurrentState();
+        const coordinator = coordinatorRef.current;
+        if (!state || !coordinator || awaitingManualResumeRef.current) return;
+        void coordinator.noteBoundary(state);
+      },
+      onBack: () => handleLeaveScreenRef.current()
+    });
+  }, [persistenceActive]);
 
   // Host publishes when the adapter is ready so joiners can sync immediately
   useEffect(() => {
@@ -1332,6 +1550,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    */
   useEffect(() => {
     const gate = aiTurnGateRef.current;
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) {
+      gameplayDelaysRef.current.cancelPrefixExcept('ai-play:', 'ai-play:__persistence_hold__');
+      gate.close();
+      return;
+    }
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     const isRemoteTurn = isMultiplayer && currentPlayer?.type === 'remote';
     const isLocalHumanTurn = isMultiplayer
@@ -1384,15 +1607,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     gameplayDelaysRef.current.arm({
       key: aiKey,
       delayMs,
-      stillPending: () => scope.isCurrent(),
+      stillPending: () =>
+        !persistenceHoldRef.current &&
+        !awaitingManualResumeRef.current &&
+        scope.isCurrent(),
       action: () => playAICard(scope)
     });
-  }, [gameAdapter, gameStarted, gameState.round, gameState.trickLeader, gameState.currentPlayerIndex, gameState.isGameOver, gameState.isPaused, gameState.waitingForTrickEnd, gameState.waitingForRoundStart, gameState.waitingForRoundEnd, gameState.waitingForGameStart, gameState.players, gameState.currentTrick.length, gameState.variantState, gameVariant, playAICard, isMultiplayer, multiplayerPlayerIndex, isHostOrSolo, waitingForEarlyEnd, suecaPlayReady]);
+  }, [gameAdapter, gameStarted, gameState.round, gameState.trickLeader, gameState.currentPlayerIndex, gameState.isGameOver, gameState.isPaused, gameState.waitingForTrickEnd, gameState.waitingForRoundStart, gameState.waitingForRoundEnd, gameState.waitingForGameStart, gameState.players, gameState.currentTrick.length, gameState.variantState, gameVariant, playAICard, isMultiplayer, multiplayerPlayerIndex, isHostOrSolo, waitingForEarlyEnd, suecaPlayReady, persistenceHold]);
 
   const passExchangeUntilMs =
     gameVariant === 'hearts' ? getHeartsState(gameState).passExchangeUntilMs : null;
 
   useEffect(() => {
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) {
+      gameplayDelaysRef.current.cancel('hearts-pass');
+      return;
+    }
     if (!heartsCtrl || !gameAdapter || passExchangeUntilMs == null || !isHostOrSolo) {
       gameplayDelaysRef.current.cancel('hearts-pass');
       return;
@@ -1404,13 +1634,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     gameplayDelaysRef.current.arm({
       key: 'hearts-pass',
       delayMs: Math.max(0, passExchangeUntilMs - flowNow),
-      stillPending: () => getHeartsState(gameAdapter.getCurrentState()).passExchangeUntilMs != null,
+      stillPending: () =>
+        !persistenceHoldRef.current &&
+        !awaitingManualResumeRef.current &&
+        getHeartsState(gameAdapter.getCurrentState()).passExchangeUntilMs != null,
       action: () => {
         heartsCtrl.releasePassExchange();
         afterHostMutationRef.current();
       }
     });
-  }, [heartsCtrl, gameAdapter, passExchangeUntilMs, isHostOrSolo, gameState.isPaused]);
+  }, [heartsCtrl, gameAdapter, passExchangeUntilMs, isHostOrSolo, gameState.isPaused, persistenceHold]);
 
   /**
    * Generates the image path for a card
@@ -1524,7 +1757,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     if (audioResult === 'win') playGameWinSound();
     else if (audioResult === 'lose') playGameLoseSound();
 
-    clearGameSession(gameVariant);
+    if (!indexedDbAuthorityRef.current) {
+      clearGameSession(gameVariant);
+    }
     // UX-KING-FINAL-01 — King final score sheet must stay until explicit CTA.
     if (shouldAutoExitAfterGameOver(gameVariant)) {
       gameOverExitRef.current.schedule();
@@ -1625,6 +1860,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    * Intent: selectCard | activateCard | togglePassSelection (canonical contract).
    */
   const handleCardClick = (cardIndex: number) => {
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) return;
     handleDomCardPhysicalActivation(cardIndex, buildCardActionContext('dom'));
   };
 
@@ -1633,6 +1869,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    * `selected` lifts the card. `played` is the single committed play.
    */
   const handlePhaserCardClick = (cardIndex: number): 'played' | 'selected' | false => {
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) return false;
     const result = handlePhaserCardPhysicalActivation(
       cardIndex,
       buildCardActionContext('phaser')
@@ -1650,7 +1887,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const dispatchFestaLogged = useCallback(
     (action: { type: string; playerIndex?: number; [key: string]: unknown }) => {
-      if (!kingCtrl || gameState.isPaused) return;
+      if (!kingCtrl || gameState.isPaused || persistenceHoldRef.current || awaitingManualResumeRef.current) return;
       try {
         const type = action.type;
         if (
@@ -1686,6 +1923,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       : '';
 
   useEffect(() => {
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) {
+      gameplayDelaysRef.current.cancelPrefixExcept('king-festa:', 'king-festa:__persistence_hold__');
+      return;
+    }
     if (!gameAdapter || !kingCtrl) return;
     const key = `king-festa:${kingPtFestaKey}`;
     const pending = kingCtrl.shouldTickFestaAi({ ...gameState, isPaused: false }, rulesPresetId);
@@ -1701,6 +1942,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       key,
       delayMs,
       stillPending: () => {
+        if (persistenceHoldRef.current || awaitingManualResumeRef.current) return false;
         const live = gameAdapter.getCurrentState();
         return kingCtrl.shouldTickFestaAi({ ...live, isPaused: false }, rulesPresetId);
       },
@@ -1728,7 +1970,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     });
     // kingPtFestaKey tracks festa state; full gameState would retrigger on unrelated clones
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameAdapter, kingCtrl, rulesPresetId, gameState.waitingForRoundStart, gameState.isPaused, kingPtFestaKey]);
+  }, [gameAdapter, kingCtrl, rulesPresetId, gameState.waitingForRoundStart, gameState.isPaused, kingPtFestaKey, persistenceHold]);
 
   const spadesState = spadesCtrl ? spadesCtrl.readState(gameState) : undefined;
   const heartsState = heartsCtrl ? heartsCtrl.readState(gameState) : undefined;
@@ -1737,6 +1979,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     : false;
 
   useEffect(() => {
+    if (persistenceHoldRef.current || awaitingManualResumeRef.current) {
+      gameplayDelaysRef.current.cancelPrefixExcept('spades-bid:', 'spades-bid:__persistence_hold__');
+      return;
+    }
     if (!gameAdapter || !gameStarted || !spadesCtrl || !spadesState) return;
     const key = `spades-bid:${spadesState.currentBidderIndex}`;
     const pending = spadesCtrl.shouldTickBidAi({
@@ -1755,6 +2001,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       key,
       delayMs: spadesAiBidDelayMs(),
       stillPending: () => {
+        if (persistenceHoldRef.current || awaitingManualResumeRef.current) return false;
         const live = gameAdapter.getCurrentState();
         return spadesCtrl.shouldTickBidAi({
           bidActive: spadesBidActive,
@@ -1777,7 +2024,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     localPlayerIndex,
     gameState.players,
     gameState,
-    spadesState
+    spadesState,
+    persistenceHold
   ]);
 
   const usTeam = gameState.players[localPlayerIndex]?.team || 1;
@@ -1807,8 +2055,38 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    * Resumes a paused game
    * Re-enables AI auto-play and game flow
    */
+  const confirmRecoveredResume = async () => {
+    if (!gameAdapter || persistenceHoldRef.current || !awaitingManualResumeRef.current) return;
+    const coordinator = coordinatorRef.current;
+    if (coordinator) {
+      const authority = await coordinator.renewAuthority();
+      if (authority === 'lost') {
+        persistenceHoldRef.current = 'writer-lost';
+        setPersistenceHold('writer-lost');
+        setRecoveryNotice(false);
+        return;
+      }
+    }
+    if (!awaitingManualResumeRef.current || !gameAdapter) return;
+    awaitingManualResumeRef.current = false;
+    setRecoveryNotice(false);
+    const armed = armPhaseTimer(
+      gameAdapter.getCurrentState(),
+      coordinatorRef.current?.phaseTimer ?? null,
+      Date.now()
+    );
+    gameAdapter.restoreState(armed);
+    gameAdapter.resumeGame(gameAdapter.getCurrentState());
+    pauseStartedAtRef.current = null;
+    setGameState(gameAdapter.getCurrentState());
+  };
+
   const handleResume = () => {
-    if (!gameAdapter) return;
+    if (!gameAdapter || persistenceHoldRef.current) return;
+    if (awaitingManualResumeRef.current) {
+      void confirmRecoveredResume();
+      return;
+    }
     const pausedFor =
       pauseStartedAtRef.current != null ? Date.now() - pauseStartedAtRef.current : 0;
     pauseStartedAtRef.current = null;
@@ -1831,18 +2109,34 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    */
   const handleLeaveScreen = () => {
     gameOverExitRef.current.cancel();
-    if (
-      !isMultiplayerActive &&
-      !devFixtureBlocksUserDataWrites(devIsolatedRef.current)
-    ) {
+    if (devFixtureBlocksUserDataWrites(devIsolatedRef.current)) {
+      onExit();
+      return;
+    }
+    if (indexedDbAuthorityRef.current && coordinatorRef.current) {
+      const coordinator = coordinatorRef.current;
+      const state = gameAdapterRef.current?.getCurrentState() ?? gameState;
+      const kind = persistenceHoldRef.current;
+      const attempt =
+        kind === 'quota' || kind === 'aborted' || kind === 'unavailable'
+          ? coordinator.retry()
+          : coordinator.noteBoundary(state);
+      void attempt.finally(() => onExit());
+      return;
+    }
+    if (!isMultiplayerActive) {
       saveGameSession(buildPersistConfig(), gameState);
     }
     onExit();
   };
+  handleLeaveScreenRef.current = handleLeaveScreen;
 
   const restartFreshGame = () => {
     gameOverExitRef.current.cancel();
-    if (!devFixtureBlocksUserDataWrites(devIsolatedRef.current)) {
+    if (indexedDbAuthorityRef.current) {
+      replaceConfirmedRef.current = true;
+    }
+    if (!devFixtureBlocksUserDataWrites(devIsolatedRef.current) && !indexedDbAuthorityRef.current) {
       clearGameSession(gameVariant);
     }
     freshStartRef.current = true;
@@ -1859,16 +2153,34 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     restartFreshGame();
   };
 
+  const showPinNotice = (kind: 'success' | 'failure') => {
+    if (pinNoticeTimerRef.current != null) window.clearTimeout(pinNoticeTimerRef.current);
+    setPinNotice(kind);
+    pinNoticeTimerRef.current = window.setTimeout(() => {
+      setPinNotice(null);
+      pinNoticeTimerRef.current = null;
+    }, 2800);
+  };
+
   const handlePinGame = () => {
-    if (gameState.isGameOver) return;
-    setPinConfirmOpen(true);
+    void confirmPinGame();
   };
 
   const confirmPinGame = () => {
-    setPinConfirmOpen(false);
     if (gameState.isGameOver) return;
     if (devFixtureBlocksUserDataWrites(devIsolatedRef.current)) return;
+    if (indexedDbAuthorityRef.current && coordinatorRef.current) {
+      const state = gameAdapterRef.current?.getCurrentState() ?? gameState;
+      void coordinatorRef.current.pin(state).then((result) => {
+        const notice = pinNoticeFor(result);
+        if (notice === 'success') showPinNotice('success');
+        else if (notice === 'failure') showPinNotice('failure');
+        else setAmbiguousBlocked(true);
+      }, () => showPinNotice('failure'));
+      return;
+    }
     pinGameSession(buildPersistConfig(), gameState);
+    showPinNotice('success');
   };
 
   const tableModel = useMemo(
@@ -2097,11 +2409,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     setPhaserInitFailed(true);
   }, []);
 
+  const decisionSheetsHeld = modalOwnsInteraction({
+    recoveryNotice,
+    persistenceHold,
+    replacePrompt,
+    ambiguousBlocked,
+    terminalHeld,
+    invalidSnapshot
+  });
+
   return (
     <SceneGeometryProvider value={sceneGeometry}>
     <div
       ref={boardShellRef}
       className={boardClassName}
+      data-recovery-exclusive={decisionSheetsHeld ? '1' : '0'}
       data-table-renderer={usePhaserTable ? 'phaser' : 'dom'}
       data-phaser-failed={phaserInitFailed ? '1' : '0'}
       data-table-ready={
@@ -2307,7 +2629,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         <InGameSettingsOverlay onClose={() => setSettingsOpen(false)} />
       ) : null}
 
-      {spadesLocalBidTurn && spadesState && (
+      {!decisionSheetsHeld && spadesLocalBidTurn && spadesState && (
         <SpadesBidMinibox
           currentBidderName={gameState.players[localPlayerIndex]?.name ?? 'Player'}
           nilEnabled={spadesState.nilEnabled}
@@ -2351,7 +2673,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       />
 
       {/* Game end modal - displays game scores and games progress */}
-      {gameState.waitingForRoundEnd &&
+      {!decisionSheetsHeld &&
+        gameState.waitingForRoundEnd &&
         !gameState.isGameOver &&
         !(kingCtrl?.shouldSuppressRoundEndModal(gameState, rulesPresetId)) && (
         <RoundEndModal
@@ -2373,7 +2696,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         />
       )}
 
-      {heartsPassActive && (
+      {!decisionSheetsHeld && heartsPassActive && (
           <HeartsPassModal
             passDirection={heartsState?.passDirection || 'left'}
             playerNames={gameState.players.map((p) => p.name)}
@@ -2391,7 +2714,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           />
         )}
 
-      {gameVariant === 'hearts' &&
+      {!decisionSheetsHeld &&
+        gameVariant === 'hearts' &&
         heartsState &&
         !heartsPassActive &&
         isHeartsPassExchangeLocked(heartsState) && <HeartsPassReceipt />}
@@ -2400,6 +2724,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         kingCtrl &&
         kingCtrl.isPtNormal(rulesPresetId) &&
         (() => {
+          if (decisionSheetsHeld) return null;
           const overlay = kingCtrl.resolvePtOverlay(gameState, rulesPresetId);
           const king = kingCtrl.readPtState(gameState);
 
@@ -2535,7 +2860,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   if (gameAdapter) {
                     kingCtrl.dismissScorePopup();
                   }
-                  onExit();
+                  handleLeaveScreen();
                 }}
               />
             );
@@ -2543,7 +2868,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           return null;
         })()}
 
-      {gameVariant === 'sueca' &&
+      {!decisionSheetsHeld &&
+        gameVariant === 'sueca' &&
         shouldMountSuecaDealRitual({
           waitingForRoundStart: gameState.waitingForRoundStart,
           tableReadyForRitual,
@@ -2571,7 +2897,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         />
       )}
 
-      {gameVariant === 'sueca' && postDealPhase != null && (
+      {!decisionSheetsHeld && gameVariant === 'sueca' && postDealPhase != null && (
         <SuecaPostDealCard
           phase={postDealPhase}
           dealerName={
@@ -2587,7 +2913,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         />
       )}
 
-      {ritualDebug &&
+      {!decisionSheetsHeld &&
+        ritualDebug &&
         gameVariant === 'sueca' &&
         gameStarted &&
         ritualDebugPhase != null && (
@@ -2600,7 +2927,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
       {/* Game over modal - displays final scores and new game options.
           King final sheet owns the end UX (UX-KING-FINAL-01) while showScorePopup is set. */}
-      {gameState.isGameOver &&
+      {!decisionSheetsHeld &&
+        gameState.isGameOver &&
         !(
           gameVariant === 'king' &&
           kingCtrl &&
@@ -2626,7 +2954,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
       )}
 
-      {waitingForEarlyEnd && (
+      {!decisionSheetsHeld && waitingForEarlyEnd && (
         <EarlyRoundEndModal
           onAccept={() => {
             if (!gameAdapter || gameState.isPaused) return;
@@ -2642,14 +2970,136 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       )}
 
       <ConfirmDialog
-        open={pinConfirmOpen}
-        title={t.inGame.pinGame}
-        message={t.inGame.pinConfirm}
-        confirmLabel={t.inGame.pinGame}
+        open={replacePrompt}
+        title={indexedResume?.pin ? t.inGame.pinRestoreTitle : t.inGame.replaceSavedTitle}
+        message={indexedResume?.pin ? t.inGame.pinRestoreBody : t.inGame.replaceSavedBody}
+        confirmLabel={indexedResume?.pin ? t.dashboard.continueShort : t.inGame.newGame}
         cancelLabel={t.gameMenu.cancel}
-        onConfirm={confirmPinGame}
-        onCancel={() => setPinConfirmOpen(false)}
+        onConfirm={() => {
+          replaceConfirmedRef.current = true;
+          setReplacePrompt(false);
+          setGameInitKey((key) => key + 1);
+        }}
+        onCancel={() => onExit()}
       />
+
+      <ConfirmDialog
+        open={ambiguousBlocked}
+        title={t.inGame.ambiguousPinTitle}
+        message={t.inGame.ambiguousPinBody}
+        confirmLabel={t.inGame.understood}
+        cancelLabel={t.gameMenu.cancel}
+        onConfirm={() => onExit()}
+        onCancel={() => onExit()}
+      />
+
+      <ConfirmDialog
+        open={terminalHeld}
+        title={t.inGame.terminalHeldTitle}
+        message={t.inGame.terminalHeldBody}
+        confirmLabel={t.inGame.understood}
+        cancelLabel={t.gameMenu.cancel}
+        onConfirm={() => onExit()}
+        onCancel={() => onExit()}
+      />
+
+      <ConfirmDialog
+        open={invalidSnapshot}
+        title={t.inGame.invalidSnapshotTitle}
+        message={t.inGame.invalidSnapshotBody}
+        confirmLabel={t.inGame.understood}
+        cancelLabel={t.gameMenu.cancel}
+        onConfirm={() => onExit()}
+        onCancel={() => onExit()}
+      />
+
+      <RecoveredMatchNotice
+        open={recoveryNotice && persistenceHold == null}
+        title={t.inGame.recoveredTitle}
+        message={t.inGame.recoveredBody}
+        actionLabel={t.inGame.recoveredAction}
+        onResume={() => {
+          void confirmRecoveredResume();
+        }}
+      />
+
+      <ConfirmDialog
+        open={persistenceHold != null}
+        title={persistenceHold === 'writer-lost' ? t.inGame.writerLostTitle : t.inGame.saveFailedTitle}
+        message={
+          persistenceHold === 'writer-lost'
+            ? t.inGame.writerLostBody
+            : persistenceHold === 'quota'
+              ? t.inGame.saveFailedQuota
+              : persistenceHold === 'unavailable'
+                ? t.inGame.saveFailedUnavailable
+                : persistenceHold === 'revision-conflict'
+                  ? t.inGame.saveFailedConflict
+                  : t.inGame.saveFailedAborted
+        }
+        confirmLabel={
+          persistenceHold === 'writer-lost'
+            ? t.inGame.authorityLostAction
+            : persistenceHold === 'quota' ||
+                persistenceHold === 'aborted' ||
+                persistenceHold === 'unavailable'
+              ? t.inGame.saveRetry
+              : t.inGame.understood
+        }
+        cancelLabel={t.gameMenu.cancel}
+        onConfirm={() => {
+          const kind = persistenceHoldRef.current;
+          if (!gameStarted && (kind === 'quota' || kind === 'aborted' || kind === 'unavailable')) {
+            persistenceHoldRef.current = null;
+            setPersistenceHold(null);
+            setPersistenceBootKey((key) => key + 1);
+            return;
+          }
+          if (kind === 'quota' || kind === 'aborted' || kind === 'unavailable') {
+            void coordinatorRef.current?.retry();
+            return;
+          }
+          if (kind === 'writer-lost') {
+            const modality = coordinatorRef.current?.activeModalityId;
+            const live = gameAdapterRef.current;
+            persistenceHoldRef.current = null;
+            setPersistenceHold(null);
+            if (!modality || !coordinatorRef.current || !live) {
+              onExit();
+              return;
+            }
+            void coordinatorRef.current.resumeActive(modality).then((decision) => {
+              if (decision.status !== 'ready') {
+                persistenceHoldRef.current = 'writer-lost';
+                setPersistenceHold('writer-lost');
+                return;
+              }
+              const restored = live.restoreState(
+                normalizeGameState(decision.state as GameState)
+              );
+              live.pauseGame(restored);
+              awaitingManualResumeRef.current = true;
+              pauseStartedAtRef.current = Date.now();
+              coordinatorRef.current?.keepAlive();
+              setRecoveryNotice(true);
+              setGameState(live.getCurrentState());
+            });
+            return;
+          }
+          if (gameStarted) handleLeaveScreen();
+          else onExit();
+        }}
+        onCancel={() => {
+          if (gameStarted) handleLeaveScreen();
+          else onExit();
+        }}
+      />
+
+      {pinNotice ? (
+        <div className="pin-notice" role="status" data-testid="pin-notice" data-kind={pinNotice}>
+          {pinNotice === 'success' ? t.inGame.pinnedToast : t.inGame.pinFailed}
+        </div>
+      ) : null}
     </div>
     </SceneGeometryProvider>
   );

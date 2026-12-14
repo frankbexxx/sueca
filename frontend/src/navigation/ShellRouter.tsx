@@ -33,6 +33,7 @@ import {
 } from '../components/screens/PrimaryHubScreens';
 import { DiagnosticExportScreen } from '../components/screens/DiagnosticExportScreen';
 import type { RulesPresetId } from '../constants/rulesPresets';
+import type { IndexedResumeRequest } from '../persistence/continueCatalog';
 import { MULTIPLAYER_ENABLED } from '../config/features';
 import { isGoogleAuthConfiguredForPlatform } from '../config/authConfig';
 
@@ -44,6 +45,7 @@ export interface ShellRouterProps {
   onThemeChange: (theme: ThemeId) => void;
   onStartGame: (config: GameConfig, session?: SavedGameSession | null) => void;
   onContinue: (variant: GameVariant, session?: SavedGameSession | null) => void;
+  onContinueMatch: (request: IndexedResumeRequest) => void;
 }
 
 export const ShellRouter: React.FC<ShellRouterProps> = ({
@@ -53,7 +55,8 @@ export const ShellRouter: React.FC<ShellRouterProps> = ({
   onPush,
   onThemeChange,
   onStartGame,
-  onContinue
+  onContinue,
+  onContinueMatch
 }) => {
   if (route.tab === 'home') {
     if (route.screen.type === 'setup') {
@@ -72,6 +75,7 @@ export const ShellRouter: React.FC<ShellRouterProps> = ({
     return (
       <HomeDashboard
         onContinue={(variant, session) => onContinue(variant, session)}
+        onContinueIndexed={onContinueMatch}
         onOpenSetup={(variant, rulesPresetId) =>
           onPush({ tab: 'home', screen: homeSetup(variant, rulesPresetId) })
         }
@@ -114,6 +118,7 @@ export const ShellRouter: React.FC<ShellRouterProps> = ({
         showBack={canGoBack}
         onBack={onBack}
         onContinue={onContinue}
+        onContinueMatch={onContinueMatch}
       />
     );
   }

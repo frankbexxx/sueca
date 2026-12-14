@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-13. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3 em curso: F3.2 implementada, F3.2A endurecida, por ligar ao jogo. F3.3 não iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
+**Data:** 2026-12-14. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3.2 implementada e F3.2A endurecida. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, têm aceitação funcional visual do autor. F3.5 e F3.6 não estão feitas. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -13,7 +13,7 @@ A sequência anterior, em que F2 era geometria, F3 era IA e F4 era persistência
 | F0 | Preservação e baseline | Concluída |
 | F1 | Levantamento funcional dos quatro jogos | Concluída, com reservas. Não é aceitação de produto. |
 | F2 | Fundação funcional | Concluída com reservas aceites, em 2026-12-12. F2.7-R6: PASS WITH RESERVATIONS. Baseline pronta. APK experimental pronta. |
-| F3 | Persistência e integridade | Em curso. F3.2, fundação e migração, implementada. F3.2A endurece o escritor, os Pins legados e as falhas de armazenamento. Ainda não está ligada ao gameplay. F3.3 não iniciada. |
+| F3 | Persistência e integridade | Em curso. F3.2 e F3.2A implementadas. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, aceites visualmente pelo autor em 2026-12-14. F3.5 e F3.6 não estão feitas. A migração dos dados reais não está feita. |
 | F4 | Geometria, UX e apresentação | Aprovada. Não iniciada. |
 | F5 | Inteligência artificial | Aprovada. Não iniciada. |
 | F6 | Histórico, estatísticas e acabamento | Aprovada. Não iniciada. |
@@ -134,9 +134,21 @@ Riscos: conviver dois caminhos de gravação; apagar a ranhura no fim antes de e
 
 Decisões pendentes: nenhuma de regras. D06 escolhe a migração por cópia, por escrito, em [F3_PERSISTENCE_ARCHITECTURE.md](F3_PERSISTENCE_ARCHITECTURE.md).
 
-F3.2, 2026-12-13: D01–D16 estão aprovadas. A base `suecaoPersistence`, versão 1, implementa identidade permanente, seis modalidades, seis Pins, ledger de migração, escritor único e isolamento DEV. O caminho de gravação do jogo mantém-se. A migração não foi aplicada aos dados reais. F3.3 trata a gravação automática. F3.4 trata a retoma em pausa. F3.5 trata a conclusão durante a partida e a projecção apresentada fica para F6. A validação no browser de jogo e no Android está pendente.
+F3.2, 2026-12-13: D01–D16 estão aprovadas. A base `suecaoPersistence`, versão 1, implementa identidade permanente, seis modalidades, seis Pins, ledger de migração, escritor único e isolamento DEV. Nessa etapa o caminho de gravação do jogo manteve-se. A migração não foi aplicada aos dados reais. F3.4 trata a retoma em pausa. F3.5 trata a conclusão durante a partida e a projecção apresentada fica para F6. A validação no Android está pendente.
 
 F3.2A, 2026-12-13: o `epoch` é o token de fence. Um escritor expirado ou substituído não grava, mesmo com a revisão certa. Um Pin legado só partilha a partida quando o estado guardado coincide. Uma associação ambígua preserva as duas origens e não conta duas vezes. Quota, abortamento e abertura recusada não mudam a revisão e não caem para memória. A identidade pseudónima fica registada fora desta release, em [../product/FUTURE_PSEUDONYMOUS_IDENTITY.md](../product/FUTURE_PSEUDONYMOUS_IDENTITY.md), sem implementação.
+
+F3.3, 2026-12-13: a gravação automática da partida solo nova está ligada ao coordenador IndexedDB. A identidade nasce na primeira escrita. A migração dos dados reais não foi activada. A conclusão da fundação não é chamada, para não duplicar o resultado que o histórico já grava. F3.5 tem de mudar as duas escritas no mesmo passo.
+
+F3.4, 2026-12-13: o Continuar apresenta as seis modalidades e as sessões legadas. A retoma reconstrói a mesma partida em pausa manual. O temporizador da fase só se arma em Retomar. Um resultado terminal sem evidência de registo legado fica guardado e não é jogável. A validação no Android está pendente.
+
+F3.4A, 2026-12-14: D14 revista. A retoma pedida pelo jogador assume a escrita sem esperar 15 segundos. A inactividade não retira a autorização. A indicação é «Partida recuperada» / «Retomar partida».
+
+F3.4B, 2026-12-14: o diálogo «Partida recuperada» fica sozinho enquanto espera «Retomar partida». Os painéis de decisão não são montados nesse intervalo e a decisão pendente mantém-se.
+
+F3.4C, 2026-12-14: o Pin deixa de depender de um diálogo que o próprio clique cancelava. A confirmação «Partida fixada com sucesso.» aparece depois da escrita.
+
+Fecho funcional F3.3/F3.4, 2026-12-14: o autor aceita visualmente, em Chromium a 360×707, 10/10: Sueca, Hearts, Spades normal, Spades Nil, King normal na viragem e nos negativos, King Sintético, as seis sessões em coexistência, o cancelamento da substituição, a retoma de Pin e a substituição efectiva. O Pin jogável da partida abandonada não aparece. As quatro sessões legadas continuam disponíveis. A prova visual não certifica as estatísticas. A regressão documentada é 299 ficheiros, 2353 PASS, 1 skipped, TypeScript, build e `git diff --check`. Este fecho não a repete. F3.5 e F3.6 continuam por fazer.
 
 ## F4 — Geometria, UX e apresentação
 
@@ -159,6 +171,10 @@ Riscos: regressão da Sueca, que hoje ocupa melhor o portrait; painéis a tapar 
 Decisões pendentes: a geometria definitiva, só depois da comparação. Proposta não definitiva do autor, 2026-12-10, sem implementação: explorar a concentração de Continuar, Pausa auto, Pausa manual, Pin e Menu numa zona comum, possivelmente inferior, e a libertação do canto superior direito para o HUD.
 
 Observações de UX do autor, 2026-12-13, para F4, sem implementação e sem agravar o que já estava aceite: no Hearts, o painel de passagem sobrepõe a identificação do jogador local; no Spades, a licitação sobrepõe cartas e identificações; no King, abreviaturas, espaços dos painéis e a folha de pontuação.
+
+Observação do autor, 2026-12-14, para F4, sem implementação: ao iniciar Spades normal, a mesa Phaser apareceu com compressão horizontal extrema. Um reload corrigiu a geometria. O defeito é intermitente. A F3.4B não o corrige.
+
+Observações do autor, 2026-12-14, no fecho de F3.3/F3.4, sem implementação: o painel de Spades está demasiado grande; Blind Nil sobrepõe «Ver mão»; no King Sintético o contador passou da vaza 9 para 8 e depois para 10, a pontuação ficou correcta após a liquidação e a causa não está determinada; os textos técnicos devem ser simplificados; a apresentação das sessões guardadas fica por tratar. As observações anteriores mantêm-se.
 
 Observações de UX do autor, 2026-12-11, para F4, sem implementação: estado permanente dos ofertadores e dos passes; contraste do diálogo de negociação; histórico cortado durante contrapropostas; comunicação explícita da aquisição da festa; identificação do comprador e do beneficiário; apresentação e ritmo das decisões da IA; folha de pontuação e coluna de controlo; apresentação da mesa após 4×3×3; justificação da disponibilidade do 4×3×3. A estas junta-se a proposta já registada de os passes do leilão permanecerem visíveis sem abrir o histórico.
 

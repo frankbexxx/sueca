@@ -40,7 +40,7 @@ async function writer(now: () => number = () => 1_000): Promise<PersistenceGatew
 }
 
 describe('F3.2A persistence hardening', () => {
-  it('rejects every write after control expires even when the revision matches', async () => {
+  it('keeps the current writer after a quiet interval and rejects only a new epoch', async () => {
     let now = 1_000;
     const gateway = await writer(() => now);
     const session = await gateway.beginMatch({
@@ -48,28 +48,25 @@ describe('F3.2A persistence hardening', () => {
       config: configFor('sueca'),
       state: { step: 1 }
     });
-    await gateway.pin('sueca');
-    now += WRITER_STALE_MS + 1;
-    const expired = [
-      () => gateway.commitActive({ modalityId: 'sueca', expectedRevision: 1, state: { step: 2 } }),
-      () => gateway.pin('sueca'),
-      () => gateway.restorePin('sueca'),
-      () => gateway.beginMatch({ modalityId: 'hearts', config: configFor('hearts'), state: { step: 1 } }),
-      () => gateway.completeMatch(session.matchId, resultOf('late')),
-      () => gateway.abandonMatch(session.matchId),
-      () => gateway.migrate({ sessions: { hearts: slot('hearts', 'hearts-us-normal', { late: true }) } }),
-      () => gateway.releaseWriter()
-    ];
-    for (const write of expired) {
-      await expect(write()).rejects.toBeInstanceOf(StaleWriterError);
-    }
-    expect((await gateway.readMatch(session.matchId))?.revision).toBe(1);
-    expect((await gateway.readActive('sueca'))?.state).toEqual({ step: 1 });
+    now += 120_000;
+    const committed = await gateway.commitActive({
+      modalityId: 'sueca',
+      expectedRevision: 1,
+      state: { step: 2 }
+    });
+    expect(committed.revision).toBe(2);
+    expect(committed.state).toEqual({ step: 2 });
+    const other = new PersistenceGateway(gateway.backend, 'writer-b', () => now, false);
+    expect((await other.acquireWriter({ takeover: true })).epoch).toBeGreaterThan(1);
+    await expect(
+      gateway.commitActive({ modalityId: 'sueca', expectedRevision: 2, state: { stolen: true } })
+    ).rejects.toBeInstanceOf(StaleWriterError);
+    expect((await gateway.readActive('sueca'))?.state).toEqual({ step: 2 });
     expect(await gateway.readCompletion(session.matchId)).toBeUndefined();
     expect(await gateway.readAbandon(session.matchId)).toBeUndefined();
   });
 
-  it('renews the writer lease on an accepted write and still rejects an expired one', async () => {
+  it('renews the writer lease on an accepted write and still accepts a later quiet write', async () => {
     let now = 0;
     const gateway = await writer(() => now);
     const session = await gateway.beginMatch({
@@ -84,11 +81,14 @@ describe('F3.2A persistence hardening', () => {
       state: { step: 2 }
     });
     expect(committed.revision).toBe(2);
-    now += WRITER_STALE_MS + 1;
-    await expect(
-      gateway.commitActive({ modalityId: 'sueca', expectedRevision: 2, state: { step: 3 } })
-    ).rejects.toBeInstanceOf(StaleWriterError);
-    expect((await gateway.readMatch(session.matchId))?.revision).toBe(2);
+    now += 60_000;
+    const later = await gateway.commitActive({
+      modalityId: 'sueca',
+      expectedRevision: 2,
+      state: { step: 3 }
+    });
+    expect(later.revision).toBe(3);
+    expect((await gateway.readMatch(session.matchId))?.revision).toBe(3);
   });
 
   it('rejects a displaced writer by the fencing token when its own clock has not expired', async () => {

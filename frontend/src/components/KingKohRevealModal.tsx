@@ -81,7 +81,7 @@ export const KingKohRevealModal: React.FC<KingKohRevealModalProps> = ({
   if (!reveal) return null;
 
   return (
-    <div className="king-koh-overlay">
+    <div className="king-koh-overlay" data-testid="king-koh-overlay">
       <div className="king-koh-table">
         {gameState.players.map((player, index) => {
           const position = getTablePositionForPlayer(index, localPlayerIndex);

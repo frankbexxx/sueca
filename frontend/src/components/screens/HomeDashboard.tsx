@@ -15,6 +15,11 @@ import {
   isOfflineMultiplayerSession
 } from '../../services/gameSessionStorage';
 import { getP1Name } from '../../services/setupPreferences';
+import {
+  listIndexedContinue,
+  type IndexedResumeRequest
+} from '../../persistence/continueCatalog';
+import { presetForModality } from '../../persistence/modality';
 import { getKingPtState } from '../../models/games/KingPtGame';
 import { kingHudMatchProgress } from '../../models/games/king/kingContracts';
 import { isKingSyntheticPreset } from '../../models/games/king/kingSyntheticMode';
@@ -32,6 +37,7 @@ const GAMES: { id: GameId; name: string; line: string }[] = [
 
 interface HomeDashboardProps {
   onContinue: (variant: GameVariant, session?: SavedGameSession | null) => void;
+  onContinueIndexed?: (request: IndexedResumeRequest) => void;
   onOpenSetup: (variant: GameVariant, rulesPresetId?: RulesPresetId) => void;
   onOpenActivity: () => void;
 }
@@ -119,11 +125,39 @@ function lastActivityLabel(): string | null {
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onContinue,
+  onContinueIndexed,
   onOpenSetup,
   onOpenActivity
 }) => {
   const [kingSheet, setKingSheet] = useState(false);
+  const [indexedContinue, setIndexedContinue] = useState<IndexedResumeRequest | null>(null);
+  const [indexedLabel, setIndexedLabel] = useState('');
+  const [indexedAt, setIndexedAt] = useState(0);
   const activeSession = pickResumableSession();
+  useEffect(() => {
+    if (!onContinueIndexed) return;
+    let live = true;
+    void listIndexedContinue().then((catalog) => {
+      if (!live) return;
+      const newest = catalog.active
+        .filter((row) => row.playable)
+        .sort((left, right) => right.updatedAt - left.updatedAt)[0];
+      if (!newest) {
+        setIndexedContinue(null);
+        return;
+      }
+      const preset = getPreset(presetForModality(newest.modalityId));
+      setIndexedLabel(preset.namePt);
+      setIndexedAt(newest.updatedAt);
+      setIndexedContinue({ modalityId: newest.modalityId, pin: false });
+    });
+    return () => {
+      live = false;
+    };
+  }, [onContinueIndexed]);
+  const showIndexed =
+    Boolean(indexedContinue && onContinueIndexed) &&
+    (!activeSession || indexedAt > activeSession.savedAt);
   const playerName = getP1Name();
   const lastLabel = lastActivityLabel();
 
@@ -153,18 +187,26 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
       </header>
 
-      {activeSession && (
+      {(showIndexed || activeSession) && (
         <section className="home-continue" aria-label="Sessão activa">
           <div className="home-continue-copy">
             <p className="home-continue-kicker">Sessão activa</p>
             <p className="home-continue-title">
-              {sessionHeadline(activeSession, 'pt')}
+              {showIndexed ? indexedLabel : sessionHeadline(activeSession!, 'pt')}
             </p>
           </div>
           <button
             type="button"
             className="home-continue-cta"
-            onClick={() => onContinue(activeSession.config.gameVariant, activeSession)}
+            data-continue-source={showIndexed ? 'indexeddb' : 'legacy'}
+            data-modality={showIndexed ? indexedContinue?.modalityId : undefined}
+            onClick={() => {
+              if (showIndexed && indexedContinue && onContinueIndexed) {
+                onContinueIndexed(indexedContinue);
+                return;
+              }
+              if (activeSession) onContinue(activeSession.config.gameVariant, activeSession);
+            }}
           >
             Continuar
           </button>
