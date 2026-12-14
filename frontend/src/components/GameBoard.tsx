@@ -152,6 +152,7 @@ import { resolvePresetId } from '../constants/rulesPresets';
 import { recordGameFinished, showInterstitialIfDue } from '../services/adsService';
 import { recordFinishedGame, pinGameSession } from '../services/gameHistoryStorage';
 import {
+  loadMatchHistory,
   recordMatchHistory,
   resolveMatchCompletionId,
   snapshotPlayersFromGame
@@ -186,6 +187,10 @@ import {
 import { bindSoloLifecycle } from '../persistence/soloLifecycle';
 import { indexedDbPresent, soloSessionAuthority } from '../persistence/soloSessionAuthority';
 import type { IndexedResumeRequest } from '../persistence/continueCatalog';
+import { completionFromEngine } from '../persistence/completionPayload';
+import { authorValidationRequested, AUTHOR_VALIDATION_DB } from '../persistence/authorValidation';
+import { resolveLegacyModality } from '../persistence/modality';
+import { suecaNearEndState } from '../persistence/regulatoryDrive';
 import { armPhaseTimer } from '../persistence/phaseTimer';
 import { modalOwnsInteraction, pinNoticeFor } from '../persistence/recoveryExclusivity';
 import { RecoveredMatchNotice } from './RecoveredMatchNotice';
@@ -631,7 +636,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           if (cancelled) return;
           let coordinator: MatchPersistenceCoordinator;
           try {
-            coordinator = await createSoloCoordinator(false);
+            coordinator = await createSoloCoordinator(
+              false,
+              authorValidationRequested() ? AUTHOR_VALIDATION_DB : undefined
+            );
           } catch (error) {
             const kind = classifyPersistenceFailure(error);
             persistenceHoldRef.current = kind;
@@ -661,7 +669,27 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             setAmbiguousBlocked(true);
             return;
           }
-          if (decision.status === 'terminal' || decision.status === 'abandoned') {
+          if (decision.status === 'terminal') {
+            const resolved = resolveLegacyModality(config.gameVariant, config.rulesPresetId);
+            if (resolved.ok) {
+              try {
+                await coordinator.reconcileHeld(
+                  resolved.modalityId,
+                  authorValidationRequested() ? [] : loadMatchHistory()
+                );
+              } catch (error) {
+                if (cancelled) return;
+                const kind = classifyPersistenceFailure(error);
+                persistenceHoldRef.current = kind;
+                setPersistenceHold(kind);
+                return;
+              }
+            }
+            if (cancelled) return;
+            onExit();
+            return;
+          }
+          if (decision.status === 'abandoned') {
             setTerminalHeld(true);
             return;
           }
@@ -705,6 +733,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         let initialState: GameState;
         let isolated = false;
         const shouldResume =
+          !authorValidationRequested() &&
           !freshStartRef.current &&
           resumeSession?.state &&
           resumeSession.config.gameVariant === config.gameVariant;
@@ -836,7 +865,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             if (cancelled) return;
             let coordinator: MatchPersistenceCoordinator;
             try {
-              coordinator = await createSoloCoordinator(false);
+              coordinator = await createSoloCoordinator(
+              false,
+              authorValidationRequested() ? AUTHOR_VALIDATION_DB : undefined
+            );
             } catch (error) {
               const kind = classifyPersistenceFailure(error);
               persistenceHoldRef.current = kind;
@@ -866,6 +898,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 setGameState(live.getCurrentState());
               }
             });
+            if (
+              authorValidationRequested() &&
+              config.gameVariant === 'sueca' &&
+              !shouldResume
+            ) {
+              const saved = await coordinator.gateway.readActive('sueca');
+              const finished = await coordinator.gateway.listCompletions();
+              if (!saved && finished.length === 0) {
+                const near = suecaNearEndState(config.playerNames, {
+                  playDirection: config.playDirection === 'left' ? 'left' : 'right',
+                  aiDifficulty: config.aiDifficulty,
+                  rulesPresetId: config.rulesPresetId
+                });
+                if (near) initialState = adapter.restoreState(normalizeGameState(near));
+              }
+            }
             const decision = await coordinator.openMatch({
               config: {
                 gameVariant: config.gameVariant,
@@ -875,7 +923,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 playDirection: config.playDirection
               },
               state: initialState,
-              confirmReplace: replaceConfirmedRef.current
+              confirmReplace: replaceConfirmedRef.current,
+              legacyRecords: authorValidationRequested() ? [] : loadMatchHistory()
             });
             replaceConfirmedRef.current = false;
             if (cancelled) return;
@@ -1717,38 +1766,53 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       };
     }
 
-    const matchId = bindMatchId(
-      `${gameVariant}|${rulesPresetId}|${summary}|${namesKey}|${identity}`
-    );
-    recordGameResult(gameVariant, playerWon);
-    recordMatchHistory({
-      id: matchId,
-      idempotencyKey: matchId,
-      completedAt: finishedAt,
-      gameVariant,
-      rulesPresetId,
-      difficulty: aiDifficulty,
-      players: playerSnapshots,
-      localPlayerIndex: localIdx,
-      playerWon,
-      resultKind: fields.resultKind,
-      winner: fields.winner,
-      ...(fields.tiedSeats ? { tiedSeats: fields.tiedSeats } : {}),
-      finalScores,
-      summary
-    });
-    recordFinishedGame({
-      variant: gameVariant,
-      finishedAt,
-      playerWon,
-      summary
-    });
-    void completeDiagnosticMatch({
-      playerWon,
-      winner: fields.winner,
-      finalScores,
-      summary
-    });
+    const resolvedModality = resolveLegacyModality(gameVariant, rulesPresetId);
+    if (indexedDbAuthorityRef.current && coordinatorRef.current && resolvedModality.ok) {
+      void coordinatorRef.current.finish(
+        gameState,
+        completionFromEngine({
+          modalityId: resolvedModality.modalityId,
+          result,
+          localPlayerIndex: localIdx,
+          localTeam,
+          finalScores,
+          summary
+        })
+      );
+    } else if (!indexedDbAuthorityRef.current) {
+      const matchId = bindMatchId(
+        `${gameVariant}|${rulesPresetId}|${summary}|${namesKey}|${identity}`
+      );
+      recordGameResult(gameVariant, playerWon);
+      recordMatchHistory({
+        id: matchId,
+        idempotencyKey: matchId,
+        completedAt: finishedAt,
+        gameVariant,
+        rulesPresetId,
+        difficulty: aiDifficulty,
+        players: playerSnapshots,
+        localPlayerIndex: localIdx,
+        playerWon,
+        resultKind: fields.resultKind,
+        winner: fields.winner,
+        ...(fields.tiedSeats ? { tiedSeats: fields.tiedSeats } : {}),
+        finalScores,
+        summary
+      });
+      recordFinishedGame({
+        variant: gameVariant,
+        finishedAt,
+        playerWon,
+        summary
+      });
+      void completeDiagnosticMatch({
+        playerWon,
+        winner: fields.winner,
+        finalScores,
+        summary
+      });
+    }
     const audioResult = resolveHumanGameAudioResult({
       matchResult: result,
       localPlayerIndex: localIdx,
@@ -2999,7 +3063,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         message={t.inGame.terminalHeldBody}
         confirmLabel={t.inGame.understood}
         cancelLabel={t.gameMenu.cancel}
-        onConfirm={() => onExit()}
+        onConfirm={() => {
+          const coordinator = coordinatorRef.current;
+          const resolved = resolveLegacyModality(gameVariant, rulesPresetId);
+          if (coordinator && resolved.ok) {
+            void coordinator
+              .reconcileHeld(
+                resolved.modalityId,
+                authorValidationRequested() ? [] : loadMatchHistory()
+              )
+              .finally(() => onExit());
+            return;
+          }
+          onExit();
+        }}
         onCancel={() => onExit()}
       />
 

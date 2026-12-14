@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../i18n/useLanguage';
 import { getAvailableGames } from '../../constants/gameMetadata';
-import { loadLocalStats, formatRelativeTime, getWinRate } from '../../services/gameSessionStorage';
+import { formatRelativeTime, getWinRate } from '../../services/gameSessionStorage';
+import {
+  presentStatistics,
+  presentedLegacyStats,
+  readCompletions,
+  readProjection
+} from '../../persistence/presentedStatistics';
 import { ShellHeader } from '../navigation/ShellHeader';
 import './HomeDashboard.css';
 import '../../styles/shell-screens.css';
@@ -13,7 +19,17 @@ interface StatsScreenProps {
 
 export const StatsScreen: React.FC<StatsScreenProps> = ({ showBack = false, onBack }) => {
   const { t, language } = useLanguage();
-  const stats = loadLocalStats();
+  const [stats, setStats] = useState(() => presentedLegacyStats());
+  useEffect(() => {
+    let live = true;
+    void Promise.all([readProjection(), readCompletions()]).then(([projection, completions]) => {
+      if (!live) return;
+      setStats(presentStatistics(presentedLegacyStats(), projection, completions));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const games = getAvailableGames();
   const winRate = getWinRate(stats);
 
@@ -29,11 +45,11 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ showBack = false, onBa
       <section className="shell-panel">
         <div className="dashboard-stats-grid">
           <div className="dashboard-stat">
-            <span className="dashboard-stat-value">{stats.gamesPlayed}</span>
+            <span className="dashboard-stat-value" data-testid="stats-games-played">{stats.gamesPlayed}</span>
             <span className="dashboard-stat-label">{t.dashboard.gamesPlayed}</span>
           </div>
           <div className="dashboard-stat">
-            <span className="dashboard-stat-value">{stats.wins}</span>
+            <span className="dashboard-stat-value" data-testid="stats-wins">{stats.wins}</span>
             <span className="dashboard-stat-label">{t.dashboard.wins}</span>
           </div>
           <div className="dashboard-stat">
@@ -62,7 +78,7 @@ export const StatsScreen: React.FC<StatsScreenProps> = ({ showBack = false, onBa
       </section>
 
       <p className="dashboard-last-played">
-        {stats.lastPlayedAt ? (
+        {typeof stats.lastPlayedAt === 'number' ? (
           <>
             {t.dashboard.lastPlayed}: {formatRelativeTime(stats.lastPlayedAt, language)}
             {stats.lastPlayedVariant && (

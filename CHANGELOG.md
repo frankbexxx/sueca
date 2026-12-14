@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F3.5 closure (2026-12-14)
+- The author accepts F3.5, F3.5A and F3.5B. The functional checks are a zero start, one regulatory Sueca conclusion, one history row, 1 match and 1 win, reload without a duplicate, a new match, and the correct last-played line.
+- Documented regression, not repeated in this closure: 302 files, 2384 PASS, 1 skipped, TypeScript PASS, build PASS, `git diff --check` PASS.
+- An ambiguous old result can stay out of the totals and remains preserved. The three-column statistics layout stays for F6. Real-data migration and physical Android validation remain pending. F3.6 is not started. Earlier reservations stay.
+
+### F3.5B statistics display consistency (2026-12-14)
+- The totals already added indexed conclusions. The sentence "not played yet" still looked only at the legacy timestamp. The sentence now uses the later of that timestamp and the indexed conclusions.
+- The three-column statistics layout is recorded for F6 and is not applied here. Acceptance is in the F3.5 closure of the same date.
+
+### F3.5A legacy completion reconciliation (2026-12-14)
+- A terminal snapshot from the earlier autosave can already be in the legacy totals without a matching match id. The result in the snapshot is not proof that it was never counted. That case is archived, the mode is freed, and the pin is not playable. Completed matches, wins, losses, abandons and shared wins stay unchanged. The snapshot and the legacy rows stay.
+- A result whose legacy id is this match is not counted again. A match created on the current path, which does not write a legacy result, still completes once. The player is not asked to decide. Real data is not migrated or deleted.
+- Acceptance is in the F3.5 closure of the same date. F3.6 is not started.
+
+### F3.5 transactional completion (2026-12-14)
+- A new solo match completes or is abandoned in one transaction. The permanent match id is the result identity. Repeating it does not add another win, loss or completion. Equal results with different ids stay distinct.
+- Legacy history remains. New indexed results are not keyed by the result fingerprint. Screens add the new counters to the existing totals and do not split the legacy baseline. The history cap is not the accumulated total.
+- A legacy row with this match id releases the mode without another statistic. A result only present in the snapshot is not counted again; F3.5A archives it. A completed match without a record and without that result is left as evidence. Real data is not migrated.
+- Acceptance is in the F3.5 closure of the same date. F3.6 is not started. Earlier reservations stay.
+
 ### F3.3 / F3.4 closure (2026-12-14)
 - F3.3 autosaves a new solo match. F3.4 restores that match in a manual pause. F3.4A takes write authority on explicit resume. F3.4B keeps the recovery dialog exclusive of decision sheets. F3.4C writes the pin and confirms only after the transaction.
 - Author visual acceptance, Chromium, 360×707: 10/10. Sueca, Hearts, Spades normal, Spades Nil, King normal reveal and negatives, King Synthetic, six sessions together, cancelled replacement, pin restore and completed replacement. The abandoned match has no playable pin. The six modalities and four legacy sessions remain available.

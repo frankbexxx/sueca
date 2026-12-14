@@ -5,6 +5,9 @@
  * There is no pending-operation journal: an aborted transaction leaves the
  * previous revision and writes nothing. A future terminal-then-complete split
  * would be a new schema version.
+ *
+ * Optional match fields `resultAuthority`, `reconciliation` and `preservedState`
+ * stay on schema 1. They do not require a new version or a data migration.
  */
 
 export const PERSISTENCE_DB_NAME = 'suecaoPersistence';

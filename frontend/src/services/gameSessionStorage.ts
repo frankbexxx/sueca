@@ -56,6 +56,10 @@ const emptyStats = (): LocalStats => ({
   }
 });
 
+export function blankLocalStats(): LocalStats {
+  return emptyStats();
+}
+
 function isVariantKey(value: string): value is GameVariant {
   return (ALL_VARIANTS as string[]).includes(value);
 }

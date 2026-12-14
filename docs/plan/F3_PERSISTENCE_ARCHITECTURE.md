@@ -2,7 +2,7 @@
 
 **Versão:** 1. **Data:** 2026-12-13. **Esquema:** `suecaoPersistence` versão 1.
 
-Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.6, a migração dos dados reais e a validação no Android não estão feitas.
+Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. F3.6, a migração dos dados reais e a validação física no Android não estão feitas.
 
 Pin, neste documento, é um snapshot fixado de uma partida. Não é um código de segurança. O seu uso é facultativo. Não há autenticação nem conta.
 
@@ -14,12 +14,12 @@ Pin, neste documento, é um snapshot fixado de uma partida. Não é um código d
 | D02 | Spades normal e Spades Nil têm sessões independentes. | Implementado. Igual a D01. |
 | D03 | Substituir uma partida guardada exige confirmação. | Implementado para uma partida em curso. Um snapshot terminal fica guardado e não é substituído. |
 | D04 | A retoma começa em pausa manual. | Implementado. Nada joga até Retomar. |
-| D05 | Abandonar não conta como derrota. | Aprovado. O contrato soma o abandono à parte. O jogo ainda não o chama. |
+| D05 | Abandonar não conta como derrota. | Implementado. A substituição confirmada abandona a partida anterior. Cancelar não escreve. |
 | D06 | A migração copia e preserva a origem. | Aprovado e implementado. Não corre no arranque e não foi aplicada aos dados reais. |
-| D07 | Há contador e registo mínimo de abandono. | Aprovado. Contrato implementado. Apresentação em F6. |
-| D08 | Vitória partilhada conta como vitória do lugar local. | Aprovado. O contrato grava `tiedSeats` e `localPlayerWon`. |
+| D07 | Há contador e registo mínimo de abandono. | Implementado no registo. A apresentação detalhada fica em F6. |
+| D08 | Vitória partilhada conta como vitória do lugar local. | Implementado no King. Um `tiedSeats` que inclui o lugar local conta uma vitória e uma vitória partilhada. |
 | D09 | Há seis Pins independentes. | Aprovado e implementado na base nova. |
-| D10 | Estatísticas por modalidade e globais. | Aprovado. A base legada fica selada, sem repartir por modalidade. Apresentação em F6. |
+| D10 | Estatísticas por modalidade e globais. | Implementado nos contadores. A base legada não se reparte. A apresentação detalhada fica em F6. |
 | D11 | Os temporizadores da fase reconstroem-se depois de Retomar. | Implementado. O prazo absoluto do Hearts não autoriza avançar durante a pausa. O tempo restante arma-se em Retomar. |
 | D12 | IndexedDB é o armazenamento principal da partida. | Implementado para a partida solo nova. As sessões legadas continuam visíveis. As preferências ficam em `localStorage`. |
 | D13 | Os contadores ficam em F3. A apresentação fica em F6. | Aprovado. |
@@ -81,7 +81,7 @@ O prazo de troca do Hearts deixa de ser um instante absoluto durante a pausa. Um
 
 Um Pin anterior pede confirmação. A revisão aumenta e o `matchId` mantém-se. A mesa abre em pausa. Um Pin terminado, abandonado ou ambíguo não é jogável e não escreve estatística. Uma gravação inválida fica guardada.
 
-As classes da transição para F3.5 são: A, partida activa; B, terminal com resultado legado já associado a este `matchId`; C, terminal sem essa evidência; D, abandonada. O histórico actual não guarda `matchId`, por isso um snapshot terminal fica em C. Não se apaga e não se conta outra vez. Uma partida nova da mesma modalidade não liberta esse lugar. F3.5 tem de arquivar o snapshot e escrever o resultado uma só vez.
+As classes da transição são: A, partida activa; B, terminal com resultado legado já associado a este `matchId`; C, terminal sem essa evidência; D, abandonada. O histórico actual não guarda `matchId`. A presença do resultado no snapshot não prova que ainda não foi contabilizado. F3.5A arquiva esse caso, liberta a modalidade e não soma estatísticas. O resultado associado a este `matchId` também não soma. Um resultado criado no caminho actual, que não escreve o histórico legado, conclui uma vez.
 
 A migração continua fora do arranque e fora dos dados reais. Os testes usam um perfil isolado. Uma falha de abertura não cai para memória.
 
@@ -93,7 +93,7 @@ A mesa recuperada abre em pausa e mostra «Partida recuperada», «Continua exac
 
 Se outra instância ficou com a escrita, a mesa anterior diz «Esta mesa parou de gravar» e oferece «Retomar aqui», que carrega a revisão mais recente. A mesma frase serve a Web e a WebView Android. Não há um segundo protocolo de concorrência no Android.
 
-F3.5 não está feita. F3.6 valida no browser de jogo e no Android. F3.7 é a auditoria independente.
+F3.5 grava a conclusão. F3.6 valida no browser de jogo e no Android. F3.7 é a auditoria independente. A aceitação visual de F3.5 não está feita.
 
 ## O que a F3.4B faz
 
@@ -111,6 +111,40 @@ O Pin grava a mesa actual e só depois mostra «Partida fixada com sucesso.» A 
 
 Em 2026-12-14 o autor aceita o comportamento visto em Chromium, viewport 360×707, nas dez verificações: Sueca, Hearts, Spades normal, Spades Nil, King normal na viragem e nos negativos, King Sintético, coexistência das seis sessões, cancelamento da substituição, retoma de Pin e substituição efectiva. O Pin jogável da partida abandonada não aparece. As quatro sessões legadas continuam disponíveis.
 
-Esta aceitação é visual. A regressão documentada, 299 ficheiros, 2353 testes passados e 1 ignorado, com TypeScript, build e `git diff --check`, não foi repetida neste fecho e não substitui a prova visual. Nenhuma das duas certifica a integridade interna das estatísticas. F3.5 e F3.6 continuam por fazer.
+Esta aceitação é visual. A regressão documentada, 299 ficheiros, 2353 testes passados e 1 ignorado, com TypeScript, build e `git diff --check`, não foi repetida neste fecho e não substitui a prova visual. Nenhuma das duas certifica a integridade interna das estatísticas. F3.6 continua por fazer.
+
+## O que a F3.5 faz
+
+A conclusão de uma partida solo nova deixa o histórico legado e passa por uma transacção. Essa transacção valida o `matchId`, o epoch e a revisão, grava o estado terminal, cria um `CompletionRecord`, actualiza os contadores, marca a partida como concluída, liberta a sessão e invalida o Pin desse `matchId`. Uma segunda conclusão do mesmo `matchId` devolve o registo existente. Dois resultados iguais com `matchId` diferente contam duas vezes. A impressão digital do resultado deixa de ser a identidade IndexedDB.
+
+Uma transacção falhada não avança a revisão, não cria o registo e não soma estatísticas. O resultado pendente pode ser repetido. Se o registo já existe, não se liquida outra vez.
+
+Classe A permanece activa. Classe B, com um registo legado cujo identificador é este `matchId`, liberta a modalidade e não soma outra estatística. Um snapshot terminal sem essa associação fica com contabilização desconhecida: F3.5A arquiva-o, conserva o snapshot e não soma partida concluída, vitória, derrota, abandono nem vitória partilhada. A modalidade fica livre e o Pin desse `matchId` deixa de ser jogável. Uma partida criada neste caminho traz autoridade própria e, se o motor tiver resultado, conclui uma vez. Classe D mantém o abandono. Uma partida marcada concluída pela etapa anterior, sem `CompletionRecord` e sem sessão, não é inventada e não é importada. A migração dos dados reais não corre.
+
+O abandono confirmado cria um `AbandonRecord`, soma o contador próprio e não soma vitória, derrota nem partida concluída. Cancelar a substituição não escreve. O Pin da partida abandonada ou concluída deixa de ser jogável.
+
+Os contadores novos são por modalidade: concluídas, vitórias, derrotas, abandonos e vitórias partilhadas. Os ecrãs existentes somam esses contadores aos totais legados, sem repartir a base antiga. O limite da lista não é o total. O detalhe novo fica para F6.
+
+O fecho está em «Fecho de F3.5». F3.6 não está iniciada.
+
+## O que a F3.5A faz
+
+Um snapshot terminal gravado antes desta conclusão pode já estar nos totais legados. O histórico não guarda o `matchId`, por isso o resultado dentro do snapshot não chega para provar que ainda não foi contabilizado. Não se associa por nomes, pontuação, datas ou texto.
+
+Se o histórico legado tem este `matchId`, a modalidade liberta-se e as estatísticas não aumentam. Se a partida foi criada no caminho actual, que não escreve o resultado legado, a conclusão transaccional corre uma vez. Nos outros casos terminais o snapshot fica arquivado com estado de reconciliação, a modalidade liberta-se, o Pin deixa de ser jogável e nenhum contador aumenta. Repetir ou recarregar não soma. Os registos antigos mantêm-se.
+
+O jogador não escolhe se a partida já foi contabilizada e pode começar outra de imediato. A migração dos dados reais não corre. A aceitação está no fecho de F3.5.
+
+## O que a F3.5B faz
+
+Os totais do ecrã já somavam as conclusões novas. A frase «Ainda não jogaste» continuava a depender só da data legada, que esta conclusão não escreve. A frase passa a usar a data mais recente entre essa marca e as conclusões. Sem nenhuma das duas, a frase de ausência mantém-se. O desenho de três colunas fica para F6 e não é aplicado aqui.
+
+## Fecho de F3.5
+
+Em 2026-12-14 o autor aceita F3.5, F3.5A e F3.5B. A validação funcional cobre totais iniciais a zero, a conclusão regulamentar da Sueca, um único resultado no histórico, 1 partida e 1 vitória, reload sem duplicação, partida nova e a informação da última partida. A regressão documentada, não repetida neste fecho, é 302 ficheiros, 2384 PASS, 1 skipped, TypeScript, build e `git diff --check`.
+
+A reconciliação conservadora pode deixar um resultado antigo ambíguo fora dos totais. O snapshot e os registos antigos mantêm-se. A apresentação dos indicadores em três colunas horizontais fica para F6: Partidas, Vitórias e Taxa de vitória, com o título acima do valor e os valores destacados e centrados.
+
+A migração dos dados reais e a validação física no Android continuam pendentes. F3.6 não está iniciada.
 
 Reservas mantidas e acrescentadas, sem implementação: compressão horizontal intermitente da mesa Phaser ao iniciar Spades normal; painel de Spades demasiado grande; sobreposição de Blind Nil e «Ver mão»; contador do King Sintético de vaza 9 para 8 e depois para 10, com pontuação correcta após liquidação e causa por determinar; simplificação de textos técnicos; apresentação das sessões guardadas. As reservas anteriores de F2 e de F4 mantêm-se.

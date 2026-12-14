@@ -17,6 +17,8 @@ import {
   type ModalityId
 } from './modality';
 import { neutralizeHeartsDeadline, phaseTimerFromState } from './phaseTimer';
+import type { CompletionInput } from './completionPayload';
+import { reconcileTerminalSlot, type ReconcileResult } from './terminalReconcile';
 import { snapshotIsTerminal } from './terminalClass';
 import { openIndexedDbPersistence } from './index';
 import type { ActiveSession, PersistedConfig, PhaseTimer } from './types';
@@ -107,8 +109,8 @@ function persistedConfig(modalityId: ModalityId, config: SoloMatchConfig): Persi
  * One writer and one ordered save chain for a solo match.
  * Identity is created inside the first committed snapshot.
  * A failed save keeps that snapshot for a later retry and does not replay a move.
- * Game over stays an ordinary revision: completion and statistics stay on the
- * existing result path until the history cutover.
+ * Game over of an integrated match is one transactional completion.
+ * The matchId is the result identity. A repeated finish does not count again.
  */
 export class MatchPersistenceCoordinator {
   private listener: ((kind: PersistenceFailureKind | null) => void) | null = null;
@@ -118,6 +120,13 @@ export class MatchPersistenceCoordinator {
   private generation = 0;
   private hold: PersistenceFailureKind | null = null;
   private pending: unknown = null;
+  private pendingFinish: {
+    matchId: string;
+    expectedRevision: number;
+    state: unknown;
+    result: CompletionInput;
+  } | null = null;
+  private closedOut = false;
   private queuedFingerprint = '';
   private heldPhaseTimer: PhaseTimer | null = null;
   private tail: Promise<void> = Promise.resolve();
@@ -163,12 +172,15 @@ export class MatchPersistenceCoordinator {
     config: SoloMatchConfig;
     state: unknown;
     confirmReplace?: boolean;
+    legacyRecords?: { id: string }[];
   }): Promise<OpenMatchResult> {
     this.generation += 1;
     await this.tail;
     this.matchId = null;
     this.modalityId = null;
     this.pending = null;
+    this.pendingFinish = null;
+    this.closedOut = false;
     this.hold = null;
     const resolved = resolveLegacyModality(input.config.gameVariant, input.config.rulesPresetId);
     if (!resolved.ok) return { status: 'unmapped', reason: resolved.reason };
@@ -180,12 +192,20 @@ export class MatchPersistenceCoordinator {
         this.listener?.('writer-lost');
         return { status: 'writer-lost' };
       }
-      const existing = await this.gateway.readActive(modalityId);
+      let existing = await this.gateway.readActive(modalityId);
       if (existing && (await this.blocksPlay(existing.matchId))) {
         return { status: 'ambiguous', matchId: existing.matchId };
       }
       if (existing && terminalSnapshot(existing.state)) {
-        return { status: 'terminal-held', matchId: existing.matchId, modalityId };
+        try {
+          await reconcileTerminalSlot(this.gateway, modalityId, input.legacyRecords ?? []);
+        } catch (error) {
+          return { status: 'failed', kind: classifyPersistenceFailure(error) };
+        }
+        existing = await this.gateway.readActive(modalityId);
+        if (existing && terminalSnapshot(existing.state)) {
+          return { status: 'terminal-held', matchId: existing.matchId, modalityId };
+        }
       }
       if (existing && !input.confirmReplace) {
         return {
@@ -231,8 +251,60 @@ export class MatchPersistenceCoordinator {
     }
   }
 
+  /**
+   * Records the engine result once. Confirmation is the resolved transaction.
+   * A lost epoch, a stale revision or an aborted write keeps the pending result.
+   */
+  finish(state: unknown, result: CompletionInput): Promise<'completed' | 'already' | 'failed'> {
+    if (!this.matchId || !this.modalityId || this.closedOut) return Promise.resolve('failed');
+    const generation = this.generation;
+    const matchId = this.matchId;
+    const expectedRevision = this.confirmedRevision;
+    this.pendingFinish = { matchId, expectedRevision, state, result };
+    const job = this.tail.then(() => this.writeFinish(generation, matchId));
+    this.tail = job.then(
+      () => undefined,
+      () => undefined
+    );
+    return job;
+  }
+
+  abandon(reason: 'explicit' | 'new-match' = 'explicit'): Promise<'abandoned' | 'already' | 'failed'> {
+    if (!this.matchId || this.closedOut) return Promise.resolve('failed');
+    const generation = this.generation;
+    const matchId = this.matchId;
+    const job = this.tail.then(async (): Promise<'abandoned' | 'already' | 'failed'> => {
+      if (generation !== this.generation || matchId !== this.matchId) return 'failed';
+      try {
+        const prior = await this.gateway.readAbandon(matchId);
+        await this.gateway.abandonMatch(matchId, reason);
+        if (generation !== this.generation || matchId !== this.matchId) return 'failed';
+        this.closedOut = true;
+        this.pendingFinish = null;
+        this.hold = null;
+        this.listener?.(null);
+        return prior ? 'already' : 'abandoned';
+      } catch (error) {
+        if (generation !== this.generation || matchId !== this.matchId) return 'failed';
+        const kind = classifyPersistenceFailure(error);
+        this.hold = kind;
+        this.listener?.(kind);
+        return 'failed';
+      }
+    });
+    this.tail = job.then(
+      () => undefined,
+      () => undefined
+    );
+    return job;
+  }
+
+  reconcileHeld(modalityId: ModalityId, records: { id: string }[] = []): Promise<ReconcileResult> {
+    return reconcileTerminalSlot(this.gateway, modalityId, records);
+  }
+
   noteBoundary(state: unknown): Promise<void> {
-    if (!this.matchId || !this.modalityId || this.hold) return Promise.resolve();
+    if (!this.matchId || !this.modalityId || this.hold || this.closedOut) return Promise.resolve();
     const snapshot = toJson(state);
     const fingerprint = contentHash(snapshot);
     if (fingerprint === this.queuedFingerprint) return Promise.resolve();
@@ -262,6 +334,8 @@ export class MatchPersistenceCoordinator {
     await this.tail;
     this.hold = null;
     this.pending = null;
+    this.pendingFinish = null;
+    this.closedOut = false;
     try {
       const active = await this.gateway.takeOverActive(modalityId);
       if (!active) return { status: 'missing' };
@@ -279,6 +353,8 @@ export class MatchPersistenceCoordinator {
     await this.tail;
     this.hold = null;
     this.pending = null;
+    this.pendingFinish = null;
+    this.closedOut = false;
     try {
       const pin = await this.gateway.readPin(modalityId);
       if (!pin) return { status: 'missing' };
@@ -460,7 +536,7 @@ export class MatchPersistenceCoordinator {
     snapshot: unknown
   ): Promise<void> {
     if (this.commitWait) await this.commitWait();
-    if (generation !== this.generation || matchId !== this.matchId) return;
+    if (generation !== this.generation || matchId !== this.matchId || this.closedOut) return;
     if (this.hold === 'writer-lost' || this.hold === 'revision-conflict') return;
     if (this.hold) {
       this.pending = snapshot;
@@ -491,7 +567,42 @@ export class MatchPersistenceCoordinator {
     }
   }
 
+  private async writeFinish(
+    generation: number,
+    matchId: string
+  ): Promise<'completed' | 'already' | 'failed'> {
+    const pending = this.pendingFinish;
+    if (!pending || pending.matchId !== matchId) return 'failed';
+    if (generation !== this.generation) return 'failed';
+    pending.expectedRevision = this.confirmedRevision;
+    try {
+      const outcome = await this.gateway.finishMatch({
+        matchId: pending.matchId,
+        expectedRevision: pending.expectedRevision,
+        state: pending.state,
+        result: pending.result
+      });
+      if (generation !== this.generation || this.matchId !== matchId) return 'failed';
+      this.pendingFinish = null;
+      this.closedOut = true;
+      this.hold = null;
+      this.listener?.(null);
+      return outcome.already ? 'already' : 'completed';
+    } catch (error) {
+      if (generation !== this.generation || this.matchId !== matchId) return 'failed';
+      const kind = classifyPersistenceFailure(error);
+      this.hold = kind;
+      if (kind === 'writer-lost') this.stopAlive();
+      this.listener?.(kind);
+      return 'failed';
+    }
+  }
+
   private async retryPending(): Promise<boolean> {
+    if (this.pendingFinish && this.matchId === this.pendingFinish.matchId) {
+      const outcome = await this.writeFinish(this.generation, this.pendingFinish.matchId);
+      return outcome === 'completed' || outcome === 'already';
+    }
     if (
       !this.hold ||
       this.hold === 'writer-lost' ||
@@ -532,7 +643,13 @@ export class MatchPersistenceCoordinator {
   }
 }
 
-export async function createSoloCoordinator(isolated: boolean): Promise<MatchPersistenceCoordinator> {
-  const gateway = await openIndexedDbPersistence({ isolated });
+export async function createSoloCoordinator(
+  isolated: boolean,
+  databaseName?: string
+): Promise<MatchPersistenceCoordinator> {
+  const gateway = await openIndexedDbPersistence({
+    isolated,
+    ...(databaseName ? { databaseName } : {})
+  });
   return new MatchPersistenceCoordinator(gateway);
 }

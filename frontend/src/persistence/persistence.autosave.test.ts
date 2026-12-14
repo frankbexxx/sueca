@@ -215,7 +215,9 @@ describe('solo autosave', () => {
     expect((await gateway.readStatistics())?.byModality['king-normal']).toEqual({
       completed: 0,
       wins: 0,
-      abandoned: 1
+      losses: 0,
+      abandoned: 1,
+      sharedWins: 0
     });
     expect((await gateway.readActive('king-normal'))?.matchId).toBe(second.matchId);
   });
@@ -395,23 +397,18 @@ describe('solo autosave', () => {
     expect(await gateway.readAbandon(opened.matchId)).toBeUndefined();
     expect(await gateway.readStatistics()).toBeUndefined();
     expect((await gateway.readActive('sueca'))?.matchId).toBe(opened.matchId);
-    const blocked = await coordinator.openMatch({
+    const replaced = await coordinator.openMatch({
       config: configFor('sueca'),
       state: { fresh: true }
     });
-    expect(blocked.status).toBe('terminal-held');
-    expect((await gateway.readActive('sueca'))?.matchId).toBe(opened.matchId);
-    const replaced = await coordinator.openMatch({
-      config: configFor('sueca'),
-      state: { fresh: true },
-      confirmReplace: true
-    });
-    expect(replaced.status).toBe('terminal-held');
+    expect(replaced.status).toBe('opened');
     expect(await gateway.readCompletion(opened.matchId)).toBeUndefined();
     expect(await gateway.readAbandon(opened.matchId)).toBeUndefined();
     expect(await gateway.readStatistics()).toBeUndefined();
-    expect((await gateway.readMatch(opened.matchId))?.lifecycleStatus).toBe('active');
-    expect((await gateway.readActive('sueca'))?.state).toEqual(terminal);
+    expect((await gateway.readMatch(opened.matchId))?.lifecycleStatus).toBe('completed');
+    expect((await gateway.readMatch(opened.matchId))?.reconciliation).toBe('indexed-unresolved');
+    expect((await gateway.readActive('sueca'))?.matchId).not.toBe(opened.matchId);
+    expect((await gateway.readActive('sueca'))?.state).toEqual({ fresh: true });
     const source = readFileSync(join(process.cwd(), 'src/components/GameBoard.tsx'), 'utf8');
     expect(source.includes('completeMatch')).toBe(false);
     expect(source.includes('abandonMatch')).toBe(false);

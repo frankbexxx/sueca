@@ -72,6 +72,67 @@ export function suecaRegulatorySteps(maxTricks = 10): RegulatoryStep[] {
   return steps;
 }
 
+function copyState(state: GameState): GameState {
+  return JSON.parse(JSON.stringify(state)) as GameState;
+}
+
+/** Plays from a copy. True when that line reaches the end of the match. */
+function lineEndsMatch(state: GameState): boolean {
+  const game = new SuecaGame();
+  try {
+    game.restoreState(copyState(state));
+  } catch {
+    return false;
+  }
+  for (let guard = 0; guard < 40; guard += 1) {
+    const current = game.getCurrentState();
+    if (current.isGameOver) return true;
+    if (current.waitingForRoundEnd) return false;
+    if (current.waitingForTrickEnd) {
+      game.finishTrick(current);
+      continue;
+    }
+    if (!playLegal(game)) return false;
+  }
+  return game.getCurrentState().isGameOver;
+}
+
+/** South's last card of the round that ends the match. Built by the Sueca engine. */
+export function suecaNearEndState(
+  names: string[],
+  options: { playDirection?: 'left' | 'right'; aiDifficulty?: string; rulesPresetId?: string } = {}
+): GameState | null {
+  const game = new SuecaGame();
+  const initial = game.initialize(names, {
+    playDirection: options.playDirection === 'left' ? 'left' : 'right',
+    aiDifficulty: options.aiDifficulty ?? 'medium',
+    rulesPresetId: options.rulesPresetId
+  });
+  game.startRound(initial);
+  for (let guard = 0; guard < 500; guard += 1) {
+    const state = game.getCurrentState();
+    if (state.isGameOver) return null;
+    if (state.waitingForRoundStart) {
+      game.startRound(state);
+      continue;
+    }
+    if (state.waitingForRoundEnd) {
+      game.continueToNextRound(state);
+      continue;
+    }
+    const south = state.players[0]?.hand?.length ?? 0;
+    if (south === 1 && state.currentPlayerIndex === 0 && !state.waitingForTrickEnd) {
+      if (lineEndsMatch(state)) return state;
+    }
+    if (state.waitingForTrickEnd) {
+      game.finishTrick(state);
+      continue;
+    }
+    if (!playLegal(game)) return null;
+  }
+  return null;
+}
+
 export function heartsPassSteps(): RegulatoryStep[] {
   const game = new HeartsGame();
   const steps: RegulatoryStep[] = [];

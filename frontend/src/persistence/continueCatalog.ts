@@ -1,4 +1,5 @@
 import type { PersistenceGateway } from './gateway';
+import { authorValidationRequested, AUTHOR_VALIDATION_DB } from './authorValidation';
 import { openIndexedDbPersistence } from './index';
 import { MODALITY_IDS, type ModalityId } from './modality';
 import { indexedDbPresent } from './soloSessionAuthority';
@@ -121,7 +122,9 @@ export async function listIndexedContinue(): Promise<IndexedContinueCatalog> {
   if (!indexedDbPresent()) return { active: [], pins: [], openError: false };
   let gateway: PersistenceGateway;
   try {
-    gateway = await openIndexedDbPersistence();
+    gateway = await openIndexedDbPersistence(
+      authorValidationRequested() ? { databaseName: AUTHOR_VALIDATION_DB } : {}
+    );
   } catch {
     return { active: [], pins: [], openError: true };
   }

@@ -27,6 +27,7 @@ import type {
   CompletionRecord,
   IntegrityRecord,
   MatchIdentity,
+  ModalityCounters,
   PersistedConfig,
   PhaseTimer,
   PinnedSession,
@@ -35,7 +36,14 @@ import type {
   WriterClaim,
   WriterLock
 } from './types';
-import { emptyCounters, migrateLegacyBundle, type LegacyBundle, type MigrationReport } from './legacyMigration';
+import {
+  countersOf,
+  emptyCounters,
+  migrateLegacyBundle,
+  type LegacyBundle,
+  type MigrationReport
+} from './legacyMigration';
+import type { CompletionInput } from './completionPayload';
 
 export interface GatewayOptions {
   writerId?: string;
@@ -170,7 +178,8 @@ export class PersistenceGateway {
         createdAt,
         updatedAt: createdAt,
         lifecycleStatus: 'active',
-        highWaterRevision: 1
+        highWaterRevision: 1,
+        resultAuthority: 'indexed-exclusive'
       };
       const session: ActiveSession = {
         modalityId: input.modalityId,
@@ -298,15 +307,96 @@ export class PersistenceGateway {
     });
   }
 
-  completeMatch(
-    matchId: string,
-    result: Omit<CompletionRecord, 'matchId' | 'modalityId' | 'completedAt' | 'revision'>
-  ): Promise<CompletionRecord> {
+  completeMatch(matchId: string, result: CompletionInput): Promise<CompletionRecord> {
     return this.backend.run('readwrite', async (tx) => {
       await this.requireWriter(tx);
       const record = await this.closeMatch(tx, matchId, 'complete', 'explicit', result);
       return record as CompletionRecord;
     });
+  }
+
+  /**
+   * One transaction: epoch, revision, terminal snapshot, completion, statistics,
+   * completed status, and release of the active session and the matching pin.
+   * A completion that already exists is returned and is not counted again.
+   */
+  finishMatch(input: {
+    matchId: string;
+    expectedRevision: number;
+    state: unknown;
+    result: CompletionInput;
+    countStatistics?: boolean;
+    /** A vacated match kept the completed status and lost the snapshot. Do not invent a result for it. */
+    allowCompletedWithoutRecord?: boolean;
+  }): Promise<{ record: CompletionRecord; already: boolean }> {
+    return this.backend.run('readwrite', async (tx) => {
+      await this.requireWriter(tx);
+      const prior = await tx.get<CompletionRecord>('completions', input.matchId);
+      const record = await this.closeMatch(tx, input.matchId, 'complete', 'explicit', input.result, {
+        expectedRevision: input.expectedRevision,
+        state: input.state,
+        countStatistics: input.countStatistics !== false,
+        allowCompletedWithoutRecord: input.allowCompletedWithoutRecord === true
+      });
+      return { record: record as CompletionRecord, already: prior != null };
+    });
+  }
+
+  /**
+   * Class B without an engine result: free the slot, keep the legacy result,
+   * and do not write a second statistic or a made-up score.
+   */
+  archiveWithoutStatistic(matchId: string, expectedRevision: number): Promise<void> {
+    return this.archiveTerminal({
+      matchId,
+      expectedRevision,
+      reconciliation: 'legacy-registered',
+      preservedState: undefined
+    }).then(() => undefined);
+  }
+
+  /**
+   * Frees the modality and drops the matching pin.
+   * Does not write a completion, an abandon, or any counter.
+   */
+  archiveTerminal(input: {
+    matchId: string;
+    expectedRevision: number;
+    reconciliation: NonNullable<MatchIdentity['reconciliation']>;
+    preservedState: unknown;
+  }): Promise<{ already: boolean }> {
+    return this.backend.run('readwrite', async (tx) => {
+      await this.requireWriter(tx);
+      const match = await tx.get<MatchIdentity>('matches', input.matchId);
+      if (!match) throw new UnknownMatchError(input.matchId);
+      const completion = await tx.get<CompletionRecord>('completions', input.matchId);
+      const abandon = await tx.get<AbandonRecord>('abandons', input.matchId);
+      if (completion || abandon || match.reconciliation) {
+        await this.releaseSlot(tx, match.modalityId, input.matchId);
+        return { already: true };
+      }
+      if (match.lifecycleStatus === 'active' && match.revision !== input.expectedRevision) {
+        throw new StaleRevisionError(`expected ${input.expectedRevision}, current ${match.revision}`);
+      }
+      const active = await tx.get<ActiveSession>('activeSessions', match.modalityId);
+      match.lifecycleStatus = 'completed';
+      match.reconciliation = input.reconciliation;
+      match.preservedState = toJson(
+        input.preservedState !== undefined
+          ? input.preservedState
+          : active?.matchId === input.matchId
+            ? active.state
+            : null
+      );
+      match.updatedAt = new Date(this.now()).toISOString();
+      await tx.put('matches', match as unknown as Record<string, unknown>);
+      await this.releaseSlot(tx, match.modalityId, input.matchId);
+      return { already: false };
+    });
+  }
+
+  listMatches(): Promise<MatchIdentity[]> {
+    return this.backend.run('readonly', (tx) => tx.getAll<MatchIdentity>('matches'));
   }
 
   abandonMatch(matchId: string, reason: AbandonRecord['reason'] = 'explicit'): Promise<AbandonRecord> {
@@ -339,6 +429,10 @@ export class PersistenceGateway {
 
   readCompletion(matchId: string): Promise<CompletionRecord | undefined> {
     return this.backend.run('readonly', (tx) => tx.get<CompletionRecord>('completions', matchId));
+  }
+
+  listCompletions(): Promise<CompletionRecord[]> {
+    return this.backend.run('readonly', (tx) => tx.getAll<CompletionRecord>('completions'));
   }
 
   readAbandon(matchId: string): Promise<AbandonRecord | undefined> {
@@ -431,21 +525,66 @@ export class PersistenceGateway {
     matchId: string,
     kind: 'complete' | 'abandon',
     reason: AbandonRecord['reason'],
-    result?: Omit<CompletionRecord, 'matchId' | 'modalityId' | 'completedAt' | 'revision'>
+    result?: CompletionInput,
+    options?: {
+      expectedRevision?: number;
+      state?: unknown;
+      countStatistics?: boolean;
+      allowCompletedWithoutRecord?: boolean;
+    }
   ): Promise<CompletionRecord | AbandonRecord> {
     const match = await tx.get<MatchIdentity>('matches', matchId);
     if (!match) throw new UnknownMatchError(matchId);
     const completion = await tx.get<CompletionRecord>('completions', matchId);
     const abandon = await tx.get<AbandonRecord>('abandons', matchId);
-    if (completion || abandon || match.lifecycleStatus !== 'active') {
+    if (kind === 'complete' && completion) {
+      await this.releaseSlot(tx, match.modalityId, matchId);
+      return completion;
+    }
+    if (kind === 'abandon' && abandon) {
+      await this.releaseSlot(tx, match.modalityId, matchId);
+      return abandon;
+    }
+    if (
+      kind === 'complete' &&
+      (match.reconciliation === 'ambiguous' ||
+        match.reconciliation === 'indexed-unresolved' ||
+        match.reconciliation === 'legacy-registered')
+    ) {
+      await this.releaseSlot(tx, match.modalityId, matchId);
       throw new ExclusiveLifecycleError(matchId);
     }
+    const repair =
+      options?.allowCompletedWithoutRecord === true &&
+      kind === 'complete' &&
+      match.lifecycleStatus === 'completed' &&
+      !completion &&
+      !abandon;
+    if (!repair && (completion || abandon || match.lifecycleStatus !== 'active')) {
+      throw new ExclusiveLifecycleError(matchId);
+    }
+    if (options?.expectedRevision != null && match.revision !== options.expectedRevision) {
+      throw new StaleRevisionError(`expected ${options.expectedRevision}, current ${match.revision}`);
+    }
     await this.assertCountable(tx, matchId);
+    if (options?.state !== undefined) {
+      const active = await tx.get<ActiveSession>('activeSessions', match.modalityId);
+      if (active?.matchId === matchId) {
+        await tx.put('activeSessions', {
+          ...active,
+          state: toJson(options.state),
+          updatedAt: new Date(this.now()).toISOString()
+        } as unknown as Record<string, unknown>);
+      }
+    }
     const at = new Date(this.now()).toISOString();
     const stats = (await tx.get<StatisticsProjection>('statistics', STATISTICS_ID)) ?? emptyStatistics(at);
-    const counters = stats.byModality[match.modalityId];
+    const counters = countersOf(stats.byModality[match.modalityId]);
+    stats.byModality[match.modalityId] = counters;
+    const countStatistics = options?.countStatistics !== false;
     let record: CompletionRecord | AbandonRecord;
     if (kind === 'complete') {
+      const tied = result?.tiedSeats;
       const written: CompletionRecord = {
         matchId,
         modalityId: match.modalityId,
@@ -453,14 +592,14 @@ export class PersistenceGateway {
         revision: match.revision,
         resultKind: result?.resultKind ?? 'team',
         winner: result?.winner ?? null,
-        ...(result?.tiedSeats ? { tiedSeats: result.tiedSeats } : {}),
+        ...(tied && tied.length > 0 ? { tiedSeats: tied } : {}),
         localPlayerWon: result?.localPlayerWon ?? false,
         finalScores: toJson(result?.finalScores ?? {}),
         summary: result?.summary ?? ''
       };
       await tx.put('completions', written as unknown as Record<string, unknown>);
-      counters.completed += 1;
-      if (written.localPlayerWon) counters.wins += 1;
+      if (countStatistics) applyCompletionCounters(counters, written);
+      if (!countStatistics) match.reconciliation = 'legacy-registered';
       record = written;
       match.lifecycleStatus = 'completed';
     } else {
@@ -472,19 +611,32 @@ export class PersistenceGateway {
         reason
       };
       await tx.put('abandons', written as unknown as Record<string, unknown>);
-      counters.abandoned += 1;
+      if (countStatistics) counters.abandoned += 1;
       record = written;
       match.lifecycleStatus = 'abandoned';
     }
     match.updatedAt = at;
     await tx.put('matches', match as unknown as Record<string, unknown>);
     await tx.put('statistics', stats as unknown as Record<string, unknown>);
-    const active = await tx.get<ActiveSession>('activeSessions', match.modalityId);
-    if (active?.matchId === matchId) await tx.delete('activeSessions', match.modalityId);
-    const pin = await tx.get<PinnedSession>('pinnedSessions', match.modalityId);
-    if (pin?.matchId === matchId) await tx.delete('pinnedSessions', match.modalityId);
+    await this.releaseSlot(tx, match.modalityId, matchId);
     return record;
   }
+
+  private async releaseSlot(tx: StoreTx, modalityId: ModalityId, matchId: string): Promise<void> {
+    const active = await tx.get<ActiveSession>('activeSessions', modalityId);
+    if (active?.matchId === matchId) await tx.delete('activeSessions', modalityId);
+    const pin = await tx.get<PinnedSession>('pinnedSessions', modalityId);
+    if (pin?.matchId === matchId) await tx.delete('pinnedSessions', modalityId);
+  }
+}
+
+function applyCompletionCounters(counters: ModalityCounters, written: CompletionRecord): void {
+  counters.completed += 1;
+  const tied = written.tiedSeats ?? [];
+  if (written.localPlayerWon) counters.wins += 1;
+  if (written.localPlayerWon && tied.length > 1) counters.sharedWins += 1;
+  const loss = !written.localPlayerWon && (written.winner != null || tied.length > 1);
+  if (loss) counters.losses += 1;
 }
 
 function emptyStatistics(sealedAt: string | null): StatisticsProjection {

@@ -12,9 +12,17 @@ import {
   loadPinnedSessions,
   loadPinnedSession,
   pinGameSession,
-  unpinGameSession
+  unpinGameSession,
+  MAX_FINISHED
 } from '../../services/gameHistoryStorage';
-import { loadRecentFinishedFromHistory } from '../../services/matchHistoryStorage';
+import { authorValidationRequested } from '../../persistence/authorValidation';
+import {
+  mergeFinishedHistory,
+  presentedLegacyHistory,
+  readCompletions,
+  visibleFinishedHistory,
+  type PresentedFinished
+} from '../../persistence/presentedStatistics';
 import { getPreset } from '../../constants/rulesPresets';
 import {
   listIndexedContinue,
@@ -53,9 +61,21 @@ export const HistoryHubScreen: React.FC<HistoryHubScreenProps> = ({
       live = false;
     };
   }, []);
-  const continueCount = Object.keys(loadAllGameSessions()).length + indexedCounts.continue;
-  const pinnedCount = Object.keys(loadPinnedSessions()).length + indexedCounts.pinned;
-  const finishedCount = loadRecentFinishedFromHistory().length;
+  const legacySessions = authorValidationRequested() ? {} : loadAllGameSessions();
+  const legacyPins = authorValidationRequested() ? {} : loadPinnedSessions();
+  const continueCount = Object.keys(legacySessions).length + indexedCounts.continue;
+  const pinnedCount = Object.keys(legacyPins).length + indexedCounts.pinned;
+  const [finishedCount, setFinishedCount] = useState(() => presentedLegacyHistory().length);
+  useEffect(() => {
+    let live = true;
+    void readCompletions().then((rows) => {
+      if (!live) return;
+      setFinishedCount(mergeFinishedHistory(presentedLegacyHistory(), rows).length);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   return (
     <div className="shell-screen screen-history">
@@ -109,9 +129,23 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
   const { t, language } = useLanguage();
   const [, tick] = useState(0);
   const games = getAvailableGames();
-  const continueSessions = loadAllGameSessions();
-  const pinnedSessions = loadPinnedSessions();
-  const finishedGames = loadRecentFinishedFromHistory();
+  const continueSessions = authorValidationRequested() ? {} : loadAllGameSessions();
+  const pinnedSessions = authorValidationRequested() ? {} : loadPinnedSessions();
+  const [finishedRows, setFinishedRows] = useState<PresentedFinished[]>(() =>
+    visibleFinishedHistory(mergeFinishedHistory(presentedLegacyHistory(), []), MAX_FINISHED)
+  );
+  useEffect(() => {
+    let live = true;
+    void readCompletions().then((rows) => {
+      if (!live) return;
+      setFinishedRows(
+        visibleFinishedHistory(mergeFinishedHistory(presentedLegacyHistory(), rows), MAX_FINISHED)
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [tick]);
 
   const refresh = () => tick((n) => n + 1);
 
@@ -293,12 +327,16 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
 
       {section === 'finished' && (
         <section className="shell-panel">
-          {finishedGames.length === 0 ? (
+          {finishedRows.length === 0 ? (
             <p className="shell-empty">{t.historyScreen.emptyFinished}</p>
           ) : (
             <ul className="shell-list">
-              {finishedGames.map((entry) => (
-                <li key={`${entry.variant}-${entry.finishedAt}`} className="shell-list-row">
+              {finishedRows.map((entry) => (
+                <li
+                  key={`${entry.source}-${entry.id}`}
+                  className="shell-list-row"
+                  data-history-source={entry.source}
+                >
                   <span>
                     {games.find((g) => g.variant === entry.variant)?.name ?? entry.variant}
                   </span>

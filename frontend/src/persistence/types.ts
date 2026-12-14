@@ -2,6 +2,15 @@ import type { ModalityId } from './modality';
 
 export type LifecycleStatus = 'active' | 'completed' | 'abandoned';
 
+/** A match created on the path that does not write a legacy result. */
+export type ResultAuthority = 'indexed-exclusive';
+
+/**
+ * Why a terminal snapshot was archived without a counted completion.
+ * `ambiguous` means the legacy accounting is unknown.
+ */
+export type ReconciliationState = 'ambiguous' | 'legacy-registered' | 'indexed-unresolved';
+
 export interface MatchIdentity {
   matchId: string;
   modalityId: ModalityId;
@@ -12,6 +21,11 @@ export interface MatchIdentity {
   lifecycleStatus: LifecycleStatus;
   /** Highest revision ever committed for this match. Never decreases. */
   highWaterRevision: number;
+  /** Absent on a snapshot from before this path. Absence is not proof either way. */
+  resultAuthority?: ResultAuthority;
+  reconciliation?: ReconciliationState;
+  /** Terminal snapshot kept when the result is not counted again. */
+  preservedState?: unknown;
 }
 
 export interface PhaseTimer {
@@ -72,7 +86,11 @@ export interface AbandonRecord {
 export interface ModalityCounters {
   completed: number;
   wins: number;
+  /** Completed matches the local seat did not win. A team draw is not a loss. */
+  losses: number;
   abandoned: number;
+  /** Local wins where the engine named more than one winning seat. */
+  sharedWins: number;
 }
 
 export interface LegacyBaseline {

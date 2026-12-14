@@ -206,7 +206,13 @@ describe('F3.2A persistence hardening', () => {
     await expect(gateway.completeMatch(pin!.matchId, resultOf('pin again'))).rejects.toBeInstanceOf(
       AmbiguousOriginError
     );
-    expect((await gateway.readStatistics())?.byModality.sueca).toEqual({ completed: 1, wins: 1, abandoned: 0 });
+    expect((await gateway.readStatistics())?.byModality.sueca).toEqual({
+      completed: 1,
+      wins: 1,
+      losses: 0,
+      abandoned: 0,
+      sharedWins: 0
+    });
   });
 
   it('P01 and P02 restore an earlier pin without moving the revision backwards', async () => {
@@ -256,7 +262,9 @@ describe('F3.2A persistence hardening', () => {
     expect((await gateway.readStatistics())?.byModality['spades-nil']).toEqual({
       completed: 0,
       wins: 0,
-      abandoned: 1
+      losses: 0,
+      abandoned: 1,
+      sharedWins: 0
     });
   });
 
@@ -280,7 +288,9 @@ describe('F3.2A persistence hardening', () => {
     expect((await gateway.readStatistics())?.byModality['king-normal']).toEqual({
       completed: 1,
       wins: 1,
-      abandoned: 1
+      losses: 0,
+      abandoned: 1,
+      sharedWins: 0
     });
   });
 

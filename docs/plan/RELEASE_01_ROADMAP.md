@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-14. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3.2 implementada e F3.2A endurecida. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, têm aceitação funcional visual do autor. F3.5 e F3.6 não estão feitas. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
+**Data:** 2026-12-14. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3.2 implementada e F3.2A endurecida. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, têm aceitação funcional visual do autor. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. F3.6 não está feita. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -13,7 +13,7 @@ A sequência anterior, em que F2 era geometria, F3 era IA e F4 era persistência
 | F0 | Preservação e baseline | Concluída |
 | F1 | Levantamento funcional dos quatro jogos | Concluída, com reservas. Não é aceitação de produto. |
 | F2 | Fundação funcional | Concluída com reservas aceites, em 2026-12-12. F2.7-R6: PASS WITH RESERVATIONS. Baseline pronta. APK experimental pronta. |
-| F3 | Persistência e integridade | Em curso. F3.2 e F3.2A implementadas. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, aceites visualmente pelo autor em 2026-12-14. F3.5 e F3.6 não estão feitas. A migração dos dados reais não está feita. |
+| F3 | Persistência e integridade | Em curso. F3.2 e F3.2A implementadas. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, aceites visualmente pelo autor em 2026-12-14. F3.5, F3.5A e F3.5B aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. A apresentação em três colunas fica para F6. F3.6 não está feita. A migração dos dados reais e a validação física no Android não estão feitas. |
 | F4 | Geometria, UX e apresentação | Aprovada. Não iniciada. |
 | F5 | Inteligência artificial | Aprovada. Não iniciada. |
 | F6 | Histórico, estatísticas e acabamento | Aprovada. Não iniciada. |
@@ -148,7 +148,7 @@ F3.4B, 2026-12-14: o diálogo «Partida recuperada» fica sozinho enquanto esper
 
 F3.4C, 2026-12-14: o Pin deixa de depender de um diálogo que o próprio clique cancelava. A confirmação «Partida fixada com sucesso.» aparece depois da escrita.
 
-Fecho funcional F3.3/F3.4, 2026-12-14: o autor aceita visualmente, em Chromium a 360×707, 10/10: Sueca, Hearts, Spades normal, Spades Nil, King normal na viragem e nos negativos, King Sintético, as seis sessões em coexistência, o cancelamento da substituição, a retoma de Pin e a substituição efectiva. O Pin jogável da partida abandonada não aparece. As quatro sessões legadas continuam disponíveis. A prova visual não certifica as estatísticas. A regressão documentada é 299 ficheiros, 2353 PASS, 1 skipped, TypeScript, build e `git diff --check`. Este fecho não a repete. F3.5 e F3.6 continuam por fazer.
+Fecho funcional F3.3/F3.4, 2026-12-14: o autor aceita visualmente, em Chromium a 360×707, 10/10: Sueca, Hearts, Spades normal, Spades Nil, King normal na viragem e nos negativos, King Sintético, as seis sessões em coexistência, o cancelamento da substituição, a retoma de Pin e a substituição efectiva. O Pin jogável da partida abandonada não aparece. As quatro sessões legadas continuam disponíveis. A prova visual não certifica as estatísticas. A regressão documentada é 299 ficheiros, 2353 PASS, 1 skipped, TypeScript, build e `git diff --check`. Este fecho não a repete. F3.5, 2026-12-14: a conclusão e o abandono de uma partida solo nova ficam numa transacção. O `matchId` é a identidade do resultado. Uma repetição não soma outra vez. A base legada mantém-se e não se reparte. F3.5A, 2026-12-14: um resultado terminal sem associação ao `matchId` fica arquivado e não soma estatísticas. A modalidade liberta-se. No mesmo dia o autor passou as 6 verificações funcionais do cenário de Sueca. F3.5B alinha a frase da última partida com os totais. Fecho de F3.5, no mesmo dia: o autor aceita F3.5, F3.5A e F3.5B nessa validação funcional, incluindo a informação da última partida. A regressão documentada é 302 ficheiros, 2384 PASS, 1 skipped, TypeScript, build e `git diff --check`. Este fecho não a repete. Um resultado antigo ambíguo pode ficar fora dos totais e preservado. A disposição em três colunas fica para F6. A migração dos dados reais e a validação física no Android continuam pendentes. F3.6 não está iniciada.
 
 ## F4 — Geometria, UX e apresentação
 
@@ -217,6 +217,8 @@ Gates: um percurso PT e outro EN; estatísticas conferidas com partidas de refer
 Riscos: duplicar contagens ao separar modalidades; expor assets incompletos.
 
 Decisões pendentes: detalhe e retenção do histórico; consulta, exportação e eliminação; telemetria; catálogo; desenho de R16.
+
+Em 2026-12-14 o autor decide o bloco dos totais, para implementação em F6 e sem o aplicar agora. Três colunas horizontais: Partidas, Vitórias e Taxa de vitória. O título fica acima do valor. Os valores ficam destacados e centrados.
 
 ## F7 — Validação e publicação
 

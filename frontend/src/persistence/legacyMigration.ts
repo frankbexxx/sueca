@@ -55,14 +55,29 @@ export interface MigrationReport {
   statsSealed: boolean;
 }
 
+export function emptyCounter(): ModalityCounters {
+  return { completed: 0, wins: 0, losses: 0, abandoned: 0, sharedWins: 0 };
+}
+
 export function emptyCounters(): Record<ModalityId, ModalityCounters> {
   return {
-    sueca: { completed: 0, wins: 0, abandoned: 0 },
-    hearts: { completed: 0, wins: 0, abandoned: 0 },
-    'spades-normal': { completed: 0, wins: 0, abandoned: 0 },
-    'spades-nil': { completed: 0, wins: 0, abandoned: 0 },
-    'king-normal': { completed: 0, wins: 0, abandoned: 0 },
-    'king-synthetic': { completed: 0, wins: 0, abandoned: 0 }
+    sueca: emptyCounter(),
+    hearts: emptyCounter(),
+    'spades-normal': emptyCounter(),
+    'spades-nil': emptyCounter(),
+    'king-normal': emptyCounter(),
+    'king-synthetic': emptyCounter()
+  };
+}
+
+/** Fills counters written before losses and shared wins were stored. */
+export function countersOf(value: Partial<ModalityCounters> | undefined): ModalityCounters {
+  return {
+    completed: value?.completed ?? 0,
+    wins: value?.wins ?? 0,
+    losses: value?.losses ?? 0,
+    abandoned: value?.abandoned ?? 0,
+    sharedWins: value?.sharedWins ?? 0
   };
 }
 

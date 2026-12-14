@@ -340,8 +340,20 @@ describe('F3.2 persistence foundation', () => {
     const sealed = await gateway.readStatistics();
     expect(first.statsSealed).toBe(true);
     expect(sealed?.legacyBaseline).toEqual(stats);
-    expect(sealed?.byModality['king-normal']).toEqual({ completed: 0, wins: 0, abandoned: 0 });
-    expect(sealed?.byModality['king-synthetic']).toEqual({ completed: 0, wins: 0, abandoned: 0 });
+    expect(sealed?.byModality['king-normal']).toEqual({
+      completed: 0,
+      wins: 0,
+      losses: 0,
+      abandoned: 0,
+      sharedWins: 0
+    });
+    expect(sealed?.byModality['king-synthetic']).toEqual({
+      completed: 0,
+      wins: 0,
+      losses: 0,
+      abandoned: 0,
+      sharedWins: 0
+    });
     await gateway.migrate({ stats: { ...stats, gamesPlayed: 0, wins: 0 } });
     expect((await gateway.readStatistics())?.legacyBaseline?.gamesPlayed).toBe(160);
   });
@@ -462,15 +474,15 @@ describe('F3.2 persistence foundation', () => {
       summary: 'shared'
     });
     await expect(gateway.abandonMatch(finished.matchId)).rejects.toBeInstanceOf(ExclusiveLifecycleError);
-    await expect(
-      gateway.completeMatch(finished.matchId, {
-        resultKind: 'individual',
-        winner: null,
-        localPlayerWon: true,
-        finalScores: { players: [10, 10, 0, 0] },
-        summary: 'shared'
-      })
-    ).rejects.toBeInstanceOf(ExclusiveLifecycleError);
+    const repeated = await gateway.completeMatch(finished.matchId, {
+      resultKind: 'individual',
+      winner: null,
+      localPlayerWon: true,
+      finalScores: { players: [10, 10, 0, 0] },
+      summary: 'shared-again'
+    });
+    expect(repeated.summary).toBe('shared');
+    expect(await gateway.listCompletions()).toHaveLength(1);
     const replaced = await gateway.beginMatch({
       modalityId: 'spades-normal',
       config: configFor('spades-normal'),
@@ -490,8 +502,20 @@ describe('F3.2 persistence foundation', () => {
       confirmReplace: true
     });
     const stats = await gateway.readStatistics();
-    expect(stats?.byModality['king-synthetic']).toEqual({ completed: 1, wins: 1, abandoned: 0 });
-    expect(stats?.byModality['spades-normal']).toEqual({ completed: 0, wins: 0, abandoned: 1 });
+    expect(stats?.byModality['king-synthetic']).toEqual({
+      completed: 1,
+      wins: 1,
+      losses: 0,
+      abandoned: 0,
+      sharedWins: 1
+    });
+    expect(stats?.byModality['spades-normal']).toEqual({
+      completed: 0,
+      wins: 0,
+      losses: 0,
+      abandoned: 1,
+      sharedWins: 0
+    });
     expect(stats?.legacyBaseline).toBeNull();
     expect(await gateway.readAbandon(replaced.matchId)).toMatchObject({ reason: 'new-match' });
     expect(await gateway.readCompletion(replaced.matchId)).toBeUndefined();

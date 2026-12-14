@@ -3,9 +3,10 @@ import type { LifecycleStatus } from './types';
 /**
  * A — active and not finished.
  * B — finished, and a legacy result record already names this matchId.
- * C — finished, with no evidence that the legacy result was written.
+ * C — finished, and the legacy history does not name this matchId.
  * D — abandoned.
- * A missing matchId in the legacy history is not evidence. Do not infer B.
+ * A missing matchId is not proof the result was never counted. Do not infer B.
+ * A result stored in the snapshot is not that proof either.
  */
 export type SessionClass = 'A' | 'B' | 'C' | 'D';
 
