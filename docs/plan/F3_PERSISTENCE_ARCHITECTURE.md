@@ -2,7 +2,7 @@
 
 **Versão:** 1. **Data:** 2026-12-13. **Esquema:** `suecaoPersistence` versão 1.
 
-Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. Em 2026-12-15, F3.6A fecha a prova Web: migração no arranque, preservação legada, quarentena, conflito de sessão ocupada, um escritor e substituição na mesma transacção. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. A F3 global não está concluída. F3.6B gera a APK Experimental 03. F3.6C tem aceitação física do autor, PASS WITH RESERVATIONS, pendente da auditoria F3.7. A APK não está pronta para distribuição.
+Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. Em 2026-12-15, F3.6A fecha a prova Web: migração no arranque, preservação legada, quarentena, conflito de sessão ocupada, um escritor e substituição na mesma transacção. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. F3.6B gera a APK Experimental 03. F3.6C tem aceitação física do autor, PASS WITH RESERVATIONS. A auditoria F3.7 e a reauditoria ficam concluídas. Em 2026-12-15 a F3 fica encerrada com reservas. A Experimental 04 está aceite para utilização experimental. A distribuição geral não está autorizada. A publicação não está pronta.
 
 Pin, neste documento, é um snapshot fixado de uma partida. Não é um código de segurança. O seu uso é facultativo. Não há autenticação nem conta.
 
@@ -214,3 +214,21 @@ A evidência externa é opt-in, com `F37R1_EVIDENCE=1`, em `E:\SUECAO_EVIDENCE\2
 A reauditoria independente F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. Não altera o caminho de retoma. O P3 que permanece é a metadata legada. Continuam por demonstrar a quota física, o corte antes do commit e a suspensão real do separador. A vitória partilhada do King na aplicação e as reservas de F2, F4 e F6 mantêm-se.
 
 F3.7R3 reinstala as dependências com `npm ci`, sem mudar o lockfile e sem mudar código funcional. A suite repetida é 2410 PASS, 304 ficheiros, 1 skipped. A F3 global continua em curso.
+
+## F3.7R5
+
+O autor aprova a APK 04. F4-RECOVERY-TRANSIENT fica resolvida na correcção F3.7R1 e validada nessa APK. F4-CARD-RENDER-QUALITY mantém-se.
+
+O menu Histórico soma `localStorage` legado e sessões jogáveis do IndexedDB. O catálogo omite a variante já marcada no ledger como `imported` ou `conflict`. A migração não apaga a ranhura. A diferença observada, sete no menu e seis no catálogo, é essa ranhura. A sessão real migrada na F3.6C foi Hearts. Esta etapa não leu o aparelho. Não há segunda sessão no IndexedDB nem segunda conclusão. O contador não foi alterado. O relatório está em [../audits/2026-12-15_F3.7R5_ANDROID_ACCEPTANCE.md](../audits/2026-12-15_F3.7R5_ANDROID_ACCEPTANCE.md).
+
+## Fecho da F3
+
+Em 2026-12-15 a F3 fica encerrada com reservas. O baseline de código é `8d5e29e6f19fef402c23d5a8edf5fa0b522cfdb3`. A suite registada é 304 ficheiros, 2410 PASS, 1 skipped. TypeScript, o build de produção e o `npm ci` limpo passam. A auditoria independente e a reauditoria estão concluídas. P0 0, P1 0, P2 0. As reservas P3 ficam documentadas.
+
+A Experimental 04, `1.0-exp.4`, `versionCode` 4, está aceite para utilização experimental, com as reservas documentadas. A distribuição geral não está autorizada. A publicação não está pronta.
+
+F4-RECOVERY-TRANSIENT está encerrada. F4-CARD-RENDER-QUALITY permanece aberta. A F4 não está iniciada.
+
+F6-CATALOG-COUNT-CONSISTENCY fica para F6, sem implementação neste fecho. Cobre o contador de sessões jogáveis, o contador de Pins jogáveis, a exclusão dos registos legados arquivados e a mesma fonte para o contador e o catálogo. Os dados legados não se eliminam. A investigação não encontrou impacto na integridade da persistência. Este P3 não bloqueia o fecho.
+
+Permanecem a quota física, a interrupção antes do commit, a suspensão real do separador, a metadata `lastPlayedAt`, a vitória partilhada do King na aplicação e as restantes reservas de F2, F4 e F6.

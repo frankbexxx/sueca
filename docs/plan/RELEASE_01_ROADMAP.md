@@ -1,6 +1,6 @@
 # SUECÃO — Roadmap da Release 01
 
-**Data:** 2026-12-15. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3.2 implementada e F3.2A endurecida. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, têm aceitação funcional visual do autor. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. F3.6A fecha a prova Web com reservas. F3.6B gera a APK Experimental 03. F3.6C tem aceitação física do autor, PASS WITH RESERVATIONS. A auditoria independente registou P0 0, P1 0, P2 2 e P3 1. F3.7R1 corrige a inicialização transitória da retoma. A reauditoria F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. A regressão limpa F3.7R3 repete 2410 PASS. A F3 global não está concluída. A APK 03 não contém essa correcção e não está pronta para distribuição. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
+**Data:** 2026-12-15. **Estado:** F0 concluída. F1 concluída. F2 concluída com reservas aceites. F3.2 implementada e F3.2A endurecida. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, têm aceitação funcional visual do autor. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. F3.6A fecha a prova Web com reservas. F3.6B gera a APK Experimental 03. F3.6C tem aceitação física do autor, PASS WITH RESERVATIONS. A auditoria independente registou P0 0, P1 0, P2 2 e P3 1. F3.7R1 corrige a inicialização transitória da retoma. A reauditoria F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. A regressão limpa F3.7R3 repete 2410 PASS. A Experimental 04 tem aceitação física do autor. F4-RECOVERY-TRANSIENT fica resolvida e validada. O menu Histórico soma uma ranhura legada que o catálogo esconde. Esse P3 passa para F6 como F6-CATALOG-COUNT-CONSISTENCY e não bloqueia o fecho. A F3 fica encerrada com reservas. A Experimental 04 está aceite para utilização experimental. A distribuição geral não está autorizada. A publicação não está pronta. A F4 não está iniciada. Nenhum jogo está aceite para publicação. A APK experimental 02 está aceite para utilização experimental informal.
 
 Este ficheiro é o roadmap definitivo da Release 01, por decisão R1 do autor em 2026-12-09. Não é calendário e não tem estimativas. Não autoriza, por si, a implementação de F2.
 
@@ -13,10 +13,10 @@ A sequência anterior, em que F2 era geometria, F3 era IA e F4 era persistência
 | F0 | Preservação e baseline | Concluída |
 | F1 | Levantamento funcional dos quatro jogos | Concluída, com reservas. Não é aceitação de produto. |
 | F2 | Fundação funcional | Concluída com reservas aceites, em 2026-12-12. F2.7-R6: PASS WITH RESERVATIONS. Baseline pronta. APK experimental pronta. |
-| F3 | Persistência e integridade | Em curso. F3.2 e F3.2A implementadas. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, aceites visualmente pelo autor em 2026-12-14. F3.5, F3.5A e F3.5B aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. A apresentação em três colunas fica para F6. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS na prova Web de 2026-12-15. F3.6B gera a APK 1.0-exp.3. F3.6C PASS WITH RESERVATIONS na aceitação física do autor, no OPPO, em 2026-12-15. A auditoria independente registou P0 0, P1 0, P2 2 e P3 1. F3.7R1 corrige a retoma para não inicializar uma partida nova. A reauditoria F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. A regressão limpa F3.7R3 repete 2410 PASS. A F3 global não está concluída. A APK 03 não contém essa correcção e não está pronta para distribuição. |
-| F4 | Geometria, UX e apresentação | Aprovada. Não iniciada. |
+| F3 | Persistência e integridade | Encerrada com reservas. F3.2 e F3.2A implementadas. F3.3 e F3.4, com F3.4A, F3.4B e F3.4C, aceites visualmente pelo autor em 2026-12-14. F3.5, F3.5A e F3.5B aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. A apresentação em três colunas fica para F6. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS na prova Web de 2026-12-15. F3.6B gera a APK 1.0-exp.3. F3.6C PASS WITH RESERVATIONS na aceitação física do autor, no OPPO, em 2026-12-15. A auditoria independente registou P0 0, P1 0, P2 2 e P3 1. F3.7R1 corrige a retoma para não inicializar uma partida nova. A reauditoria F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. A regressão limpa F3.7R3 repete 2410 PASS. A Experimental 04 tem aceitação física do autor. F4-RECOVERY-TRANSIENT fica resolvida e validada. O menu Histórico soma uma ranhura legada que o catálogo esconde. Esse P3 passa para F6 como F6-CATALOG-COUNT-CONSISTENCY e não bloqueia o fecho. A F3 fica encerrada com reservas. A Experimental 04 está aceite para utilização experimental. A distribuição geral não está autorizada. A publicação não está pronta. A F4 não está iniciada. |
+| F4 | Geometria, UX e apresentação | Aprovada. Não iniciada. F4-RECOVERY-TRANSIENT encerrada. F4-CARD-RENDER-QUALITY aberta. |
 | F5 | Inteligência artificial | Aprovada. Não iniciada. |
-| F6 | Histórico, estatísticas e acabamento | Aprovada. Não iniciada. |
+| F6 | Histórico, estatísticas e acabamento | Aprovada. Não iniciada. Recebe F6-CATALOG-COUNT-CONSISTENCY no fecho da F3. |
 | F7 | Validação e publicação | Aprovada. Não iniciada. |
 
 Um teste automático que passe não fecha a fase. A aprovação visual e a aceitação final pertencem ao autor.
@@ -152,6 +152,8 @@ Fecho funcional F3.3/F3.4, 2026-12-14: o autor aceita visualmente, em Chromium a
 
 ## F4 — Geometria, UX e apresentação
 
+A F4 não está iniciada. No fecho da F3, F4-RECOVERY-TRANSIENT fica encerrada. F4-CARD-RENDER-QUALITY permanece aberta.
+
 Objectivo: uma autoridade geométrica comum, depois de comparar as três referências, e a apresentação já aprovada nas análises.
 
 Referências, sem escolha antecipada: `portraitStandard`, `suecaPortraitV3`, pequena mesa da viragem do King.
@@ -176,7 +178,7 @@ Observação do autor, 2026-12-14, para F4, sem implementação: ao iniciar Spad
 
 Observações do autor, 2026-12-14, no fecho de F3.3/F3.4, sem implementação: o painel de Spades está demasiado grande; Blind Nil sobrepõe «Ver mão»; no King Sintético o contador passou da vaza 9 para 8 e depois para 10, a pontuação ficou correcta após a liquidação e a causa não está determinada; os textos técnicos devem ser simplificados; a apresentação das sessões guardadas fica por tratar. As observações anteriores mantêm-se.
 
-Observações do autor, 2026-12-15, na aceitação física da APK 03, sem implementação nessa data: F4-RECOVERY-TRANSIENT, durante Continuar aparece por menos de um segundo uma mesa aparentemente nova antes da mesa recuperada; a F3.7 verifica o motor, a identidade, o estado e a persistência antes de a classificar como só visual. F3.7R1, no mesmo dia, corrige essa inicialização. F4-CARD-RENDER-QUALITY, as cartas da viragem do Rei de Copas são a referência mínima de nitidez face à mesa Phaser; a investigação posterior cobre React e Phaser, texturas, escala do canvas, densidade de píxeis, filtragem, interpolação e redimensionamentos. Os painéis de Spades mantêm-se. A F4 não está iniciada.
+Observações do autor, 2026-12-15, na aceitação física da APK 03, sem implementação nessa data: F4-RECOVERY-TRANSIENT, durante Continuar aparece por menos de um segundo uma mesa aparentemente nova antes da mesa recuperada; a F3.7 verifica o motor, a identidade, o estado e a persistência antes de a classificar como só visual. F3.7R1, no mesmo dia, corrige essa inicialização. A Experimental 04, no mesmo dia, valida fisicamente a ausência da mesa transitória. F4-RECOVERY-TRANSIENT fica encerrada. F4-CARD-RENDER-QUALITY, as cartas da viragem do Rei de Copas são a referência mínima de nitidez face à mesa Phaser; a investigação posterior cobre React e Phaser, texturas, escala do canvas, densidade de píxeis, filtragem, interpolação e redimensionamentos. Os painéis de Spades mantêm-se. A F4 não está iniciada.
 
 Observações de UX do autor, 2026-12-11, para F4, sem implementação: estado permanente dos ofertadores e dos passes; contraste do diálogo de negociação; histórico cortado durante contrapropostas; comunicação explícita da aquisição da festa; identificação do comprador e do beneficiário; apresentação e ritmo das decisões da IA; folha de pontuação e coluna de controlo; apresentação da mesa após 4×3×3; justificação da disponibilidade do 4×3×3. A estas junta-se a proposta já registada de os passes do leilão permanecerem visíveis sem abrir o histórico.
 
@@ -221,6 +223,8 @@ Riscos: duplicar contagens ao separar modalidades; expor assets incompletos.
 Decisões pendentes: detalhe e retenção do histórico; consulta, exportação e eliminação; telemetria; catálogo; desenho de R16.
 
 Em 2026-12-14 o autor decide o bloco dos totais, para implementação em F6 e sem o aplicar agora. Três colunas horizontais: Partidas, Vitórias e Taxa de vitória. O título fica acima do valor. Os valores ficam destacados e centrados.
+
+F6-CATALOG-COUNT-CONSISTENCY, transferida no fecho da F3, em 2026-12-15, sem implementação. O contador de sessões jogáveis e o contador de Pins jogáveis excluem os registos legados arquivados. O contador e o catálogo usam a mesma fonte. Os dados legados não se eliminam. Este item não inicia a F6.
 
 ## F7 — Validação e publicação
 

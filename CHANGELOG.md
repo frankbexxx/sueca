@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F3 closure (2026-12-15)
+- F3 closes with reservations. The code baseline is `8d5e29e6f19fef402c23d5a8edf5fa0b522cfdb3`. The recorded suite is 304 files, 2410 PASS, 1 skipped. TypeScript, the production build and the clean `npm ci` pass. The independent audit and the reaudit are complete. P0 0, P1 0, P2 0. Documented P3 reservations remain.
+- Experimental APK 1.0-exp.4, versionCode 4, is accepted for experimental use with those reservations. General distribution is not authorised. Publication is not ready.
+- F4-RECOVERY-TRANSIENT is closed. F4-CARD-RENDER-QUALITY stays open. F4 is not started.
+- The History count, and the same Pin count, move to F6 as F6-CATALOG-COUNT-CONSISTENCY. Legacy records stay. The count is not a persistence defect and does not block this closure.
+
+### F3.7R5 Android acceptance (2026-12-15)
+- The author approves experimental APK 1.0-exp.4. The update from APK 03 kept the six modes. The transient table did not appear. Progression, forced close, recovery and replacement were approved. The new Sueca was at trick 2/10, 16–21, hearts trump 4. This is the author's written confirmation. The repository has no photographs of it.
+- F4-RECOVERY-TRANSIENT is closed by the F3.7R1 correction and this physical check. F4-CARD-RENDER-QUALITY stays.
+- The History menu counts seven saved matches while Continue shows six. The menu adds the legacy slot that migration keeps and the catalog hides. IndexedDB does not hold a seventh session. The counter was not changed. F3 stays in progress.
+
 ### F3.7R2 reaudit and F3.7R3 clean regression (2026-12-15)
 - The independent reaudit F3.7R2 is PASS WITH RESERVATIONS: P0 0, P1 0, P2 0, P3 1. The original audit verdict and the F3.7R1 correction stay as separate records.
 - Reservations that remain: physical quota, interruption before an IndexedDB commit, a real suspended tab, legacy `lastPlayedAt`, the King shared win in the app, and the other F2, F4 and F6 reservations. F3 stays in progress. APK 03 does not contain the correction.
