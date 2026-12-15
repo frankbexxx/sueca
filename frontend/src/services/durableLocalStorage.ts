@@ -9,6 +9,20 @@ import { BUILD_VERSION } from '../generated/buildInfo';
 
 export const DURABLE_SCHEMA_VERSION = 1;
 
+/**
+ * After the startup copy, reads must not rewrite or delete the legacy keys.
+ * The IndexedDB archive is the working copy. The origin stays byte for byte.
+ */
+let legacyOriginSealed = false;
+
+export function sealLegacyOriginReads(): void {
+  legacyOriginSealed = true;
+}
+
+export function legacyOriginReadsSealed(): boolean {
+  return legacyOriginSealed;
+}
+
 /** Registry of latest pre-migration backups (one slot per source key). */
 export const DURABLE_BACKUP_REGISTRY_KEY = 'sueca-durable-backup-v1';
 
@@ -274,6 +288,9 @@ export function loadDurableJson<T>(options: {
   try {
     parsed = JSON.parse(raw);
   } catch {
+    if (legacyOriginSealed) {
+      return { ok: false, data: options.emptyFallback, reason: 'json_parse_error', quarantined: false };
+    }
     const quarantined = quarantineCorruptRaw(options.key, raw, 'json_parse_error');
     return {
       ok: false,
@@ -286,6 +303,9 @@ export function loadDurableJson<T>(options: {
   if (isDurableEnvelope(parsed) && parsed.schemaVersion === schemaVersion) {
     const data = parsed.data;
     if (options.validateData && !options.validateData(data)) {
+      if (legacyOriginSealed) {
+        return { ok: false, data: options.emptyFallback, reason: 'envelope_data_invalid', quarantined: false };
+      }
       const quarantined = quarantineCorruptRaw(
         options.key,
         raw,
@@ -303,6 +323,14 @@ export function loadDurableJson<T>(options: {
 
   // Unsupported future envelope — quarantine rather than guess.
   if (isDurableEnvelope(parsed) && parsed.schemaVersion !== schemaVersion) {
+    if (legacyOriginSealed) {
+      return {
+        ok: false,
+        data: options.emptyFallback,
+        reason: `unsupported_schema_${parsed.schemaVersion}`,
+        quarantined: false
+      };
+    }
     const quarantined = quarantineCorruptRaw(
       options.key,
       raw,
@@ -318,6 +346,9 @@ export function loadDurableJson<T>(options: {
 
   const migrated = options.migrateLegacy(parsed);
   if (migrated === null) {
+    if (legacyOriginSealed) {
+      return { ok: false, data: options.emptyFallback, reason: 'unrecognized_shape', quarantined: false };
+    }
     const quarantined = quarantineCorruptRaw(options.key, raw, 'unrecognized_shape');
     return {
       ok: false,
@@ -327,6 +358,9 @@ export function loadDurableJson<T>(options: {
     };
   }
 
+  if (legacyOriginSealed) {
+    return { ok: true, data: migrated, migrated: false };
+  }
   const backedUp = backupRawBeforeMigrate(options.key, raw, 'migrate_to_envelope_v1');
   if (!backedUp) {
     // Do not replace the only durable copy if backup could not be persisted.

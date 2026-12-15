@@ -111,7 +111,7 @@ export type MigrationStatus = 'imported' | 'ambiguous' | 'conflict' | 'skipped-c
 
 export interface MigrationLedgerEntry {
   sourceId: string;
-  sourceKey: 'active' | 'pin';
+  sourceKey: 'active' | 'pin' | 'raw';
   legacyVariant: string;
   sourceSavedAt: number | null;
   contentHash: string;
@@ -121,6 +121,11 @@ export interface MigrationLedgerEntry {
   assignedMatchId: string | null;
   /** Other legacy match kept beside an ambiguous pin. */
   relatedMatchId?: string | null;
+  /**
+   * Legacy snapshot kept when it is not the playable session.
+   * Schema 1. Optional. A conflict or an invalid record stores the original value here.
+   */
+  preservedSnapshot?: unknown;
   importedAt: string;
 }
 

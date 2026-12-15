@@ -8,6 +8,7 @@
  *
  * Optional match fields `resultAuthority`, `reconciliation` and `preservedState`
  * stay on schema 1. They do not require a new version or a data migration.
+ * The migration ledger may also store `preservedSnapshot` on schema 1.
  */
 
 export const PERSISTENCE_DB_NAME = 'suecaoPersistence';

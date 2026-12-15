@@ -3,6 +3,7 @@ import { authorValidationRequested, AUTHOR_VALIDATION_DB } from './authorValidat
 import { openIndexedDbPersistence } from './index';
 import { MODALITY_IDS, type ModalityId } from './modality';
 import { indexedDbPresent } from './soloSessionAuthority';
+import { preparePersistentArchive } from './startupMigration';
 import { classifyPersistedSession, snapshotIsTerminal, type SessionClass } from './terminalClass';
 import type { LifecycleStatus } from './types';
 
@@ -25,7 +26,13 @@ export interface CatalogEntry {
 export interface IndexedContinueCatalog {
   active: CatalogEntry[];
   pins: CatalogEntry[];
+  /** Legacy variants already copied. They stay in storage and are not a second playable session. */
+  archivedVariants: { active: string[]; pins: string[] };
   openError: boolean;
+}
+
+function emptyCatalog(openError: boolean): IndexedContinueCatalog {
+  return { active: [], pins: [], archivedVariants: { active: [], pins: [] }, openError };
 }
 
 function updatedAtMs(value: string | undefined): number {
@@ -115,23 +122,30 @@ export async function indexedContinueFromGateway(
       })
     );
   }
-  return { active, pins, openError: false };
+  const archivedVariants = { active: [] as string[], pins: [] as string[] };
+  for (const row of ledger) {
+    if (row.status !== 'imported' && row.status !== 'conflict') continue;
+    if (row.sourceKey === 'active') archivedVariants.active.push(row.legacyVariant);
+    if (row.sourceKey === 'pin') archivedVariants.pins.push(row.legacyVariant);
+  }
+  return { active, pins, archivedVariants, openError: false };
 }
 
 export async function listIndexedContinue(): Promise<IndexedContinueCatalog> {
-  if (!indexedDbPresent()) return { active: [], pins: [], openError: false };
+  if (!indexedDbPresent()) return emptyCatalog(false);
+  await preparePersistentArchive();
   let gateway: PersistenceGateway;
   try {
     gateway = await openIndexedDbPersistence(
       authorValidationRequested() ? { databaseName: AUTHOR_VALIDATION_DB } : {}
     );
   } catch {
-    return { active: [], pins: [], openError: true };
+    return emptyCatalog(true);
   }
   try {
     return await indexedContinueFromGateway(gateway);
   } catch {
-    return { active: [], pins: [], openError: true };
+    return emptyCatalog(true);
   } finally {
     gateway.backend.close();
   }

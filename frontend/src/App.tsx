@@ -37,6 +37,7 @@ import { parseDevKingFestaParams } from './dev/kingFestaJump';
 import { parseDevKingNegParams } from './dev/kingNegativeJump';
 import { parseDevKingSyntheticParams } from './dev/kingSyntheticJump';
 import type { IndexedResumeRequest } from './persistence/continueCatalog';
+import { preparePersistentArchive } from './persistence/startupMigration';
 import { presetForModality, variantForModality } from './persistence/modality';
 import './App.css';
 import './styles/app-shell.css';
@@ -45,6 +46,9 @@ import './styles/themes.css';
 
 function App() {
   const { t } = useLanguage();
+  useEffect(() => {
+    void preparePersistentArchive();
+  }, []);
   const [screen, setScreen] = useState<AppScreen>('landing');
   const navigation = useShellNavigation();
   const { current, canGoBack, push, pop, resetToHome, navigateTabRoot, stack } = navigation;

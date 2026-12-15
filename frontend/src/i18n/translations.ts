@@ -286,6 +286,7 @@ export interface Translations {
     pinnedSection: string;
     finishedSection: string;
     emptyContinue: string;
+    catalogLoading: string;
     emptyPinned: string;
     emptyFinished: string;
     pinCopy: string;
@@ -676,6 +677,7 @@ export const translations: Record<Language, Translations> = {
       pinnedSection: 'Fixadas',
       finishedSection: 'Últimas terminadas',
       emptyContinue: 'Nenhuma partida guardada.',
+      catalogLoading: 'Aguarde…',
       emptyPinned: 'Nenhuma partida fixada.',
       emptyFinished: 'Ainda não terminaste partidas.',
       pinCopy: 'Fixar partida',
@@ -1202,6 +1204,7 @@ export const translations: Record<Language, Translations> = {
       pinnedSection: 'Pinned',
       finishedSection: 'Last finished',
       emptyContinue: 'No saved games.',
+      catalogLoading: 'Please wait…',
       emptyPinned: 'No pinned games.',
       emptyFinished: 'No finished games yet.',
       pinCopy: 'Pin game',

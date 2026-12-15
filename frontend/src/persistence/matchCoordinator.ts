@@ -186,15 +186,28 @@ export class MatchPersistenceCoordinator {
     if (!resolved.ok) return { status: 'unmapped', reason: resolved.reason };
     const modalityId = resolved.modalityId;
     try {
-      const claim = await this.gateway.acquireWriter();
-      if (claim.role !== 'writer') {
-        this.hold = 'writer-lost';
-        this.listener?.('writer-lost');
-        return { status: 'writer-lost' };
-      }
       let existing = await this.gateway.readActive(modalityId);
       if (existing && (await this.blocksPlay(existing.matchId))) {
         return { status: 'ambiguous', matchId: existing.matchId };
+      }
+      const replacing =
+        Boolean(existing) &&
+        input.confirmReplace === true &&
+        !terminalSnapshot(existing?.state);
+      if (existing && !replacing && !terminalSnapshot(existing.state)) {
+        return {
+          status: 'needs-confirmation',
+          modalityId,
+          existingMatchId: existing.matchId
+        };
+      }
+      if (!replacing) {
+        const claim = await this.gateway.acquireWriter();
+        if (claim.role !== 'writer') {
+          this.hold = 'writer-lost';
+          this.listener?.('writer-lost');
+          return { status: 'writer-lost' };
+        }
       }
       if (existing && terminalSnapshot(existing.state)) {
         try {
@@ -206,20 +219,21 @@ export class MatchPersistenceCoordinator {
         if (existing && terminalSnapshot(existing.state)) {
           return { status: 'terminal-held', matchId: existing.matchId, modalityId };
         }
-      }
-      if (existing && !input.confirmReplace) {
-        return {
-          status: 'needs-confirmation',
-          modalityId,
-          existingMatchId: existing.matchId
-        };
+        if (existing && !input.confirmReplace) {
+          return {
+            status: 'needs-confirmation',
+            modalityId,
+            existingMatchId: existing.matchId
+          };
+        }
       }
       const session = await this.gateway.beginMatch({
         modalityId,
         config: persistedConfig(modalityId, input.config),
         state: input.state,
         phaseTimer: phaseTimerFromState(input.state, Date.now()),
-        confirmReplace: Boolean(existing && input.confirmReplace)
+        confirmReplace: Boolean(existing && input.confirmReplace),
+        takeover: replacing
       });
       this.matchId = session.matchId;
       this.modalityId = modalityId;

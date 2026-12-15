@@ -8,6 +8,7 @@ import {
 import { getDifficultyForVariant, getPlayerNamesForVariant } from './setupPreferences';
 import {
   DURABLE_SCHEMA_VERSION,
+  legacyOriginReadsSealed,
   loadDurableJson,
   writeDurableEnvelope
 } from './durableLocalStorage';
@@ -172,6 +173,7 @@ function migrateLegacySessionInto(target: SavedGameSessions): void {
   } catch {
     /* ignore corrupt legacy — do not wipe sessions store */
   }
+  if (legacyOriginReadsSealed()) return;
   try {
     localStorage.removeItem(LEGACY_SESSION_KEY);
   } catch {
@@ -194,11 +196,13 @@ function readSessionsRaw(): SavedGameSessions {
 
   // Persist when legacy single-session was folded in, or obsolete/invalid
   // entries were filtered out of an otherwise readable store.
-  if (JSON.stringify(sessions) !== JSON.stringify(fromStore)) {
-    writeSessions(sessions);
-  } else if (result.ok && result.migrated) {
-    // Envelope already written by loadDurableJson; ensure cleaned shape.
-    writeSessions(sessions);
+  if (!legacyOriginReadsSealed()) {
+    if (JSON.stringify(sessions) !== JSON.stringify(fromStore)) {
+      writeSessions(sessions);
+    } else if (result.ok && result.migrated) {
+      // Envelope already written by loadDurableJson; ensure cleaned shape.
+      writeSessions(sessions);
+    }
   }
 
   return sessions;
@@ -235,7 +239,6 @@ export function saveLastConfig(config: GameConfig): void {
   } catch {
     /* quota — last-config is preference-only */
   }
-  touchLastPlayed(config.gameVariant);
 }
 
 /** Removes online-session fields — use when persisting solo preferences or exiting MP. */

@@ -387,6 +387,7 @@ describe('exact restore', () => {
     expect(gateway.backend.kind).toBe('memory');
     gateway.backend.close();
     const app = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+    expect(app.includes('preparePersistentArchive(')).toBe(true);
     expect(app.includes('.migrate(')).toBe(false);
   });
 
@@ -521,7 +522,12 @@ describe('exact restore', () => {
   it('reports an unavailable database instead of a memory match', async () => {
     localStorage.setItem('sueca-saved-sessions-v1', 'still-here');
     await expect(createSoloCoordinator(false)).rejects.toBeInstanceOf(PersistenceUnavailableError);
-    expect(await listIndexedContinue()).toEqual({ active: [], pins: [], openError: false });
+    expect(await listIndexedContinue()).toEqual({
+      active: [],
+      pins: [],
+      archivedVariants: { active: [], pins: [] },
+      openError: false
+    });
     expect(localStorage.getItem('sueca-saved-sessions-v1')).toBe('still-here');
     expect(ExclusiveLifecycleError).toBeTruthy();
   });

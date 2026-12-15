@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F3.6A closure (2026-12-15)
+- F3.6A.1 PASS, F3.6A.1R PASS, F3.6A.2 PASS WITH RESERVATIONS. Startup migration preserves legacy bytes, quarantines unreadable records and does not replace an occupied session. Confirmed replacement abandons, releases the pin, creates a new match id and takes the writer in one transaction.
+- Production Chromium at 360×707 resumed a near-end Sueca, played the last card, showed history and statistics, reloaded without duplication and started a new match. An abrupt process kill restored the last confirmed revision. A play after the app was loaded saved while offline.
+- Documented regression, not repeated in this closure: 303 files, 2406 PASS, 1 skipped, TypeScript PASS, build PASS, `git diff --check` PASS.
+- Android candidate build readiness is yes. Android validation is not done. Global F3 is not complete. F3.6B is not started. The author's real data was not migrated.
+- Reservations, without implementation: Spades bidding only partly shown; King shared win not played in the app; quota fault injected only in development; a valid preferences document still to be shown; Android cold offline start pending; history can paint empty before conclusions load; `ritualDebug` remains in the production bundle and the control does not open. F2, F4 and F6 reservations stay.
+
 ### F3.5 closure (2026-12-14)
 - The author accepts F3.5, F3.5A and F3.5B. The functional checks are a zero start, one regulatory Sueca conclusion, one history row, 1 match and 1 win, reload without a duplicate, a new match, and the correct last-played line.
 - Documented regression, not repeated in this closure: 302 files, 2384 PASS, 1 skipped, TypeScript PASS, build PASS, `git diff --check` PASS.

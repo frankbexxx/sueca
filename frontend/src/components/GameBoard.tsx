@@ -192,6 +192,7 @@ import { authorValidationRequested, AUTHOR_VALIDATION_DB } from '../persistence/
 import { resolveLegacyModality } from '../persistence/modality';
 import { suecaNearEndState } from '../persistence/regulatoryDrive';
 import { armPhaseTimer } from '../persistence/phaseTimer';
+import { preparePersistentArchive } from '../persistence/startupMigration';
 import { modalOwnsInteraction, pinNoticeFor } from '../persistence/recoveryExclusivity';
 import { RecoveredMatchNotice } from './RecoveredMatchNotice';
 
@@ -622,10 +623,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   } = boardFlow;
 
   useEffect(() => {
+    const holdForRecovery =
+      Boolean(indexedResume) && !freshStartRef.current && !isMultiplayerActive;
+    if (holdForRecovery) awaitingManualResumeRef.current = true;
+    else awaitingManualResumeRef.current = false;
     let cancelled = false;
 
     const startGame = async () => {
       try {
+        await preparePersistentArchive();
+        if (cancelled) return;
         if (freshStartRef.current) {
           latestRemoteStateRef.current = null;
         }
@@ -659,8 +666,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           const decision = indexedResume.pin
             ? await coordinator.resumePin(indexedResume.modalityId, replaceConfirmedRef.current)
             : await coordinator.resumeActive(indexedResume.modalityId);
-          replaceConfirmedRef.current = false;
-          if (cancelled) return;
+          if (!freshStartRef.current) replaceConfirmedRef.current = false;
+          if (cancelled) {
+            await coordinator.dispose();
+            if (coordinatorRef.current === coordinator) coordinatorRef.current = null;
+            return;
+          }
           if (decision.status === 'needs-confirmation') {
             setReplacePrompt(true);
             return;
@@ -914,6 +925,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 if (near) initialState = adapter.restoreState(normalizeGameState(near));
               }
             }
+            const confirmReplace = replaceConfirmedRef.current;
+            if (confirmReplace) replaceConfirmedRef.current = false;
             const decision = await coordinator.openMatch({
               config: {
                 gameVariant: config.gameVariant,
@@ -923,11 +936,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 playDirection: config.playDirection
               },
               state: initialState,
-              confirmReplace: replaceConfirmedRef.current,
+              confirmReplace,
               legacyRecords: authorValidationRequested() ? [] : loadMatchHistory()
             });
-            replaceConfirmedRef.current = false;
-            if (cancelled) return;
+            if (cancelled) {
+              await coordinator.dispose();
+              if (coordinatorRef.current === coordinator) coordinatorRef.current = null;
+              return;
+            }
             if (decision.status === 'needs-confirmation') {
               setReplacePrompt(true);
               return;
@@ -1011,7 +1027,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     void startGame();
     return () => {
       cancelled = true;
-      awaitingManualResumeRef.current = false;
       const coordinator = coordinatorRef.current;
       coordinatorRef.current = null;
       indexedDbAuthorityRef.current = false;
@@ -1201,7 +1216,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
    * UX-SUECA-08 — ritualDebug freezes timers; Continuar advances instead.
    */
   useEffect(() => {
-    if (ritualDebug || postDealPhase == null) {
+    if (
+      ritualDebug ||
+      postDealPhase == null ||
+      awaitingManualResumeRef.current ||
+      persistenceHoldRef.current
+    ) {
       gameplayDelaysRef.current.cancelPrefixExcept('sueca-post-deal:', '');
       return;
     }
@@ -1232,7 +1252,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         );
       }
     });
-  }, [postDealPhase, scheduleDealRoundSfx, ritualDebug]);
+  }, [postDealPhase, scheduleDealRoundSfx, ritualDebug, recoveryNotice, persistenceHold]);
 
   const advanceSuecaPostDealDebugStep = useCallback(() => {
     const ctx = postDealCtxRef.current;

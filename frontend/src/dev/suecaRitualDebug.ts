@@ -1,6 +1,8 @@
 /**
- * UX-SUECA-08 — Sueca ritual visual debug stepper (QA only).
- * Enabled solely via `?ritualDebug=1` (works in production). Not persisted.
+ * UX-SUECA-08 — Sueca ritual visual debug stepper.
+ * Development only. `?ritualDebug=1` is ignored in a production build.
+ * It can step the deal presentation in development. It does not write storage.
+ * A development match that is then saved keeps the stepped deal through the normal autosave.
  */
 
 export const SUECA_RITUAL_DEBUG_PARAM = 'ritualDebug';
@@ -35,6 +37,7 @@ export function parseSuecaRitualDebugParam(search: string): boolean {
 export function isSuecaRitualDebugEnabled(
   search: string = typeof window !== 'undefined' ? window.location.search : ''
 ): boolean {
+  if (!import.meta.env.DEV) return false;
   return parseSuecaRitualDebugParam(search);
 }
 

@@ -170,8 +170,10 @@ describe('F3.5B statistics display', () => {
       await product.listCompletions()
     );
     expect(presented.gamesPlayed).toBe(0);
-    expect(presented.lastPlayedAt).toBe(50);
-    expect(presented.lastPlayedVariant).toBe('king');
+    expect(presented.wins).toBe(0);
+    expect(presented.lastPlayedAt).toBeUndefined();
+    expect(legacy.lastPlayedAt).toBe(50);
+    expect(legacy.lastPlayedVariant).toBe('king');
     expect(devFixtureBlocksUserDataWrites(true)).toBe(true);
     expect(await product.readStatistics()).toBeUndefined();
     const source = readFileSync(join(process.cwd(), 'src/components/screens/StatsScreen.tsx'), 'utf8');

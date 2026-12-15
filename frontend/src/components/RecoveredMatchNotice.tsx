@@ -22,7 +22,7 @@ export const RecoveredMatchNotice: React.FC<RecoveredMatchNoticeProps> = ({
 }) => {
   if (!open) return null;
   return (
-    <div className="variant-modal-overlay" data-testid="recovered-match">
+    <div className="variant-modal-overlay" data-testid="recovered-match" data-recovery-hold="paused">
       <div
         className="variant-modal"
         role="dialog"

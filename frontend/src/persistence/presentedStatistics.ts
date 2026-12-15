@@ -19,15 +19,20 @@ export interface PresentedFinished {
 }
 
 /**
- * The later play between the legacy stamp and the indexed completions.
- * A counter without this stamp is not a last-played time.
+ * The later completed match between the legacy stamp and the indexed completions.
+ * A start, or a stamp with no completed match, is not a last-played time.
+ * The stored legacy fields stay on the source object.
  */
 export function latestPresentedActivity(
   legacy: LocalStats,
   completions: CompletionRecord[] = []
 ): { at?: number; variant?: GameVariant } {
-  let at = legacy.lastPlayedAt;
-  let variant = legacy.lastPlayedVariant;
+  let at: number | undefined;
+  let variant: GameVariant | undefined;
+  if (legacy.gamesPlayed > 0 && typeof legacy.lastPlayedAt === 'number') {
+    at = legacy.lastPlayedAt;
+    variant = legacy.lastPlayedVariant;
+  }
   for (const completion of completions) {
     const time = Date.parse(completion.completedAt);
     if (!Number.isFinite(time)) continue;
@@ -43,7 +48,7 @@ export function latestPresentedActivity(
  * Existing totals plus new transactional counters.
  * The sealed legacy baseline is not added again: the screen already shows it
  * through the preserved local statistics. Historical totals are not split.
- * The last-played line uses the later of the legacy stamp and the indexed conclusions.
+ * The last-played line uses a completed match. Starting a match does not set it.
  */
 export function presentStatistics(
   legacy: LocalStats,
@@ -69,8 +74,11 @@ export function presentStatistics(
     }
   }
   const activity = latestPresentedActivity(legacy, completions);
+  const stored: LocalStats = { ...legacy };
+  delete stored.lastPlayedAt;
+  delete stored.lastPlayedVariant;
   return {
-    ...legacy,
+    ...stored,
     gamesPlayed: legacy.gamesPlayed + addedPlayed,
     wins: legacy.wins + addedWins,
     byVariant,

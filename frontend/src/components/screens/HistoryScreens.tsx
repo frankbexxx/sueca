@@ -166,18 +166,30 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
   );
   const [indexedActive, setIndexedActive] = useState<CatalogEntry[]>([]);
   const [indexedPins, setIndexedPins] = useState<CatalogEntry[]>([]);
+  const [archivedActive, setArchivedActive] = useState<string[]>([]);
+  const [archivedPins, setArchivedPins] = useState<string[]>([]);
+  const [catalogReady, setCatalogReady] = useState(false);
   useEffect(() => {
     let live = true;
-    void listIndexedContinue().then((catalog) => {
-      if (!live) return;
-      setIndexedActive(catalog.active);
-      setIndexedPins(catalog.pins);
-    });
+    setCatalogReady(false);
+    void listIndexedContinue()
+      .then((catalog) => {
+        if (!live) return;
+        setIndexedActive(catalog.active);
+        setIndexedPins(catalog.pins);
+        setArchivedActive(catalog.archivedVariants.active);
+        setArchivedPins(catalog.archivedVariants.pins);
+      })
+      .finally(() => {
+        if (live) setCatalogReady(true);
+      });
     return () => {
       live = false;
     };
   }, [tick]);
   const playableIndexed = indexedActive.filter((row) => row.playable);
+  const visibleContinueRows = continueRows.filter((row) => !archivedActive.includes(row.game.variant));
+  const visiblePinnedRows = pinnedRows.filter((row) => !archivedPins.includes(row.game.variant));
   const modalityLabel = (entry: CatalogEntry) => {
     const preset = getPreset(presetForModality(entry.modalityId));
     return language === 'pt' ? preset.namePt : preset.name;
@@ -203,7 +215,11 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
 
       {section === 'continue' && (
         <section className="shell-panel">
-          {continueRows.length === 0 && playableIndexed.length === 0 ? (
+          {!catalogReady && visibleContinueRows.length === 0 && playableIndexed.length === 0 ? (
+            <p className="shell-empty" data-continue-state="loading">
+              {t.historyScreen.catalogLoading}
+            </p>
+          ) : visibleContinueRows.length === 0 && playableIndexed.length === 0 ? (
             <p className="shell-empty">{t.historyScreen.emptyContinue}</p>
           ) : (
             <ul className="shell-list">
@@ -225,7 +241,7 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
                   </div>
                 </li>
               ))}
-              {continueRows.map(({ game, session }) => (
+              {visibleContinueRows.map(({ game, session }) => (
                 <li key={game.variant} className="history-row">
                   <div>
                     <strong>{game.name}</strong>
@@ -261,7 +277,7 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
 
       {section === 'pinned' && (
         <section className="shell-panel">
-          {pinnedRows.length === 0 && indexedPins.length === 0 ? (
+          {visiblePinnedRows.length === 0 && indexedPins.length === 0 ? (
             <p className="shell-empty">{t.historyScreen.emptyPinned}</p>
           ) : (
             <ul className="shell-list">
@@ -288,7 +304,7 @@ export const HistoryListScreen: React.FC<HistoryListScreenProps> = ({
                   )}
                 </li>
               ))}
-              {pinnedRows.map(({ game, session }) => (
+              {visiblePinnedRows.map(({ game, session }) => (
                 <li key={game.variant} className="history-row">
                   <div>
                     <strong>{game.name}</strong>

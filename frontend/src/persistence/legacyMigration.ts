@@ -32,12 +32,20 @@ export interface LegacySlot {
   pinnedAt?: number;
 }
 
+export interface LegacyQuarantine {
+  key: string;
+  reason: string;
+  raw: string;
+}
+
 export interface LegacyBundle {
   sessions?: Partial<Record<string, LegacySlot | undefined>>;
   pins?: Partial<Record<string, LegacySlot | undefined>>;
   stats?: unknown;
   history?: unknown;
   preferences?: unknown;
+  /** Invalid raw records. They are copied into the ledger and do not block the rest. */
+  quarantine?: LegacyQuarantine[];
   cardIntelligence?: unknown;
 }
 
@@ -145,6 +153,26 @@ export async function migrateLegacyBundle(
     statsSealed: false
   };
   const importedAt = new Date(nowMs).toISOString();
+  for (const item of bundle.quarantine ?? []) {
+    const sourceId = `raw:${item.key}`;
+    const hash = contentHash(item.raw);
+    const prior = await tx.get<MigrationLedgerEntry>('migrationLedger', sourceId);
+    if (prior?.contentHash === hash) continue;
+    const entry: MigrationLedgerEntry = {
+      sourceId,
+      sourceKey: 'raw',
+      legacyVariant: item.key,
+      sourceSavedAt: null,
+      contentHash: hash,
+      status: 'ambiguous',
+      reason: item.reason,
+      modalityId: null,
+      assignedMatchId: null,
+      preservedSnapshot: item.raw,
+      importedAt
+    };
+    await tx.put('migrationLedger', entry as unknown as Record<string, unknown>);
+  }
   const activeByModality = new Map<ModalityId, string>();
 
   for (const variant of Object.keys(bundle.sessions ?? {})) {
@@ -258,14 +286,34 @@ async function importSlot(tx: StoreTx, ctx: ImportContext): Promise<ImportOutcom
   }
 
   if (!isLegacyVariant(ctx.variant)) {
-    await writeLedger(tx, ledger(sourceId, ctx, hash, savedAt, 'ambiguous', 'unknown-variant', null, null));
+    await writeLedger(
+      tx,
+      remember(ledger(sourceId, ctx, hash, savedAt, 'ambiguous', 'unknown-variant', null, null), ctx.slot)
+    );
     return { kind: 'ambiguous', sourceId, reason: 'unknown-variant' };
+  }
+
+  if (!isRecord(ctx.slot.state)) {
+    await writeLedger(
+      tx,
+      remember(ledger(sourceId, ctx, hash, savedAt, 'ambiguous', 'incomplete-snapshot', null, null), ctx.slot)
+    );
+    return { kind: 'ambiguous', sourceId, reason: 'incomplete-snapshot' };
   }
 
   const resolved = resolveLegacyModality(ctx.slot.config?.gameVariant, ctx.slot.config?.rulesPresetId);
   if (!resolved.ok) {
-    await writeLedger(tx, ledger(sourceId, ctx, hash, savedAt, 'ambiguous', resolved.reason, null, null));
+    await writeLedger(
+      tx,
+      remember(ledger(sourceId, ctx, hash, savedAt, 'ambiguous', resolved.reason, null, null), ctx.slot)
+    );
     return { kind: 'ambiguous', sourceId, reason: resolved.reason };
+  }
+
+  const issue = regulatoryIssue(ctx.slot.state);
+  if (issue) {
+    await writeLedger(tx, remember(ledger(sourceId, ctx, hash, savedAt, 'ambiguous', issue, null, null), ctx.slot));
+    return { kind: 'ambiguous', sourceId, reason: issue };
   }
 
   const modalityId = resolved.modalityId;
@@ -286,12 +334,18 @@ async function importSlot(tx: StoreTx, ctx: ImportContext): Promise<ImportOutcom
   const occupiedPin = await tx.get<PinnedSession>('pinnedSessions', modalityId);
 
   if (ctx.kind === 'active' && occupied && occupied.matchId !== matchId) {
-    await writeLedger(tx, ledger(sourceId, ctx, hash, savedAt, 'conflict', 'slot-occupied', modalityId, null));
-    return { kind: 'conflict', sourceId, modalityId, keptMatchId: occupied.matchId };
+    await writeLedger(
+      tx,
+      remember(ledger(sourceId, ctx, hash, savedAt, 'conflict', 'slot-occupied', modalityId, null), ctx.slot)
+    );
+    return { kind: 'conflict', sourceId, modalityId, keptMatchId: occupied.matchId, reason: 'slot-occupied' };
   }
   if (ctx.kind === 'pin' && occupiedPin && occupiedPin.matchId !== matchId && !ctx.sibling) {
-    await writeLedger(tx, ledger(sourceId, ctx, hash, savedAt, 'conflict', 'pin-occupied', modalityId, null));
-    return { kind: 'conflict', sourceId, modalityId, keptMatchId: occupiedPin.matchId };
+    await writeLedger(
+      tx,
+      remember(ledger(sourceId, ctx, hash, savedAt, 'conflict', 'pin-occupied', modalityId, null), ctx.slot)
+    );
+    return { kind: 'conflict', sourceId, modalityId, keptMatchId: occupiedPin.matchId, reason: 'pin-occupied' };
   }
 
   if (!matchId) matchId = crypto.randomUUID();
@@ -353,6 +407,23 @@ async function importSlot(tx: StoreTx, ctx: ImportContext): Promise<ImportOutcom
 
   await writeLedger(tx, ledger(sourceId, ctx, hash, savedAt, 'imported', undefined, modalityId, matchId));
   return { kind: 'imported', sourceId, modalityId, matchId };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function regulatoryIssue(state: Record<string, unknown>): string | null {
+  if ('isGameOver' in state && typeof state.isGameOver !== 'boolean') return 'invalid-regulatory-state';
+  if ('round' in state && typeof state.round !== 'number') return 'invalid-regulatory-state';
+  if ('currentPlayerIndex' in state && typeof state.currentPlayerIndex !== 'number') {
+    return 'invalid-regulatory-state';
+  }
+  return null;
+}
+
+function remember(entry: MigrationLedgerEntry, slot: LegacySlot): MigrationLedgerEntry {
+  return { ...entry, preservedSnapshot: toJson(slot) };
 }
 
 function ledger(

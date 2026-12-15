@@ -104,10 +104,12 @@ describe('gameSessionStorage', () => {
     expect(stats.byVariant.spades.wins).toBe(0);
   });
 
-  it('saveLastConfig touches last played variant', () => {
+  it('saveLastConfig stores the preference without a completed-match stamp', () => {
     saveLastConfig(mockConfig());
     const stats = loadLocalStats();
-    expect(stats.lastPlayedVariant).toBe('hearts');
+    expect(stats.lastPlayedAt).toBeUndefined();
+    expect(stats.lastPlayedVariant).toBeUndefined();
+    expect(stats.gamesPlayed).toBe(0);
     expect(localStorage.getItem(LAST_CONFIG_KEY)).toBeTruthy();
   });
 

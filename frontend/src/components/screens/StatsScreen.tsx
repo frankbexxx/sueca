@@ -19,7 +19,7 @@ interface StatsScreenProps {
 
 export const StatsScreen: React.FC<StatsScreenProps> = ({ showBack = false, onBack }) => {
   const { t, language } = useLanguage();
-  const [stats, setStats] = useState(() => presentedLegacyStats());
+  const [stats, setStats] = useState(() => presentStatistics(presentedLegacyStats(), null, []));
   useEffect(() => {
     let live = true;
     void Promise.all([readProjection(), readCompletions()]).then(([projection, completions]) => {

@@ -157,10 +157,18 @@ export class PersistenceGateway {
     state: unknown;
     phaseTimer?: PhaseTimer | null;
     confirmReplace?: boolean;
+    /** Explicit replacement claims the fence in the same transaction as the new match. */
+    takeover?: boolean;
   }): Promise<ActiveSession> {
     assertModalityConfig(input.modalityId, input.config);
-    return this.backend.run('readwrite', async (tx) => {
-      await this.requireWriter(tx);
+    let claimedEpoch: number | null = null;
+    const session = await this.backend.run('readwrite', async (tx) => {
+      if (input.takeover) {
+        const claim = await this.claimWriter(tx, true);
+        claimedEpoch = claim.epoch;
+      } else {
+        await this.requireWriter(tx);
+      }
       const existing = await tx.get<ActiveSession>('activeSessions', input.modalityId);
       if (existing && !input.confirmReplace) {
         throw new ReplacementNotConfirmedError(input.modalityId);
@@ -194,6 +202,8 @@ export class PersistenceGateway {
       await tx.put('activeSessions', session as unknown as Record<string, unknown>);
       return session;
     });
+    if (claimedEpoch != null) this.heldEpoch = claimedEpoch;
+    return session;
   }
 
   commitActive(input: {

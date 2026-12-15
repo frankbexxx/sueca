@@ -2,7 +2,7 @@
 
 **Versão:** 1. **Data:** 2026-12-13. **Esquema:** `suecaoPersistence` versão 1.
 
-Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. F3.6, a migração dos dados reais e a validação física no Android não estão feitas.
+Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. Em 2026-12-15, F3.6A fecha a prova Web: migração no arranque, preservação legada, quarentena, conflito de sessão ocupada, um escritor e substituição na mesma transacção. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. A F3 global não está concluída. F3.6B não está iniciada. A candidatura Android pode ser gerada. A validação Android e a migração dos dados reais do autor não estão feitas.
 
 Pin, neste documento, é um snapshot fixado de uma partida. Não é um código de segurança. O seu uso é facultativo. Não há autenticação nem conta.
 
@@ -15,13 +15,13 @@ Pin, neste documento, é um snapshot fixado de uma partida. Não é um código d
 | D03 | Substituir uma partida guardada exige confirmação. | Implementado para uma partida em curso. Um snapshot terminal fica guardado e não é substituído. |
 | D04 | A retoma começa em pausa manual. | Implementado. Nada joga até Retomar. |
 | D05 | Abandonar não conta como derrota. | Implementado. A substituição confirmada abandona a partida anterior. Cancelar não escreve. |
-| D06 | A migração copia e preserva a origem. | Aprovado e implementado. Não corre no arranque e não foi aplicada aos dados reais. |
+| D06 | A migração copia e preserva a origem. | Aprovado e implementado. Desde 2026-12-15 corre no arranque, antes de criar, retomar ou fixar, excepto nas fixtures DEV. Não foi aplicada aos dados reais do autor. A validação Android não está feita. |
 | D07 | Há contador e registo mínimo de abandono. | Implementado no registo. A apresentação detalhada fica em F6. |
 | D08 | Vitória partilhada conta como vitória do lugar local. | Implementado no King. Um `tiedSeats` que inclui o lugar local conta uma vitória e uma vitória partilhada. |
 | D09 | Há seis Pins independentes. | Aprovado e implementado na base nova. |
 | D10 | Estatísticas por modalidade e globais. | Implementado nos contadores. A base legada não se reparte. A apresentação detalhada fica em F6. |
 | D11 | Os temporizadores da fase reconstroem-se depois de Retomar. | Implementado. O prazo absoluto do Hearts não autoriza avançar durante a pausa. O tempo restante arma-se em Retomar. |
-| D12 | IndexedDB é o armazenamento principal da partida. | Implementado para a partida solo nova. As sessões legadas continuam visíveis. As preferências ficam em `localStorage`. |
+| D12 | IndexedDB é o armazenamento principal da partida. | Implementado para a partida solo nova. Uma partida já migrada não volta a aparecer como segunda sessão jogável. Uma origem ainda não migrada, ou ambígua, continua visível. As preferências ficam em `localStorage`. |
 | D13 | Os contadores ficam em F3. A apresentação fica em F6. | Aprovado. |
 | D14 | Há um único escritor. | Revisto em 2026-12-14. A retoma pedida pelo jogador assume a escrita de imediato e invalida o epoch anterior. A inactividade, a pausa e o background não retiram a autorização. O pulso detecta uma instância abandonada e não bloqueia a retoma. |
 | D15 | O Pin conserva o `matchId`. | Aprovado e implementado. Restaurar o Pin aumenta a revisão. |
@@ -125,7 +125,7 @@ O abandono confirmado cria um `AbandonRecord`, soma o contador próprio e não s
 
 Os contadores novos são por modalidade: concluídas, vitórias, derrotas, abandonos e vitórias partilhadas. Os ecrãs existentes somam esses contadores aos totais legados, sem repartir a base antiga. O limite da lista não é o total. O detalhe novo fica para F6.
 
-O fecho está em «Fecho de F3.5». F3.6 não está iniciada.
+O fecho de F3.5 está acima. A prova Web posterior está em «Fecho de F3.6A». F3.6B não está iniciada.
 
 ## O que a F3.5A faz
 
@@ -145,6 +145,46 @@ Em 2026-12-14 o autor aceita F3.5, F3.5A e F3.5B. A validação funcional cobre 
 
 A reconciliação conservadora pode deixar um resultado antigo ambíguo fora dos totais. O snapshot e os registos antigos mantêm-se. A apresentação dos indicadores em três colunas horizontais fica para F6: Partidas, Vitórias e Taxa de vitória, com o título acima do valor e os valores destacados e centrados.
 
-A migração dos dados reais e a validação física no Android continuam pendentes. F3.6 não está iniciada.
+A migração dos dados reais e a validação física no Android continuam pendentes. Em 2026-12-14 a F3.6 não estava iniciada. O arranque posterior está em «F3.6A.1», a correcção da substituição em «F3.6A.1R» e o fecho Web em «Fecho de F3.6A».
 
 Reservas mantidas e acrescentadas, sem implementação: compressão horizontal intermitente da mesa Phaser ao iniciar Spades normal; painel de Spades demasiado grande; sobreposição de Blind Nil e «Ver mão»; contador do King Sintético de vaza 9 para 8 e depois para 10, com pontuação correcta após liquidação e causa por determinar; simplificação de textos técnicos; apresentação das sessões guardadas. As reservas anteriores de F2 e de F4 mantêm-se.
+
+## F3.6A.1
+
+Em 2026-12-15 a migração corre no arranque da aplicação, antes de criar, retomar ou fixar uma partida. É uma transacção. Repetir o mesmo arquivo não cria outra partida. Uma transacção interrompida não fica marcada como concluída e não abre um arquivo em memória. Duas instâncias usam o escritor único. As fixtures DEV, incluindo `devFinal` e a mesa de validação do autor, não migram.
+
+A leitura inicial copia os bytes. Um JSON inválido, um envelope inválido, um esquema desconhecido, uma modalidade ambígua, um snapshot sem estado ou um estado regulamentar inválido ficam no ledger, com o valor original. Não apagam os outros registos e não inventam campos. A origem em `localStorage` mantém-se. Os dados reais do autor não foram migrados. Esta prova usa perfis Chromium isolados.
+
+Se já existe uma sessão nova da mesma modalidade, a migração não a substitui. O snapshot legado fica no ledger, com o conflito `slot-occupied`. Não soma abandono nem derrota. Não associa por nomes, datas ou pontuação. Uma partida já concluída ou abandonada não volta a ser importada.
+
+A partida migrada passa a ter uma escrita. O caminho legado deixa de ser uma segunda sessão jogável dessa partida. Uma origem ambígua continua preservada e não é duplicada na repetição. A base legada das estatísticas sela-se uma vez. Os ecrãs somam os contadores novos a essa base e não voltam a somar a base.
+
+A frase junto dos totais usa uma partida concluída. Começar uma partida deixa de escrever `lastPlayedAt`. A metadata já guardada mantém-se. Os contadores não são alterados para corrigir a frase. O desenho de três colunas fica em F6.
+
+Enquanto o catálogo IndexedDB não foi lido, Continuar mostra «Aguarde…». «Nenhuma partida guardada.» só aparece depois dessa leitura. O menu Histórico não foi redesenhado.
+
+`ritualDebug` é o passo de diagnóstico do ritual de distribuição da Sueca. Em desenvolvimento, `?ritualDebug=1` avança a apresentação e pode alterar o estado da mesa; a gravação, se a partida estiver integrada, é a gravação normal. Não escreve o arquivo por si. Numa build de produção a consulta é ignorada.
+
+A retoma continua a chamar a pausa do motor e a reter a IA, as decisões e o temporizador da distribuição até «Retomar partida». A sonda de F3.6A mediu a ausência do botão «Pausar» e um segundo sem mutações. Esse botão é o comando para entrar em pausa. Durante a recuperação o comando visível é «Retomar partida». A ausência de mutações durante um segundo não é a prova.
+
+A implementação está no código. A validação Web desta etapa está em `E:\SUECAO_EVIDENCE\2026-12-15\F3.6A.1\`. A revalidação V01–V25 está no fecho de F3.6A.
+
+## F3.6A.1R
+
+Em 2026-12-15 a substituição confirmada de uma sessão migrada falhou na aplicação. O teste isolado passava porque pedia a substituição já confirmada. Na build de produção, depois de recarregar, a fechadura do escritor da página anterior continuava viva. Começar pedia essa fechadura antes de ler a sessão. A mesa respondia «Esta mesa parou de gravar» e o `matchId` ficava igual.
+
+A leitura da sessão passou a acontecer antes do pedido de escritor. Uma partida activa sem confirmação mostra «Partida já guardada» e não toma a fechadura. A confirmação abandona a partida anterior, invalida o Pin dessa partida, cria outro `matchId` e toma o escritor na mesma transacção. Uma transacção falhada mantém a sessão anterior e a fechadura anterior. Uma instância que ainda grava só perde a autoridade quando a substituição é confirmada.
+
+O snapshot de retoma pode continuar com `isPaused` falso. A progressão, a IA e o temporizador da distribuição ficam retidos até «Retomar partida». Esse comportamento mantém-se.
+
+A prova Web está em `E:\SUECAO_EVIDENCE\2026-12-15\F3.6A.1R\`. Chromium isolado, viewport 360×707, build de produção. Inclui a substituição de uma sessão criada em IndexedDB, sem migração.
+
+## Fecho de F3.6A
+
+Em 2026-12-15 a prova Web fica registada: F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. A migração automática corre no arranque e conserva os bytes de origem. Um registo ilegível fica em quarentena. Uma sessão da mesma modalidade já ocupada não é substituída. A escrita tem uma autoridade. A substituição confirmada abandona, invalida o Pin, cria outro `matchId` e toma o escritor na mesma transacção.
+
+A conclusão regulamentar foi feita na aplicação, em build de produção, a partir de um snapshot do motor perto do fim de uma Sueca. A última carta mostrou o resultado. O histórico e as estatísticas reflectiram essa conclusão depois de carregarem. O reload não duplicou o resultado. Uma partida nova começou sem sessão terminal jogável. O encerramento abrupto devolveu a última revisão confirmada. Com a aplicação já carregada, uma jogada offline gravou.
+
+A regressão documentada, não repetida neste fecho, é 303 ficheiros, 2406 PASS, 1 skipped, TypeScript PASS, build PASS e `git diff --check` PASS. A candidatura Android pode ser gerada. A validação Android não está feita. A F3 global não está concluída. F3.6B não está iniciada. Os dados reais do autor não foram migrados.
+
+Reservas, sem implementação: licitação de Spades parcialmente demonstrada; vitória partilhada do King não jogada na aplicação; falha de quota injectada só em desenvolvimento; documento válido de preferências por demonstrar; arranque a frio offline no Android pendente; histórico pode aparecer vazio antes de carregar as conclusões; `ritualDebug` permanece no bundle de produção e o controlo não abre. As reservas de F2, F4 e F6 mantêm-se. A evidência está em `E:\SUECAO_EVIDENCE\2026-12-15\F3.6A.2\`.
