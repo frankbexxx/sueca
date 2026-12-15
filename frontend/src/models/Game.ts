@@ -16,8 +16,16 @@ import { teamMatchResult } from './matchResult';
 import { manualPauseBlocksMutation } from '../utils/pauseGatedTimer';
 
 export class Game {
-  private state: GameState;
-  private deck: Deck;
+  private state!: GameState;
+  private deck: Deck | null = null;
+
+  /** Restores a persisted Sueca without dealing a fresh round or drawing a dealer. */
+  static restore(state: GameState): Game {
+    const game = Object.create(Game.prototype) as Game;
+    game.deck = null;
+    game.loadState(state);
+    return game;
+  }
 
   constructor(
     playerNames: string[] = ['Player 1', 'Player 2', 'Player 3', 'Player 4'],

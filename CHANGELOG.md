@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F3.7R2 reaudit and F3.7R3 clean regression (2026-12-15)
+- The independent reaudit F3.7R2 is PASS WITH RESERVATIONS: P0 0, P1 0, P2 0, P3 1. The original audit verdict and the F3.7R1 correction stay as separate records.
+- Reservations that remain: physical quota, interruption before an IndexedDB commit, a real suspended tab, legacy `lastPlayedAt`, the King shared win in the app, and the other F2, F4 and F6 reservations. F3 stays in progress. APK 03 does not contain the correction.
+- F3.7R3 ran `npm ci` without version changes. `aria-query` 5.3.2 and the nested 5.3.0 come from the registry. The suite is again 304 files, 2410 PASS, 1 skipped. TypeScript and the production web build pass. No functional change in this step.
+
+### F3.7R1 recovery path (2026-12-15)
+- Recovery no longer paints an empty table or, in Sueca, constructs a shuffled game before the persisted snapshot is the model. A failed recovery does not start a new match. The writer claim remains the authority write. The manual resume dialog stays.
+- The independent audit's original verdict was P0 0, P1 0, P2 2, P3 1, with F3.7 PASS WITH RESERVATIONS. That verdict is unchanged as a record. The later correction is in `docs/audits/2026-12-15_F3.7_INDEPENDENT_AUDIT.md`. Legacy last-played metadata was not rewritten and the statistics layout stays in F6.
+- F3 remains in progress. The experimental APK does not contain this correction. No commit and no push in this change.
+
+### F3.6C physical acceptance (2026-12-15)
+- The author accepts the physical validation of experimental APK 1.0-exp.3, versionCode 3, on the OPPO Reno13 5G (CPH2689): PASS WITH RESERVATIONS. The update from APK 02 used `adb install -r`, without uninstall and without clearing data.
+- Real-data migration kept the observed Hearts session, King history, statistics and the observed preferences. Resume, autosave, forced close, full reboot, cold offline start, offline play and offline recovery were seen. All six modes, including Spades decisions, returned behind the recovery dialog. Visible totals did not duplicate.
+- This is the author's visual acceptance. It is not an independent audit and it does not declare absolute durability. There was no separate backup of internal Android data and no byte-for-byte comparison on the device. F3 remains in progress. F3.7 is not started. The APK is not ready for distribution.
+- New F4 reservations, without implementation: F4-RECOVERY-TRANSIENT, a brief apparently new table before the recovered table; F3.7 checks the engine, identity, state and persistence. F4-CARD-RENDER-QUALITY, the King of Hearts reveal is the minimum card sharpness reference for the Phaser table. Earlier Spades panel reservations stay.
+- The report is `docs/audits/2026-12-15_F3.6C_ANDROID_VALIDATION.md`.
+
 ### F3.6A closure (2026-12-15)
 - F3.6A.1 PASS, F3.6A.1R PASS, F3.6A.2 PASS WITH RESERVATIONS. Startup migration preserves legacy bytes, quarantines unreadable records and does not replace an occupied session. Confirmed replacement abandons, releases the pin, creates a new match id and takes the writer in one transaction.
 - Production Chromium at 360×707 resumed a near-end Sueca, played the last card, showed history and statistics, reloaded without duplication and started a new match. An abrupt process kill restored the last confirmed revision. A play after the app was loaded saved while offline.

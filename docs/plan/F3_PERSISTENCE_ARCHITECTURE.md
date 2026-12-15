@@ -2,7 +2,7 @@
 
 **Versão:** 1. **Data:** 2026-12-13. **Esquema:** `suecaoPersistence` versão 1.
 
-Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. Em 2026-12-15, F3.6A fecha a prova Web: migração no arranque, preservação legada, quarentena, conflito de sessão ocupada, um escritor e substituição na mesma transacção. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. A F3 global não está concluída. F3.6B não está iniciada. A candidatura Android pode ser gerada. A validação Android e a migração dos dados reais do autor não estão feitas.
+Decisões aprovadas pelo autor. A fundação está implementada. F3.2A endurece o escritor, a associação dos Pins legados e as falhas de armazenamento. F3.3 grava a partida solo nova. F3.4 retoma essa partida em pausa. F3.4A torna essa retoma perceptível e imediata. F3.4B dá prioridade ao diálogo de recuperação sobre os painéis de decisão. F3.4C grava o Pin e confirma-o só depois da escrita. Em 2026-12-14 o autor aceita visualmente F3.3 e F3.4, 10/10, em Chromium a 360×707. Essa prova não certifica as estatísticas. Nenhum jogador deverá ter de compreender a arquitectura técnica da aplicação para conseguir jogar. F3.5, F3.5A e F3.5B estão aceites pelo autor na validação funcional do cenário de Sueca. Um resultado antigo ambíguo fica fora dos totais e preservado. Em 2026-12-15, F3.6A fecha a prova Web: migração no arranque, preservação legada, quarentena, conflito de sessão ocupada, um escritor e substituição na mesma transacção. F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 PASS WITH RESERVATIONS. A F3 global não está concluída. F3.6B gera a APK Experimental 03. F3.6C tem aceitação física do autor, PASS WITH RESERVATIONS, pendente da auditoria F3.7. A APK não está pronta para distribuição.
 
 Pin, neste documento, é um snapshot fixado de uma partida. Não é um código de segurança. O seu uso é facultativo. Não há autenticação nem conta.
 
@@ -15,7 +15,7 @@ Pin, neste documento, é um snapshot fixado de uma partida. Não é um código d
 | D03 | Substituir uma partida guardada exige confirmação. | Implementado para uma partida em curso. Um snapshot terminal fica guardado e não é substituído. |
 | D04 | A retoma começa em pausa manual. | Implementado. Nada joga até Retomar. |
 | D05 | Abandonar não conta como derrota. | Implementado. A substituição confirmada abandona a partida anterior. Cancelar não escreve. |
-| D06 | A migração copia e preserva a origem. | Aprovado e implementado. Desde 2026-12-15 corre no arranque, antes de criar, retomar ou fixar, excepto nas fixtures DEV. Não foi aplicada aos dados reais do autor. A validação Android não está feita. |
+| D06 | A migração copia e preserva a origem. | Aprovado e implementado. Desde 2026-12-15 corre no arranque, antes de criar, retomar ou fixar, excepto nas fixtures DEV. No OPPO, a actualização da APK 03 migrou os dados reais observados. A aceitação é visual e com reservas. Não houve comparação byte a byte. |
 | D07 | Há contador e registo mínimo de abandono. | Implementado no registo. A apresentação detalhada fica em F6. |
 | D08 | Vitória partilhada conta como vitória do lugar local. | Implementado no King. Um `tiedSeats` que inclui o lugar local conta uma vitória e uma vitória partilhada. |
 | D09 | Há seis Pins independentes. | Aprovado e implementado na base nova. |
@@ -93,7 +93,7 @@ A mesa recuperada abre em pausa e mostra «Partida recuperada», «Continua exac
 
 Se outra instância ficou com a escrita, a mesa anterior diz «Esta mesa parou de gravar» e oferece «Retomar aqui», que carrega a revisão mais recente. A mesma frase serve a Web e a WebView Android. Não há um segundo protocolo de concorrência no Android.
 
-F3.5 grava a conclusão. F3.6 valida no browser de jogo e no Android. F3.7 é a auditoria independente. A aceitação visual de F3.5 não está feita.
+F3.5 grava a conclusão. F3.6 valida no browser de jogo e no Android. F3.7 é a auditoria independente. Os fechos posteriores estão em «Fecho de F3.5», «Fecho de F3.6A» e «F3.6B e fecho de F3.6C».
 
 ## O que a F3.4B faz
 
@@ -125,7 +125,7 @@ O abandono confirmado cria um `AbandonRecord`, soma o contador próprio e não s
 
 Os contadores novos são por modalidade: concluídas, vitórias, derrotas, abandonos e vitórias partilhadas. Os ecrãs existentes somam esses contadores aos totais legados, sem repartir a base antiga. O limite da lista não é o total. O detalhe novo fica para F6.
 
-O fecho de F3.5 está acima. A prova Web posterior está em «Fecho de F3.6A». F3.6B não está iniciada.
+O fecho de F3.5 está acima. A prova Web posterior está em «Fecho de F3.6A». A APK e a aceitação física estão em «F3.6B e fecho de F3.6C».
 
 ## O que a F3.5A faz
 
@@ -185,6 +185,32 @@ Em 2026-12-15 a prova Web fica registada: F3.6A.1 PASS, F3.6A.1R PASS e F3.6A.2 
 
 A conclusão regulamentar foi feita na aplicação, em build de produção, a partir de um snapshot do motor perto do fim de uma Sueca. A última carta mostrou o resultado. O histórico e as estatísticas reflectiram essa conclusão depois de carregarem. O reload não duplicou o resultado. Uma partida nova começou sem sessão terminal jogável. O encerramento abrupto devolveu a última revisão confirmada. Com a aplicação já carregada, uma jogada offline gravou.
 
-A regressão documentada, não repetida neste fecho, é 303 ficheiros, 2406 PASS, 1 skipped, TypeScript PASS, build PASS e `git diff --check` PASS. A candidatura Android pode ser gerada. A validação Android não está feita. A F3 global não está concluída. F3.6B não está iniciada. Os dados reais do autor não foram migrados.
+A regressão documentada, não repetida neste fecho, é 303 ficheiros, 2406 PASS, 1 skipped, TypeScript PASS, build PASS e `git diff --check` PASS. A APK e a migração observada no OPPO estão em «F3.6B e fecho de F3.6C». A F3 global não está concluída.
 
-Reservas, sem implementação: licitação de Spades parcialmente demonstrada; vitória partilhada do King não jogada na aplicação; falha de quota injectada só em desenvolvimento; documento válido de preferências por demonstrar; arranque a frio offline no Android pendente; histórico pode aparecer vazio antes de carregar as conclusões; `ritualDebug` permanece no bundle de produção e o controlo não abre. As reservas de F2, F4 e F6 mantêm-se. A evidência está em `E:\SUECAO_EVIDENCE\2026-12-15\F3.6A.2\`.
+Reservas Web, sem implementação: licitação de Spades parcialmente demonstrada na Web; vitória partilhada do King não jogada até à conclusão na aplicação real; falha de quota injectada só em desenvolvimento; histórico pode aparecer vazio antes de carregar as conclusões; `ritualDebug` permanece no bundle e o controlo não abriu na Web. As reservas de F2, F4 e F6 mantêm-se. A evidência está em `E:\SUECAO_EVIDENCE\2026-12-15\F3.6A.2\`.
+
+## F3.6B e fecho de F3.6C
+
+F3.6B, 2026-12-15, gera a APK release `1.0-exp.3`, `versionCode` 3, a partir de `dd9ed1323738a650e5c1f633609b3e31930a6c86`, com o certificado das APK anteriores. SHA-256 `6700be3308be8e7c7c1d59b163c092a4dbcafe829bf47677bb728b76384270f1`. O ficheiro está em `E:\SUECAO_BUILDS\experimental\SUECAO-1.0-exp.3-dd9ed13.apk`.
+
+F3.6C, no mesmo dia, tem aceitação física do autor no OPPO Reno13 5G (CPH2689): PASS WITH RESERVATIONS. A actualização da APK 02 usou `adb install -r`, sem desinstalação e sem limpeza de dados. A migração dos dados reais preservou a sessão Hearts, o histórico King, as estatísticas e as preferências observadas. A retoma, a gravação, o encerramento forçado, o reinício, o arranque a frio offline, o jogo offline e a recuperação offline foram vistos. As seis modalidades reapareceram com o diálogo de recuperação. Os totais não mostraram duplicação visível.
+
+Esta aceitação é visual. Os testes automatizados da F3.6A não foram repetidos. A auditoria independente é a F3.7 e não está iniciada. Não há durabilidade absoluta declarada. Não houve backup independente nem comparação byte a byte no aparelho. Não há, neste repositório, as imagens validadas pelo autor. O relatório está em [../audits/2026-12-15_F3.6C_ANDROID_VALIDATION.md](../audits/2026-12-15_F3.6C_ANDROID_VALIDATION.md).
+
+Reservas novas de F4, sem implementação: F4-RECOVERY-TRANSIENT e F4-CARD-RENDER-QUALITY. A primeira pede à F3.7 que verifique o motor, a identidade, o estado e a persistência antes de a tratar como só visual. A segunda toma a viragem do Rei de Copas como referência mínima de nitidez da mesa Phaser. Os painéis de Spades mantêm-se. A F3 global continua em curso. A APK não está pronta para distribuição.
+
+## F3.7R1
+
+O veredicto original da auditoria, no mesmo dia, é P0 0, P1 0, P2 2, P3 1, com F3.7 PASS WITH RESERVATIONS. Esse registo não é reescrito.
+
+A correcção posterior separa partida nova e partida recuperada. O snapshot persistido é resolvido e a autoridade é tomada como em D14. O adapter restaurado não passa por `initialize`. Na Sueca, `Game.restore` não cria baralho nem consome `Math.random`. A mesa não é montada enquanto o modelo não é esse snapshot. Uma falha de retoma não abre outra partida. O `matchId` não muda. Não há segunda autoridade. A escrita do escritor é a aquisição da autoridade, não uma jogada.
+
+A metadata legada da última partida fica como está. Não se inventam conclusões antigas. Os contadores e o desenho das estatísticas não mudam. A reserva continua em F6.
+
+A evidência externa é opt-in, com `F37R1_EVIDENCE=1`, em `E:\SUECAO_EVIDENCE\2026-12-15\F3.7R1\`. O relatório está em [../audits/2026-12-15_F3.7_INDEPENDENT_AUDIT.md](../audits/2026-12-15_F3.7_INDEPENDENT_AUDIT.md). A F3 global continua em curso. A APK 03 não contém esta correcção.
+
+## F3.7R2 e F3.7R3
+
+A reauditoria independente F3.7R2 fica PASS WITH RESERVATIONS, P0 0, P1 0, P2 0, P3 1. Não altera o caminho de retoma. O P3 que permanece é a metadata legada. Continuam por demonstrar a quota física, o corte antes do commit e a suspensão real do separador. A vitória partilhada do King na aplicação e as reservas de F2, F4 e F6 mantêm-se.
+
+F3.7R3 reinstala as dependências com `npm ci`, sem mudar o lockfile e sem mudar código funcional. A suite repetida é 2410 PASS, 304 ficheiros, 1 skipped. A F3 global continua em curso.

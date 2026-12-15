@@ -194,6 +194,7 @@ import { suecaNearEndState } from '../persistence/regulatoryDrive';
 import { armPhaseTimer } from '../persistence/phaseTimer';
 import { preparePersistentArchive } from '../persistence/startupMigration';
 import { modalOwnsInteraction, pinNoticeFor } from '../persistence/recoveryExclusivity';
+import { recoveryTablePending } from '../persistence/recoveryPresentation';
 import { RecoveredMatchNotice } from './RecoveredMatchNotice';
 
 export interface GameBoardProps {
@@ -223,6 +224,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const [gameStarted, setGameStarted] = useState(false);
+  /** True only after the persisted snapshot is the model the table may show. */
+  const [recoveryPresented, setRecoveryPresented] = useState(false);
   const [aiSource, setAiSource] = useState<'external' | 'local'>('local');
   
   const { playerNames, aiDifficulty, gameVariant, rulesPresetId } = config;
@@ -627,6 +630,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       Boolean(indexedResume) && !freshStartRef.current && !isMultiplayerActive;
     if (holdForRecovery) awaitingManualResumeRef.current = true;
     else awaitingManualResumeRef.current = false;
+    if (holdForRecovery) setRecoveryPresented(false);
     let cancelled = false;
 
     const startGame = async () => {
@@ -736,6 +740,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           coordinator.keepAlive();
           freshStartRef.current = false;
           setRecoveryNotice(true);
+          setRecoveryPresented(true);
           setGameState(adapter.getCurrentState());
           setGameStarted(true);
           setWaitingForHost(false);
@@ -2501,6 +2506,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     terminalHeld,
     invalidSnapshot
   });
+  const recoveryPending = recoveryTablePending({
+    indexedResume: Boolean(indexedResume),
+    multiplayer: isMultiplayerActive,
+    freshStart: freshStartRef.current,
+    presented: recoveryPresented
+  });
 
   return (
     <SceneGeometryProvider value={sceneGeometry}>
@@ -2508,6 +2519,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       ref={boardShellRef}
       className={boardClassName}
       data-recovery-exclusive={decisionSheetsHeld ? '1' : '0'}
+      data-recovery-table={recoveryPending ? 'pending' : 'ready'}
       data-table-renderer={usePhaserTable ? 'phaser' : 'dom'}
       data-phaser-failed={phaserInitFailed ? '1' : '0'}
       data-table-ready={
@@ -2552,7 +2564,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </span>
         </div>
       ) : null}
-      {supportedSceneGeometry ? (
+      {recoveryPending ? (
+        <p className="shell-empty" data-testid="recovery-table-pending" role="status">
+          {t.inGame.recoveringHold}
+        </p>
+      ) : supportedSceneGeometry ? (
         <>
           <div
             className="in-game-hud-chrome"

@@ -474,6 +474,7 @@ export interface Translations {
     writerLostBody: string;
     authorityLostAction: string;
     recoveredTitle: string;
+    recoveringHold: string;
     recoveredBody: string;
     recoveredAction: string;
     replaceSavedTitle: string;
@@ -865,6 +866,7 @@ export const translations: Record<Language, Translations> = {
         'A partida está a ser gravada noutro lugar. Podes retomá-la aqui, com o estado mais recente.',
       authorityLostAction: 'Retomar aqui',
       recoveredTitle: 'Partida recuperada',
+      recoveringHold: 'Aguarde…',
       recoveredBody: 'Continua exactamente onde ficaste.',
       recoveredAction: 'Retomar partida',
       replaceSavedTitle: 'Partida já guardada',
@@ -1390,6 +1392,7 @@ export const translations: Record<Language, Translations> = {
         'The match is being saved somewhere else. You can resume it here, from the latest version.',
       authorityLostAction: 'Resume here',
       recoveredTitle: 'Match recovered',
+      recoveringHold: 'Please wait…',
       recoveredBody: 'You continue exactly where you left off.',
       recoveredAction: 'Resume match',
       replaceSavedTitle: 'A match is already saved',

@@ -109,17 +109,7 @@ export class SuecaGame extends BaseGameAdapter {
     if (!migrated.ok || !migrated.state) {
       throw new Error(`Sueca restoreState rejected: ${migrated.reason}`);
     }
-    const restored = migrated.state;
-    const names = restored.players.map((p) => p.name);
-    const playDirection = restored.playDirection === 'left' ? 'left' : 'right';
-    this.game = new Game(
-      names,
-      restored.aiDifficulty || 'medium',
-      undefined,
-      undefined,
-      playDirection
-    );
-    this.game.loadState(restored);
+    this.game = Game.restore(migrated.state);
     if (options?.localPlayerIndex !== undefined) {
       this.game.setLocalPlayerIndex(options.localPlayerIndex, options.multiplayerSlots);
     }
