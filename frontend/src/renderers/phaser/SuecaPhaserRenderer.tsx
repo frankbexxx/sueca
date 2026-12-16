@@ -15,6 +15,10 @@ import { sceneGeometryResultKey } from '../../scene/sceneGeometryEquality';
 import { useLanguage } from '../../i18n/useLanguage';
 import { ritualRoleLabelsFromModals } from '../../table/ritualRoleLabel';
 import { SuecaTableScene, SUECA_TABLE_SCENE_KEY } from './SuecaTableScene';
+import {
+  attachGraphicsDiagnosticsContext,
+  readGraphicsDiagnostics
+} from './phaserGraphicsDiagnostics';
 import { resolvePhaserThemeFromDom } from './phaserTheme';
 import { createTableReadyLatch } from './tableReadyLatch';
 import './SuecaPhaserRenderer.css';
@@ -121,6 +125,7 @@ export const SuecaPhaserRenderer: React.FC<SuecaPhaserRendererProps> = ({
     let scene: SuecaTableScene | null = null;
     let pollId = 0;
     let cancelled = false;
+    let onVisible: (() => void) | null = null;
 
     try {
       const theme = resolvePhaserThemeFromDom();
@@ -148,6 +153,24 @@ export const SuecaPhaserRenderer: React.FC<SuecaPhaserRendererProps> = ({
       exposeScene = true;
       (window as unknown as { __suecaPhaserScene?: SuecaTableScene }).__suecaPhaserScene =
         scene;
+      (
+        window as unknown as {
+          __suecaoSetBackingResolution?: (resolution: number) => void;
+        }
+      ).__suecaoSetBackingResolution = (resolution: number) => {
+        sceneRef.current?.setBackingResolution(resolution);
+      };
+      attachGraphicsDiagnosticsContext(() => sceneRef.current?.readGraphicsContext() ?? null);
+      const diagnosticsWindow = window as unknown as {
+        __suecaoReadGraphicsDiagnostics?: () => unknown;
+      };
+      diagnosticsWindow.__suecaoReadGraphicsDiagnostics = () => readGraphicsDiagnostics();
+      onVisible = () => {
+        if (document.visibilityState === 'visible') {
+          sceneRef.current?.refreshPointerMapping();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisible);
 
       // Secondary readiness poll — covers create() completing without another React render.
       // Primary path: onTableSurfaceReady + model apply both call emitReadyIfPossible.
@@ -180,9 +203,15 @@ export const SuecaPhaserRenderer: React.FC<SuecaPhaserRendererProps> = ({
       cancelled = true;
       if (pollId) window.cancelAnimationFrame(pollId);
       if (themeTimer != null) window.clearInterval(themeTimer);
+      if (onVisible) document.removeEventListener('visibilitychange', onVisible);
+      attachGraphicsDiagnosticsContext(null);
       if (exposeScene && scene) {
         const w = window as unknown as { __suecaPhaserScene?: SuecaTableScene };
         if (w.__suecaPhaserScene === scene) delete w.__suecaPhaserScene;
+        const hook = window as unknown as {
+          __suecaoSetBackingResolution?: (resolution: number) => void;
+        };
+        delete hook.__suecaoSetBackingResolution;
       }
       gameRef.current?.destroy(true);
       gameRef.current = null;

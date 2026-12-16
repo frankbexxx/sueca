@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F4.1 graphical quality closure (2026-12-16)
+- F4.1 closes with reservations. The code baseline remains `4d82e2ab0178c19225525fc477e07b552a4e05af` plus the uncommitted high-DPI tree. The documented suite, from F4.1D and not repeated here, is 2416 PASS, 1 skipped. TypeScript and the production build passed in that check.
+- Experimental APK 1.0-exp.6, versionCode 6, build `4d82e2a-dirty`, is accepted by the author for experimental use with reservations. SHA-256 `8e2d336d8615278c4eda0ee20381579f92e19967047c50f3a72278381a0127f2`. The APK stays dirty relative to `4d82e2ab`. A later commit is not the APK commit. General distribution is not authorised. Publication is not ready.
+- High is 2× and is the default. Maximum is 3× and is optional. 1× stays an internal override. Stored 1× and invalid values become 2×. Valid 2× and 3× stay. A quality change applies on return to the table and does not restart the match.
+- F4-CARD-RENDER-QUALITY closes as an insufficient-sharpness problem, on the author's visual acceptance of Experimental 06 on the OPPO Reno13 5G. Energy, prolonged temperature and other devices stay unmeasured. The King of Hearts reveal remains the graphical quality reference. F4.2, table geometry, is not started.
+- The report is `docs/audits/2026-12-16_F4.1_GRAPHICAL_QUALITY_CLOSURE.md`. Evidence is in `E:\SUECAO_EVIDENCE\2026-12-16\`. The repository has no photographs of the Experimental 06 device session.
+
 ### F3 closure (2026-12-15)
 - F3 closes with reservations. The code baseline is `8d5e29e6f19fef402c23d5a8edf5fa0b522cfdb3`. The recorded suite is 304 files, 2410 PASS, 1 skipped. TypeScript, the production build and the clean `npm ci` pass. The independent audit and the reaudit are complete. P0 0, P1 0, P2 0. Documented P3 reservations remain.
 - Experimental APK 1.0-exp.4, versionCode 4, is accepted for experimental use with those reservations. General distribution is not authorised. Publication is not ready.

@@ -206,6 +206,37 @@ describe('useSceneGeometryAuthority', () => {
     expect(published[published.length - 1]).toMatch(/^v1::/);
   });
 
+  it('measures HUD content inserted after the first geometry publish', async () => {
+    const keys: string[] = [];
+    const view = render(
+      <Harness
+        width={360}
+        height={707}
+        onSnap={(_snap, key) => {
+          if (key) keys.push(key);
+        }}
+      />
+    );
+    await settleInitial();
+    const shell = view.container.firstElementChild as HTMLElement;
+    const chrome = document.createElement('div');
+    chrome.className = 'in-game-hud-chrome';
+    const scores = document.createElement('div');
+    scores.className = 'in-game-hud-chrome__scores';
+    const strip = document.createElement('div');
+    strip.className = 'top-strip';
+    Object.defineProperty(strip, 'offsetHeight', { value: 140 });
+    Object.defineProperty(strip, 'scrollHeight', { value: 140 });
+    scores.appendChild(strip);
+    chrome.appendChild(scores);
+    await act(async () => {
+      shell.appendChild(chrome);
+    });
+    await flushRaf();
+    await settleInitial();
+    expect(keys.some((key) => key.includes('hudFit:'))).toBe(true);
+  });
+
   it('publishes unsupported snapshots without crashing', async () => {
     let supported: boolean | null = null;
     render(

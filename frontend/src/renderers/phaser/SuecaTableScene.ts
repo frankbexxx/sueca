@@ -44,6 +44,18 @@ import { applyGameplayClockPause, applyGameplayTweenPause } from '../../utils/pa
 import { resolveOrientationReference } from './phaserPremiumLayout';
 import { clampSeatChromePanelX, pointInDropZone } from './phaserTableLayout';
 import { PREMIUM_TABLE, premiumTrickDepth } from './phaserPremiumLayout';
+import {
+  backingBitmapSize,
+  backingCameraScroll,
+  readPhaserBackingResolution,
+  type PhaserBackingDensity
+} from './phaserBackingResolution';
+import {
+  classifyGraphicsLoad,
+  isGraphicsDiagnosticsEnabled,
+  recordGraphicsFrame,
+  type GraphicsDiagnosticsSnapshot
+} from './phaserGraphicsDiagnostics';
 import type { RitualRoleLabels } from '../../table/ritualRoleLabel';
 
 function handCardVisual(
@@ -104,6 +116,8 @@ export class SuecaTableScene extends Phaser.Scene {
   private lastActiveSeat: number | null = null;
   /** True after premium surface graphics exist (replaces flat felt rect). */
   private tableReady = false;
+  /** Bitmap density. 1 leaves the canvas backing store untouched. */
+  private backingResolution: PhaserBackingDensity = 1;
   private exteriorGfx: Phaser.GameObjects.Graphics | null = null;
   private feltGfx: Phaser.GameObjects.Graphics | null = null;
   private vignetteGfx: Phaser.GameObjects.Graphics | null = null;
@@ -123,6 +137,11 @@ export class SuecaTableScene extends Phaser.Scene {
   private dragCardId: string | null = null;
   private dragStart: { x: number; y: number } | null = null;
   private pointerMoveBound = false;
+  private diagLastMs = 0;
+  private diagHand = -1;
+  private diagTrick = -1;
+  private diagLocalActive = false;
+  private diagHold: { phase: ReturnType<typeof classifyGraphicsLoad>; until: number } | null = null;
 
   constructor(host: SuecaTableSceneHost) {
     super(SUECA_TABLE_SCENE_KEY);
@@ -205,6 +224,8 @@ export class SuecaTableScene extends Phaser.Scene {
       .setDepth(PREMIUM_TABLE.depthHud)
       .setVisible(false);
 
+    this.backingResolution = readPhaserBackingResolution();
+    this.applyBackingResolution();
     this.scale.on('resize', this.handleResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.tweens?.killAll();
@@ -336,9 +357,185 @@ export class SuecaTableScene extends Phaser.Scene {
   }
 
   private handleResize = (_gameSize: Phaser.Structs.Size): void => {
+    this.applyBackingResolution();
     this.drawTableSurface(true);
     if (this.latestModel) this.syncFromModel(true);
   };
+
+  /** Experimental switch. Densities other than 1, 2 or 3 stay at 1. */
+  setBackingResolution(next: number): void {
+    this.backingResolution = next === 2 || next === 3 ? next : 1;
+    this.applyBackingResolution();
+  }
+
+  /**
+   * Page coordinates to world coordinates, using the same scale and camera
+   * path as a pointer. Used to confirm density does not move hit testing.
+   */
+  private pointerWorld(pointer: Phaser.Input.Pointer): Phaser.Math.Vector2 {
+    return this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+  }
+
+  /**
+   * Re-reads the canvas rectangle after the page moves, without changing density.
+   * The scale step otherwise keeps a stale top and shifts hit testing.
+   */
+  refreshPointerMapping(): void {
+    if (!this.game?.canvas || !this.scale) return;
+    this.scale.updateBounds();
+    const canvas = this.game.canvas;
+    this.syncPointerScale(canvas.width, canvas.height);
+  }
+
+  /** Canvas and GL facts for the opt-in evaluation snapshot. No player data. */
+  readGraphicsContext(): Partial<GraphicsDiagnosticsSnapshot> {
+    const canvas = this.game?.canvas;
+    const rect = canvas?.getBoundingClientRect();
+    const bounds = this.scale?.canvasBounds;
+    const gl = (this.game?.renderer as { gl?: WebGLRenderingContext } | undefined)?.gl;
+    let webglVendor: string | null = null;
+    let webglRenderer: string | null = null;
+    if (gl) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) {
+        webglVendor = String(gl.getParameter(info.UNMASKED_VENDOR_WEBGL));
+        webglRenderer = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+      }
+    }
+    const rendererType = this.game?.renderer?.type;
+    return {
+      density: this.backingResolution,
+      devicePixelRatio: typeof window === 'undefined' ? null : window.devicePixelRatio,
+      bitmap: canvas ? { w: canvas.width, h: canvas.height } : null,
+      css: rect ? { w: rect.width, h: rect.height } : null,
+      rendererType: rendererType === 2 ? 'webgl' : rendererType === 1 ? 'canvas' : null,
+      webglVendor,
+      webglRenderer,
+      pointerBoundsDelta:
+        rect && bounds ? { x: bounds.x - rect.left, y: bounds.y - rect.top } : null
+    };
+  }
+
+  update(): void {
+    if (!isGraphicsDiagnosticsEnabled()) {
+      this.diagLastMs = 0;
+      return;
+    }
+    const now = performance.now();
+    if (this.diagLastMs > 0) {
+      recordGraphicsFrame(now - this.diagLastMs, this.graphicsLoad(now));
+    }
+    this.diagLastMs = now;
+  }
+
+  private graphicsLoad(now: number): ReturnType<typeof classifyGraphicsLoad> {
+    const view = this.view;
+    const hand = view?.localHand.length ?? 0;
+    const trick = view?.trick.length ?? 0;
+    const phase = classifyGraphicsLoad({
+      animatingClear: this.animatingClear,
+      dragging: this.dragCardId != null,
+      selected: view?.localHand.some((card) => card.selected) ?? false,
+      handDelta: this.diagHand < 0 ? 0 : hand - this.diagHand,
+      trickDelta: this.diagTrick < 0 ? 0 : trick - this.diagTrick,
+      localWasActive: this.diagLocalActive,
+      waitingForTrickEnd: view?.waitingForTrickEnd ?? false,
+      ritual: view?.ritualRole != null
+    });
+    this.diagHand = hand;
+    this.diagTrick = trick;
+    this.diagLocalActive = view?.localIsActive ?? false;
+    if (phase !== 'idle') this.diagHold = { phase, until: now + 400 };
+    if (phase === 'idle' && this.diagHold && now < this.diagHold.until) return this.diagHold.phase;
+    return phase;
+  }
+
+  debugPointerWorld(pageX: number, pageY: number): { x: number; y: number } {
+    const world = this.cameras.main.getWorldPoint(
+      this.scale.transformX(pageX),
+      this.scale.transformY(pageY)
+    );
+    return { x: world.x, y: world.y };
+  }
+
+  private applyBackingResolution(): void {
+    if (!this.game?.canvas || !this.cameras?.main) return;
+    const logicalW = this.scale.width;
+    const logicalH = this.scale.height;
+    if (logicalW < 2 || logicalH < 2) return;
+    const resolution = this.backingResolution;
+    if (resolution === 1) {
+      if (this.cameras.main.zoom !== 1) this.restoreLogicalBacking(logicalW, logicalH);
+      return;
+    }
+    const bitmapW = backingBitmapSize(logicalW, resolution);
+    const bitmapH = backingBitmapSize(logicalH, resolution);
+    const canvas = this.game.canvas;
+    if (canvas.width !== bitmapW || canvas.height !== bitmapH) {
+      canvas.width = bitmapW;
+      canvas.height = bitmapH;
+    }
+    // HEADLESS boots have a canvas and no renderer. The camera still tracks the bitmap.
+    this.game.renderer?.resize(bitmapW, bitmapH);
+    const camera = this.cameras.main;
+    camera.setSize(bitmapW, bitmapH);
+    camera.setZoom(resolution);
+    camera.setScroll(
+      backingCameraScroll(logicalW, bitmapW),
+      backingCameraScroll(logicalH, bitmapH)
+    );
+    this.refreshCameraMatrix(camera);
+    // The scale step treats a stale canvas position as a resize and writes the
+    // CSS size back onto the bitmap. Refresh the bounds after the bitmap change.
+    this.scale.updateBounds();
+    this.syncPointerScale(bitmapW, bitmapH);
+    this.applyTextResolution(resolution);
+  }
+
+  /** Puts the bitmap, camera and pointer scale back to the logical CSS size. */
+  private restoreLogicalBacking(logicalW: number, logicalH: number): void {
+    const canvas = this.game.canvas;
+    canvas.width = logicalW;
+    canvas.height = logicalH;
+    this.game.renderer?.resize(logicalW, logicalH);
+    const camera = this.cameras.main;
+    camera.setSize(canvas.width, canvas.height);
+    camera.setZoom(1);
+    camera.setScroll(0, 0);
+    this.refreshCameraMatrix(camera);
+    this.scale.updateBounds();
+    this.syncPointerScale(canvas.width, canvas.height);
+    this.applyTextResolution(1);
+  }
+
+  /**
+   * Phaser 3.80.1 rebuilds the camera matrix in preRender, which is protected.
+   * A paused scene does not reach that step, so the call is made here.
+   */
+  private refreshCameraMatrix(camera: Phaser.Cameras.Scene2D.Camera): void {
+    (camera as unknown as { preRender: () => void }).preRender();
+  }
+
+  /**
+   * Hit testing feeds pointer coordinates through the camera. The camera viewport
+   * is the bitmap, so the pointer scale must match bitmap / CSS size.
+   */
+  private syncPointerScale(bitmapW: number, bitmapH: number): void {
+    const bounds = this.scale.canvasBounds;
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    this.scale.displayScale.set(bitmapW / bounds.width, bitmapH / bounds.height);
+  }
+
+  private applyTextResolution(resolution: PhaserBackingDensity): void {
+    this.children.each((child: Phaser.GameObjects.GameObject) => {
+      if (
+        child instanceof Phaser.GameObjects.Text &&
+        child.style.resolution !== resolution
+      ) {
+        child.setResolution(resolution);
+      }
+    });
+  }
 
   private syncFromModel(forceLayout: boolean): void {
     if (!this.latestModel) return;
@@ -414,6 +611,7 @@ export class SuecaTableScene extends Phaser.Scene {
       } else {
         this.redrawTrick(view, forceLayout, animateIds);
       }
+      this.applyBackingResolution();
     });
   }
 
@@ -842,7 +1040,8 @@ export class SuecaTableScene extends Phaser.Scene {
     }
 
     this.dragCardId = cardId;
-    this.dragStart = { x: pointer.x, y: pointer.y };
+    const world = this.pointerWorld(pointer);
+    this.dragStart = { x: world.x, y: world.y };
 
     if (!this.pointerMoveBound) {
       this.input.on('pointermove', this.onPointerMove, this);
@@ -855,11 +1054,12 @@ export class SuecaTableScene extends Phaser.Scene {
     if (!this.dragCardId || !this.dragStart) return;
     const sprite = this.handSprites.get(this.dragCardId);
     if (!sprite) return;
+    const world = this.pointerWorld(pointer);
     const moved =
-      Math.abs(pointer.x - this.dragStart.x) > 10 || Math.abs(pointer.y - this.dragStart.y) > 10;
+      Math.abs(world.x - this.dragStart.x) > 10 || Math.abs(world.y - this.dragStart.y) > 10;
     if (!moved) return;
     sprite.setDepth(PREMIUM_TABLE.depthSelected);
-    sprite.setPosition(pointer.x, pointer.y);
+    sprite.setPosition(world.x, world.y);
   };
 
   private onPointerUp = (pointer: Phaser.Input.Pointer): void => {
@@ -871,9 +1071,10 @@ export class SuecaTableScene extends Phaser.Scene {
     const entity = this.view.localHand.find((h) => h.card.id === cardId);
     const sprite = this.handSprites.get(cardId);
     const start = this.dragStart;
+    const world = this.pointerWorld(pointer);
     const moved =
       start &&
-      (Math.abs(pointer.x - start.x) > 10 || Math.abs(pointer.y - start.y) > 10);
+      (Math.abs(world.x - start.x) > 10 || Math.abs(world.y - start.y) > 10);
 
     this.dragCardId = null;
     this.dragStart = null;
@@ -882,7 +1083,7 @@ export class SuecaTableScene extends Phaser.Scene {
 
     const intoPlay =
       entity.canDrag &&
-      ((moved && pointInDropZone(pointer.x, pointer.y, this.view.layout)) || !moved);
+      ((moved && pointInDropZone(world.x, world.y, this.view.layout)) || !moved);
     if (intoPlay && this.emitCardIntent(entity.cardIndex)) {
       sprite.setDepth(entity.position.depth);
       return;
@@ -943,8 +1144,9 @@ export class SuecaTableScene extends Phaser.Scene {
     const view = this.view;
     if (!view) return false;
     const { cardWidth, cardHeight } = view.layout;
+    const world = this.pointerWorld(pointer);
     const hits = (x: number, y: number, w: number, h: number, pad = 8) =>
-      Math.abs(pointer.x - x) <= w / 2 + pad && Math.abs(pointer.y - y) <= h / 2 + pad;
+      Math.abs(world.x - x) <= w / 2 + pad && Math.abs(world.y - y) <= h / 2 + pad;
 
     for (const card of view.localHand) {
       if (hits(card.position.x, card.position.y, cardWidth, cardHeight)) return false;

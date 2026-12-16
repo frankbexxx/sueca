@@ -103,13 +103,21 @@ describe('SettingsAudioScreen / Música e Som', () => {
 });
 
 describe('SettingsGeneralScreen / Definições gerais', () => {
-  it('exposes Idioma only — no volume steppers or music mode chrome', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('offers Alta and Máxima, with Alta selected on a new install', () => {
     render(<SettingsGeneralScreen showBack onBack={() => undefined} />);
-    expect(screen.getByTestId('settings-general-screen')).toBeTruthy();
     expect(screen.getByText('Idioma')).toBeTruthy();
+    expect(screen.getByText('Qualidade gráfica')).toBeTruthy();
+    expect(screen.getByTestId('graphics-quality-2').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText(/1×/)).toBeNull();
+    expect(screen.getByText('A alteração será aplicada quando voltares à mesa.')).toBeTruthy();
     expect(screen.queryByTestId('music-volume-control')).toBeNull();
-    expect(screen.queryByTestId('sfx-volume-control')).toBeNull();
-    expect(screen.queryByText(/Efeitos sonoros/i)).toBeNull();
+    fireEvent.click(screen.getByTestId('graphics-quality-3'));
+    expect(screen.getByTestId('graphics-quality-3').getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('suecao-eval-render-density')).toBe('3');
   });
 });
 

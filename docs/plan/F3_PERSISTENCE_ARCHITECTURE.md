@@ -229,6 +229,8 @@ A Experimental 04, `1.0-exp.4`, `versionCode` 4, está aceite para utilização 
 
 F4-RECOVERY-TRANSIENT está encerrada. F4-CARD-RENDER-QUALITY permanece aberta. A F4 não está iniciada.
 
+Nota de 2026-12-16: a F4.1 encerra F4-CARD-RENDER-QUALITY como problema de nitidez insuficiente. O registo está em [../audits/2026-12-16_F4.1_GRAPHICAL_QUALITY_CLOSURE.md](../audits/2026-12-16_F4.1_GRAPHICAL_QUALITY_CLOSURE.md). Esta nota não altera o fecho da F3.
+
 F6-CATALOG-COUNT-CONSISTENCY fica para F6, sem implementação neste fecho. Cobre o contador de sessões jogáveis, o contador de Pins jogáveis, a exclusão dos registos legados arquivados e a mesma fonte para o contador e o catálogo. Os dados legados não se eliminam. A investigação não encontrou impacto na integridade da persistência. Este P3 não bloqueia o fecho.
 
 Permanecem a quota física, a interrupção antes do commit, a suspensão real do separador, a metadata `lastPlayedAt`, a vitória partilhada do King na aplicação e as restantes reservas de F2, F4 e F6.

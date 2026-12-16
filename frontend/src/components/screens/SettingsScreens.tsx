@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
   loadHandPreferences,
@@ -37,6 +37,16 @@ import {
   setSfxVolumeLevel
 } from '../../services/audioService';
 import type { AudioVolumeLevel } from '../../constants/audioVolumePreferences';
+import {
+  loadPhaserBackingDensity,
+  savePhaserBackingDensity,
+  type PlayerGraphicsQuality
+} from '../../renderers/phaser/phaserBackingResolution';
+import {
+  isGraphicsDiagnosticsEnabled,
+  readGraphicsDiagnostics,
+  setGraphicsDiagnosticsEnabled
+} from '../../renderers/phaser/phaserGraphicsDiagnostics';
 import { ShellHeader } from '../navigation/ShellHeader';
 import { ShellHubList } from '../navigation/ShellHubList';
 import { MusicSettingsControls } from './MusicSettingsControls';
@@ -92,12 +102,46 @@ interface SettingsGeneralScreenProps {
   onBack: () => void;
 }
 
-/** Mais → Definições → Geral — Idioma only (audio lives under Personalizar → Música e Som). */
+const QUALITY_OPTIONS: ReadonlyArray<{
+  value: PlayerGraphicsQuality;
+  pt: string;
+  en: string;
+}> = [
+  { value: 2, pt: 'Alta', en: 'High' },
+  { value: 3, pt: 'Máxima', en: 'Maximum' }
+];
+
+/** Mais → Definições → Geral. Audio lives under Personalizar → Música e Som. */
 export const SettingsGeneralScreen: React.FC<SettingsGeneralScreenProps> = ({
   showBack,
   onBack
 }) => {
   const { language, setLanguage, t } = useLanguage();
+  const pt = language === 'pt';
+  const devDiagnostics = import.meta.env.DEV;
+  const [density, setDensity] = useState<PlayerGraphicsQuality>(() => loadPhaserBackingDensity());
+  const [diagnostics, setDiagnostics] = useState(() => isGraphicsDiagnosticsEnabled());
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    (window as unknown as { __suecaoReadGraphicsDiagnostics?: () => unknown }).__suecaoReadGraphicsDiagnostics =
+      () => readGraphicsDiagnostics();
+  }, []);
+
+  const chooseDensity = (next: PlayerGraphicsQuality) => {
+    savePhaserBackingDensity(next);
+    setDensity(next);
+  };
+
+  const copyDiagnostics = async () => {
+    const payload = JSON.stringify(readGraphicsDiagnostics(), null, 2);
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="shell-screen screen-settings" data-testid="settings-general-screen">
@@ -127,6 +171,73 @@ export const SettingsGeneralScreen: React.FC<SettingsGeneralScreenProps> = ({
           </div>
         </div>
       </section>
+      <section className="shell-panel" data-testid="graphics-quality">
+        <div className="graphics-quality">
+          <span className="graphics-quality__title">
+            {pt ? 'Qualidade gráfica' : 'Graphics quality'}
+          </span>
+          <div
+            className="graphics-quality__options"
+            role="group"
+            aria-label={pt ? 'Qualidade gráfica' : 'Graphics quality'}
+          >
+            {QUALITY_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`graphics-quality__option ${density === option.value ? 'active' : ''}`}
+                aria-pressed={density === option.value}
+                data-testid={`graphics-quality-${option.value}`}
+                onClick={() => chooseDensity(option.value)}
+              >
+                {pt ? option.pt : option.en}
+              </button>
+            ))}
+          </div>
+          <p className="graphics-quality__note">
+            {pt
+              ? 'A alteração será aplicada quando voltares à mesa.'
+              : 'The change will be applied when you return to the table.'}
+          </p>
+        </div>
+      </section>
+      {devDiagnostics ? (
+      <section className="shell-panel" data-testid="graphics-diagnostics-experimental">
+        <div className="graphics-quality">
+          <span className="graphics-quality__title">{pt ? 'Diagnóstico gráfico — Experimental' : 'Graphics diagnostic — Experimental'}</span>
+          <div className="graphics-quality__options">
+            <button
+              type="button"
+              className={`graphics-quality__option ${diagnostics ? 'active' : ''}`}
+              aria-pressed={diagnostics}
+              data-testid="graphics-diagnostics-toggle"
+              onClick={() => {
+                const next = !diagnostics;
+                setGraphicsDiagnosticsEnabled(next);
+                setDiagnostics(next);
+              }}
+            >
+              {diagnostics ? (pt ? 'Ligado' : 'On') : pt ? 'Desligado' : 'Off'}
+            </button>
+            <button
+              type="button"
+              className="graphics-quality__option"
+              data-testid="graphics-diagnostics-copy"
+              onClick={() => {
+                void copyDiagnostics();
+              }}
+            >
+              {copied ? (pt ? 'Copiado' : 'Copied') : pt ? 'Copiar resultado' : 'Copy result'}
+            </button>
+          </div>
+          <p className="graphics-quality__note">
+            {pt
+              ? 'Desliga-o para o teste visual normal. O resultado fica neste aparelho.'
+              : 'Turn it off for normal visual testing. The result stays on this device.'}
+          </p>
+        </div>
+      </section>
+      ) : null}
     </div>
   );
 };

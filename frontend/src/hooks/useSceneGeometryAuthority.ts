@@ -28,7 +28,8 @@ export function readPortraitHudContentMinPx(shell: HTMLElement): number | null {
   const panel = scores.querySelector<HTMLElement>('.game-status-panel');
   const strip = scores.querySelector<HTMLElement>('.top-strip');
   const block = panel ?? strip;
-  if (!block || block.offsetHeight <= 0) return null;
+  const contentHeight = block ? Math.max(block.offsetHeight, block.scrollHeight) : 0;
+  if (!block || contentHeight <= 0) return null;
   const stripStyle = strip ? getComputedStyle(strip) : null;
   const stripPad =
     panel && stripStyle
@@ -40,7 +41,7 @@ export function readPortraitHudContentMinPx(shell: HTMLElement): number | null {
     (parseFloat(chromeStyle.paddingBottom) || 0) +
     (parseFloat(chromeStyle.borderTopWidth) || 0) +
     (parseFloat(chromeStyle.borderBottomWidth) || 0);
-  return Math.ceil(block.offsetHeight + stripPad + chromePad);
+  return Math.ceil(contentHeight + stripPad + chromePad);
 }
 
 export function useSceneGeometryAuthority(
@@ -55,6 +56,10 @@ export function useSceneGeometryAuthority(
     const shell = shellRef.current;
     if (!shell || typeof ResizeObserver === 'undefined') return;
 
+    let resizeObserver: ResizeObserver | null = null;
+    let observed: HTMLElement | null = null;
+    let raf = 0;
+
     const apply = () => {
       const needed = readPortraitHudContentMinPx(shell);
       if (needed == null) return;
@@ -65,14 +70,38 @@ export function useSceneGeometryAuthority(
       });
     };
 
-    apply();
-    const block =
-      shell.querySelector<HTMLElement>('.game-status-panel') ??
-      shell.querySelector<HTMLElement>('.top-strip');
-    if (!block) return;
-    const ro = new ResizeObserver(apply);
-    ro.observe(block);
-    return () => ro.disconnect();
+    const bind = () => {
+      apply();
+      const block =
+        shell.querySelector<HTMLElement>('.game-status-panel') ??
+        shell.querySelector<HTMLElement>('.top-strip');
+      if (block === observed) return;
+      resizeObserver?.disconnect();
+      observed = block;
+      if (!block) {
+        resizeObserver = null;
+        return;
+      }
+      resizeObserver = new ResizeObserver(apply);
+      resizeObserver.observe(block);
+    };
+
+    // The HUD can appear after the first geometry publish, without a new
+    // snapshot key. A child-list watch on the shell catches that mount.
+    const mutations = new MutationObserver(() => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        bind();
+      });
+    });
+    bind();
+    mutations.observe(shell, { childList: true, subtree: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      mutations.disconnect();
+      resizeObserver?.disconnect();
+    };
   }, [shellRef, snapshot]);
 
   useEffect(() => {
