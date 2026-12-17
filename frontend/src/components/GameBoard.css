@@ -1996,6 +1996,11 @@
   padding: 20px 16px max(24px, env(safe-area-inset-bottom, 0px));
 }
 
+.modal-overlay-game-over .modal-container {
+  margin-bottom: 80px;
+  max-height: calc(100% - 96px);
+}
+
 
 .hearts-modal-scores {
   list-style: none;

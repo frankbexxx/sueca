@@ -60,7 +60,7 @@ export const HeartsPassModal: React.FC<HeartsPassModalProps> = ({
   );
 
   return (
-    <CanonicalDecisionSurface zone="decisionSheetRect" align="end">
+    <CanonicalDecisionSurface zone="decisionSheetRect" align="center">
       {panel}
     </CanonicalDecisionSurface>
   );
@@ -70,7 +70,7 @@ export const HeartsPassModal: React.FC<HeartsPassModalProps> = ({
 export const HeartsPassReceipt: React.FC = () => {
   const { t } = useLanguage();
   return (
-    <CanonicalDecisionSurface zone="decisionSheetRect" align="end">
+    <CanonicalDecisionSurface zone="decisionSheetRect" align="center">
       <p
         className="hearts-pass-receipt shell-panel"
         role="status"

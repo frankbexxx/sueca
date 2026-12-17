@@ -13,6 +13,7 @@ import {
   stampSuecaSchemaV2,
   SUECA_STATE_SCHEMA_VERSION
 } from '../models/games/migrateSuecaPersistedState';
+import { readLastCompletedTrick } from '../models/games/lastCompletedTrick';
 
 function defaultPlayer(index: number, existing?: Partial<Player>): Player {
   const isTeam1 = index === 0 || index === 2;
@@ -118,6 +119,9 @@ export function normalizeGameState(
     winner: source.winner ?? null,
     ...(isMatchResult(source.matchResult) ? { matchResult: source.matchResult } : {}),
     lastTrickWinner: source.lastTrickWinner ?? null,
+    ...(readLastCompletedTrick(source.lastCompletedTrick)
+      ? { lastCompletedTrick: readLastCompletedTrick(source.lastCompletedTrick) }
+      : {}),
     waitingForTrickEnd: source.waitingForTrickEnd ?? false,
     nextTrickLeader: source.nextTrickLeader ?? null,
     isFirstTrick: source.isFirstTrick ?? true,

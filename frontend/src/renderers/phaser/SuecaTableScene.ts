@@ -657,8 +657,11 @@ export class SuecaTableScene extends Phaser.Scene {
     );
     const borderPx = PREMIUM_TABLE.opponentBorderPx;
 
+    if (view.heartsPassPhase) return;
+
     view.opponents.forEach((opp) => {
       const isSide = opp.compass === 'west' || opp.compass === 'east';
+      const rotateSide = isSide && !view.layout.compactOpponentStack;
       const positions = opp.backPositions;
       const n = positions.length;
 
@@ -687,7 +690,8 @@ export class SuecaTableScene extends Phaser.Scene {
         // Under-cards: opaque image only — next card occludes covered borders.
         // Thin leading edge keeps peeks readable without a full contour.
         // Top card: dark plate + outline for the stack silhouette.
-        if (isTop) {
+        const compactStack = view.layout.compactOpponentStack === true;
+        if (isTop && !compactStack) {
           const plate = this.add.graphics().setDepth(depth);
           plate.fillStyle(PREMIUM_TABLE.opponentBorder, 1);
           plate.fillRoundedRect(
@@ -698,14 +702,14 @@ export class SuecaTableScene extends Phaser.Scene {
             radius + borderPx * 0.4
           );
           plate.setPosition(pos.x, pos.y);
-          if (isSide) plate.setAngle(90);
+          if (rotateSide) plate.setAngle(90);
           this.opponentBacks.push(plate);
-        } else {
+        } else if (!isTop && !compactStack) {
           const edge = this.add.graphics().setDepth(depth + 0.015);
           edge.fillStyle(PREMIUM_TABLE.opponentBorder, 0.9);
           edge.fillRect(-w / 2, -h / 2, Math.max(1, borderPx * 0.85), h);
           edge.setPosition(pos.x, pos.y);
-          if (isSide) edge.setAngle(90);
+          if (rotateSide) edge.setAngle(90);
           this.opponentBacks.push(edge);
         }
 
@@ -714,20 +718,20 @@ export class SuecaTableScene extends Phaser.Scene {
           const plate = this.add
             .rectangle(pos.x, pos.y, w, h, 0xf4efe6, 1)
             .setDepth(depth + 0.005);
-          if (isSide) plate.setAngle(90);
+          if (rotateSide) plate.setAngle(90);
           this.opponentBacks.push(plate);
 
           const img = this.add.image(pos.x, pos.y, this.backKey).setDepth(depth + 0.01);
           setContainedCardArt(img, w, h);
-          if (isSide) img.setAngle(90);
+          if (rotateSide) img.setAngle(90);
           this.opponentBacks.push(img);
 
-          if (isTop) {
+          if (isTop && !view.layout.compactOpponentStack) {
             const outline = this.add.graphics().setDepth(depth + 0.02);
             outline.lineStyle(borderPx, PREMIUM_TABLE.opponentBorder, 1);
             outline.strokeRoundedRect(-w / 2, -h / 2, w, h, radius);
             outline.setPosition(pos.x, pos.y);
-            if (isSide) outline.setAngle(90);
+            if (rotateSide) outline.setAngle(90);
             this.opponentBacks.push(outline);
           }
         } else {
@@ -735,19 +739,27 @@ export class SuecaTableScene extends Phaser.Scene {
           fallback.fillStyle(0x12203a, 1);
           fallback.fillRoundedRect(-w / 2, -h / 2, w, h, radius);
           fallback.setPosition(pos.x, pos.y);
-          if (isSide) fallback.setAngle(90);
+          if (rotateSide) fallback.setAngle(90);
           this.opponentBacks.push(fallback);
         }
       });
 
       if (opp.countBadgePosition && opp.handCount > 0) {
-        this.drawOpponentCountBadge(opp.countBadgePosition, opp.handCount);
+        this.drawOpponentCountBadge(
+          opp.countBadgePosition,
+          opp.handCount,
+          view.layout.compactOpponentStack === true
+        );
       }
     });
   }
 
   /** KOH-inspired mini chip: compact dark pill, low visual weight. */
-  private drawOpponentCountBadge(pos: { x: number; y: number }, count: number): void {
+  private drawOpponentCountBadge(
+    pos: { x: number; y: number },
+    count: number,
+    circular = false
+  ): void {
     const label = this.add
       .text(pos.x, pos.y, String(count), {
         fontFamily: PREMIUM_TABLE.fontFamily,
@@ -765,14 +777,23 @@ export class SuecaTableScene extends Phaser.Scene {
     const bg = this.add
       .graphics()
       .setDepth(PREMIUM_TABLE.depthOpponentCards + 1.5);
-    bg.fillStyle(0x000000, PREMIUM_TABLE.opponentCountBgAlpha);
-    bg.fillRoundedRect(
-      pos.x - tw / 2,
-      pos.y - th / 2,
-      tw,
-      th,
-      PREMIUM_TABLE.opponentCountRadius
-    );
+    if (circular) {
+      const radius = 10;
+      label.setFontSize('11px');
+      bg.fillStyle(0x1c140c, 0.94);
+      bg.fillCircle(pos.x, pos.y, radius);
+      bg.lineStyle(1.5, this.theme.brass, 1);
+      bg.strokeCircle(pos.x, pos.y, radius);
+    } else {
+      bg.fillStyle(0x000000, PREMIUM_TABLE.opponentCountBgAlpha);
+      bg.fillRoundedRect(
+        pos.x - tw / 2,
+        pos.y - th / 2,
+        tw,
+        th,
+        PREMIUM_TABLE.opponentCountRadius
+      );
+    }
     this.opponentCountBadges.push(bg, label);
   }
 
@@ -794,8 +815,9 @@ export class SuecaTableScene extends Phaser.Scene {
           : compactSide
             ? '11px'
             : '12px';
+      const commonSeat = view.layout.flatHand === true;
       const cueText = seat.turnCueLabel;
-      const showCue = Boolean(cueText);
+      const showCue = Boolean(cueText) && !commonSeat;
 
       let label = this.seatLabels.get(seat.seatIndex);
       if (!label) {
@@ -819,6 +841,8 @@ export class SuecaTableScene extends Phaser.Scene {
       label.setBackgroundColor('rgba(0,0,0,0)');
       label.setAlpha(1);
       label.setVisible(true);
+      const concealOpponent = view.heartsPassPhase && !seat.isLocal;
+      if (concealOpponent) label.setVisible(false);
 
       let cueLabel = this.seatTurnCues.get(seat.seatIndex);
       if (showCue) {
@@ -856,28 +880,51 @@ export class SuecaTableScene extends Phaser.Scene {
         cueDot.clear();
         cueDot.setVisible(false);
       }
+      if (concealOpponent) {
+        if (cueLabel) cueLabel.setVisible(false);
+        if (cueDot) cueDot.setVisible(false);
+      }
 
       // Seat-number monograms removed (annotated screenshots) — hide any leftovers.
       const mono = this.seatMonograms.get(seat.seatIndex);
       if (mono) mono.setVisible(false);
 
-      const padX = compactSide ? 7 : 9;
-      const padY = compactSide ? 4 : 5;
+      const padX = commonSeat ? 8 : compactSide ? 7 : 9;
+      const padY = commonSeat ? 0 : compactSide ? 4 : 5;
       const cueGap = 3;
       const cueRowH = showCue ? (compactSide ? 11 : 12) : 0;
       const nameW = label.width;
       const cueW = showCue && cueLabel ? 6 + 4 + cueLabel.width : 0;
       const contentW = Math.max(nameW, cueW);
-      const pw = contentW + padX * 2;
-      const ph = Math.max(22, label.height + (showCue ? cueGap + cueRowH : 0) + padY * 2);
+      const pw = commonSeat ? Math.max(68, nameW + 16) : contentW + padX * 2;
+      const ph = commonSeat
+        ? 18
+        : Math.max(22, label.height + (showCue ? cueGap + cueRowH : 0) + padY * 2);
       const px = clampSeatChromePanelX(
         seat.labelPosition.x - pw / 2,
         pw,
         this.scale.width
       );
       const centerX = px + pw / 2;
-      const py = seat.labelPosition.y - ph / 2;
-      const radius = 8;
+      let py = seat.labelPosition.y - ph / 2;
+      if (seat.isLocal && view.localHand.some((card) => card.selected)) {
+        const cardTop = Math.min(
+          ...view.localHand
+            .filter((card) => card.selected)
+            .map((card) => {
+              const visual = handCardVisual(card, view, false);
+              const frameH =
+                view.layout.cardHeight *
+                visual.scale *
+                PREMIUM_TABLE.handPresenceScale;
+              const lift = phaserHandSpriteYOffset(visual, true, frameH);
+              return card.position.y + lift - frameH / 2;
+            })
+        );
+        const overlap = py + ph - cardTop;
+        if (overlap > 0) py = Math.max(4, py - overlap - 6);
+      }
+      const radius = commonSeat ? 9 : 8;
       const ritual = Boolean(seat.showRitualHighlight);
       const active = seat.showActiveHighlight && !ritual;
       if (active) activeSeatIndex = seat.seatIndex;
@@ -885,8 +932,9 @@ export class SuecaTableScene extends Phaser.Scene {
 
       const nameY = showCue
         ? py + padY + label.height / 2
-        : seat.labelPosition.y;
+        : py + ph / 2;
       label.setPosition(centerX, nameY);
+      if (commonSeat) label.setColor(active ? turnColorCss : this.theme.text);
 
       if (showCue && cueLabel && cueDot) {
         const cueY = py + ph - padY - cueRowH / 2;
@@ -904,7 +952,7 @@ export class SuecaTableScene extends Phaser.Scene {
       }
       panel.clear();
       panel.setAlpha(1);
-      panel.setVisible(true);
+      panel.setVisible(!concealOpponent);
       panel.fillStyle(PREMIUM_TABLE.shadow, 0.18);
       panel.fillRoundedRect(px + 1, py + 1.5, pw, ph, radius);
       if (active) {

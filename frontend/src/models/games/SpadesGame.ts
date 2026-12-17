@@ -5,6 +5,7 @@ import { chooseSpadesCard } from '../../ai/games/spades/SpadesPlayStrategy';
 import { Deck } from '../Deck';
 import { asSeat, physicalLeftOf } from './suecaRules';
 import { trickWinnerIndex } from './trickUtils';
+import { captureLastCompletedTrick } from './lastCompletedTrick';
 import { applyHandSortToState } from '../../utils/handSort';
 import { resolvePresetId } from '../../constants/rulesPresets';
 import {
@@ -41,6 +42,17 @@ export interface SpadesVariantState {
    * Absent on older saves: treated as already resolved so hands are not hidden.
    */
   blindNilResolved?: boolean[];
+  /** Written when a hand is scored. Older saves omit it. */
+  lastRoundReport?: SpadesRoundReport;
+}
+
+export interface SpadesRoundReport {
+  contract: [number, number];
+  bagsMade: [number, number];
+  bagPenalty: [number, number];
+  nil: [number, number];
+  blindNil: [number, number];
+  round: [number, number];
 }
 
 function emptyBidTypes(): SpadesBidType[] {
@@ -302,7 +314,7 @@ export function normalizeSpadesVariant(raw: unknown, game: GameState): SpadesVar
     return src as SpadesVariantState;
   }
 
-  return {
+  const next: SpadesVariantState = {
     playerBids: [...playerBids],
     playerBidTypes: [...playerBidTypes],
     bidLeaderIndex: src.bidLeaderIndex,
@@ -320,6 +332,27 @@ export function normalizeSpadesVariant(raw: unknown, game: GameState): SpadesVar
     blindNilEnabled,
     blindNilResolved: [...blindNilResolved]
   };
+  const report = readSpadesRoundReport(src.lastRoundReport);
+  if (report) next.lastRoundReport = report;
+  return next;
+}
+
+function readPair(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  if (!isFiniteNumber(value[0]) || !isFiniteNumber(value[1])) return null;
+  return [value[0], value[1]];
+}
+
+function readSpadesRoundReport(value: unknown): SpadesRoundReport | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const contract = readPair(value.contract);
+  const bagsMade = readPair(value.bagsMade);
+  const bagPenalty = readPair(value.bagPenalty);
+  const nil = readPair(value.nil);
+  const blindNil = readPair(value.blindNil);
+  const round = readPair(value.round);
+  if (!contract || !bagsMade || !bagPenalty || !nil || !blindNil || !round) return undefined;
+  return { contract, bagsMade, bagPenalty, nil, blindNil, round };
 }
 
 export function getSpadesState(state: GameState): SpadesVariantState {
@@ -721,6 +754,7 @@ export class SpadesGame extends BaseGameAdapter {
     spades.playerTricks[winner]++;
     s.variantState = { ...s.variantState, spades };
 
+    captureLastCompletedTrick(s, 'clockwise');
     s.waitingForTrickEnd = false;
     s.currentTrick = [];
     s.trickLeader = winner;
@@ -731,20 +765,31 @@ export class SpadesGame extends BaseGameAdapter {
     }
   }
 
-  private scoreTeam(tricks: number, bid: number, bags: number): { round: number; newBags: number } {
-    let round = 0;
+  private scoreTeam(tricks: number, bid: number, bags: number): {
+    contract: number;
+    bagsMade: number;
+    bagPenalty: number;
+    round: number;
+    newBags: number;
+  } {
+    let contract = 0;
+    let bagsMade = 0;
     let newBags = bags;
     if (tricks >= bid) {
-      round = bid * 10 + (tricks - bid);
-      newBags += tricks - bid;
+      contract = bid * 10;
+      bagsMade = tricks - bid;
+      newBags += bagsMade;
     } else {
-      round = -bid * 10;
+      contract = -bid * 10;
     }
+    let round = contract + bagsMade;
+    let bagPenalty = 0;
     while (newBags >= BAG_PENALTY_EVERY) {
       round -= BAG_PENALTY_POINTS;
+      bagPenalty += BAG_PENALTY_POINTS;
       newBags -= BAG_PENALTY_EVERY;
     }
-    return { round, newBags };
+    return { contract, bagsMade, bagPenalty, round, newBags };
   }
 
   private endRound(s: GameState): void {
@@ -754,16 +799,30 @@ export class SpadesGame extends BaseGameAdapter {
     const t1 = this.scoreTeam(spades.team1Tricks, spades.team1Bid, spades.team1Bags);
     const t2 = this.scoreTeam(spades.team2Tricks, spades.team2Bid, spades.team2Bags);
 
-    let team1NilBonus = 0;
-    let team2NilBonus = 0;
+    let team1Nil = 0;
+    let team2Nil = 0;
+    let team1Blind = 0;
+    let team2Blind = 0;
     for (let i = 0; i < 4; i++) {
       const bonus = nilRoundBonus(spades.playerBidTypes[i], spades.playerTricks[i]);
-      if (s.players[i]?.team === 1) team1NilBonus += bonus;
-      else team2NilBonus += bonus;
+      const blind = spades.playerBidTypes[i] === 'blindNil';
+      if (s.players[i]?.team === 1) {
+        if (blind) team1Blind += bonus;
+        else team1Nil += bonus;
+      } else if (blind) team2Blind += bonus;
+      else team2Nil += bonus;
     }
 
-    t1.round += team1NilBonus;
-    t2.round += team2NilBonus;
+    t1.round += team1Nil + team1Blind;
+    t2.round += team2Nil + team2Blind;
+    spades.lastRoundReport = {
+      contract: [t1.contract, t2.contract],
+      bagsMade: [t1.bagsMade, t2.bagsMade],
+      bagPenalty: [t1.bagPenalty, t2.bagPenalty],
+      nil: [team1Nil, team2Nil],
+      blindNil: [team1Blind, team2Blind],
+      round: [t1.round, t2.round]
+    };
 
     spades.team1Bags = t1.newBags;
     spades.team2Bags = t2.newBags;

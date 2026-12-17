@@ -104,13 +104,15 @@ import { PlayerHand } from './PlayerHand';
 import { AccessibleLocalHand } from '../a11y/AccessibleLocalHand';
 import { AccessibleGameStatus } from '../a11y/AccessibleGameStatus';
 import { GameActions } from './GameActions';
+import { CommonTableContinueControl } from './CommonTableContinueControl';
+import { consultReleaseShouldResume, consultShouldPause } from './table/consultPause';
 import { ScoreStrip } from './table/ScoreStrip';
 import { TableSurface } from './table/TableSurface';
 import { LocalPlayerDock } from './table/LocalPlayerDock';
 import { useLayoutSnapshot } from '../hooks/useLayoutSnapshot';
 import { SceneGeometryProvider } from '../hooks/SceneGeometryContext';
 import { useSceneGeometryAuthority } from '../hooks/useSceneGeometryAuthority';
-import { resolveGeometryLayoutProfile } from '../scene/geometryLayoutProfile';
+import { isCommonTableLayout, resolveGeometryLayoutProfile } from '../scene/geometryLayoutProfile';
 import { sceneGeometryResultKey } from '../scene/sceneGeometryEquality';
 import {
   actionStatusRectShellStyle,
@@ -407,6 +409,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const actionShellStyle = supportedSceneGeometry
     ? actionStatusRectShellStyle(supportedSceneGeometry)
     : undefined;
+  const commonTablePortrait = isCommonTableLayout(supportedSceneGeometry?.layoutProfile);
 
   const applyRemoteState = useCallback((remoteState: GameState) => {
     const adapter = gameAdapterRef.current;
@@ -546,6 +549,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const lastDealRoundSfxAtRef = useRef(0);
   const gameplayDelaysRef = useRef(createPauseAwareArms());
   const pauseStartedAtRef = useRef<number | null>(null);
+  const consultPausedByPanelRef = useRef(false);
   useEffect(() => {
     gameplayDelaysRef.current.setPaused(gameState.isPaused);
   }, [gameState.isPaused]);
@@ -2170,6 +2174,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     setGameState(gameAdapter.getCurrentState());
   };
 
+  const holdConsult = () => {
+    if (!gameAdapter) return;
+    if (!consultShouldPause(gameAdapter.getCurrentState().isPaused, consultPausedByPanelRef.current)) {
+      return;
+    }
+    consultPausedByPanelRef.current = true;
+    handlePause();
+  };
+
+  const releaseConsult = () => {
+    const shouldResume = consultReleaseShouldResume(
+      consultPausedByPanelRef.current,
+      Boolean(gameAdapter?.getCurrentState().isPaused)
+    );
+    consultPausedByPanelRef.current = false;
+    if (shouldResume) handleResume();
+  };
+
   const handleResume = () => {
     if (!gameAdapter || persistenceHoldRef.current) return;
     if (awaitingManualResumeRef.current) {
@@ -2571,7 +2593,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       ) : supportedSceneGeometry ? (
         <>
           <div
-            className="in-game-hud-chrome"
+            className={
+              commonTablePortrait
+                ? 'in-game-hud-chrome in-game-hud-chrome--common'
+                : 'in-game-hud-chrome'
+            }
             data-testid="in-game-hud-chrome"
             data-hud-rect="canonical"
             style={hudShellStyle}
@@ -2584,18 +2610,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 themTeam={themTeam}
                 rulesPresetId={rulesPresetId}
                 hideTrump={suecaPresentationGate.hideTrump}
+                commonTable={commonTablePortrait}
+                onHoldConsult={holdConsult}
+                onReleaseConsult={releaseConsult}
               />
             </div>
-            <InGameBar
-              isPaused={gameState.isPaused}
-              onPause={handlePause}
-              onResume={handleResume}
-              onNewGame={handleNewGame}
-              onPinGame={handlePinGame}
-              onExit={handleLeaveScreen}
-              onOpenRules={() => setRulesOpen(true)}
-              onOpenSettings={() => setSettingsOpen(true)}
-            />
+            {commonTablePortrait ? null : (
+              <InGameBar
+                isPaused={gameState.isPaused}
+                onPause={handlePause}
+                onResume={handleResume}
+                onNewGame={handleNewGame}
+                onPinGame={handlePinGame}
+                onExit={handleLeaveScreen}
+                onOpenRules={() => setRulesOpen(true)}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
           </div>
 
           {usePhaserTable ? (
@@ -2756,21 +2787,57 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       )}
 
       {/* Action button - continue to next trick */}
-      <GameActions
-        gameState={gameState}
-        variant={gameVariant}
-        flowOverlayActive={flowOverlayActive}
-        shellStyle={actionShellStyle}
-        onContinueTrick={() => {
-          if (!gameAdapter || gameState.isPaused || !gameState.waitingForTrickEnd) return;
-          if (isJoiner) {
-            submitAction({ type: 'finishTrick', playerIndex: multiplayerPlayerIndex });
-            return;
-          }
-          gameAdapter.finishTrick(gameAdapter.getCurrentState());
-          afterHostMutation();
-        }}
-      />
+      {sceneGeometry == null ? null : commonTablePortrait ? (
+        <div
+          className="common-table-controls"
+          data-testid="common-table-controls"
+          style={{ ...actionShellStyle, overflow: 'visible', zIndex: 30 }}
+        >
+          <InGameBar
+            placement="bottom"
+            isPaused={gameState.isPaused}
+            onPause={handlePause}
+            onResume={handleResume}
+            onNewGame={handleNewGame}
+            onPinGame={handlePinGame}
+            onExit={handleLeaveScreen}
+            onOpenRules={() => setRulesOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
+            leading={
+              <CommonTableContinueControl
+                gameState={gameState}
+                variant={gameVariant}
+                flowOverlayActive={flowOverlayActive}
+                onContinueTrick={() => {
+                  if (!gameAdapter || gameState.isPaused || !gameState.waitingForTrickEnd) return;
+                  if (isJoiner) {
+                    submitAction({ type: 'finishTrick', playerIndex: multiplayerPlayerIndex });
+                    return;
+                  }
+                  gameAdapter.finishTrick(gameAdapter.getCurrentState());
+                  afterHostMutation();
+                }}
+              />
+            }
+          />
+        </div>
+      ) : (
+        <GameActions
+          gameState={gameState}
+          variant={gameVariant}
+          flowOverlayActive={flowOverlayActive}
+          shellStyle={actionShellStyle}
+          onContinueTrick={() => {
+            if (!gameAdapter || gameState.isPaused || !gameState.waitingForTrickEnd) return;
+            if (isJoiner) {
+              submitAction({ type: 'finishTrick', playerIndex: multiplayerPlayerIndex });
+              return;
+            }
+            gameAdapter.finishTrick(gameAdapter.getCurrentState());
+            afterHostMutation();
+          }}
+        />
+      )}
 
       {/* Game end modal - displays game scores and games progress */}
       {!decisionSheetsHeld &&
@@ -3042,6 +3109,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           localPlayerIndex={localPlayerIndex}
           getTeamName={getTeamName}
           onNewGame={handleNewGame}
+          onMainMenu={handleLeaveScreen}
         />
       )}
 

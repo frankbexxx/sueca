@@ -8,7 +8,14 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CARD_INTELLIGENCE_DEBUG, CARD_INTELLIGENCE_DEV_LAB } from './config/features';
 import { ensureAuthInitialized, restoreAuthSession } from './services/authState';
 
+const f42aDev =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('f42a') === '1';
+
 // AUTH-01A/C: durable LocalGuest before render — offline, sync, no UI delay.
+// The isolated F4.2A prototype does not open a match and skips this path.
+if (!f42aDev) {
 try {
   ensureAuthInitialized();
 } catch {
@@ -43,15 +50,20 @@ if (CARD_INTELLIGENCE_DEBUG && CARD_INTELLIGENCE_DEV_LAB) {
   });
 }
 
-// Error boundary for production
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element not found');
 }
 
+if (f42aDev) {
+  void import('./dev/f42a/mountF42a').then(({ mountF42a }) => {
+    mountF42a(rootElement);
+  });
+} else {
 const root = ReactDOM.createRoot(rootElement);
 
-// Wrap in try-catch for better error handling
 try {
   root.render(
     <React.StrictMode>
@@ -69,4 +81,5 @@ try {
       <p style="color: red; font-size: 12px;">${error instanceof Error ? error.message : 'Erro desconhecido'}</p>
     </div>
   `;
+}
 }

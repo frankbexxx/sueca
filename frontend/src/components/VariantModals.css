@@ -92,6 +92,24 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
+/* D28 — the panel stays inside the felt. The body scrolls; the footer stays visible. */
+.canonical-decision-surface--align-center .canonical-decision-surface__content:has(.king-festa-sheet) {
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.canonical-decision-surface--align-center .king-festa-sheet {
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--sc-surface-modal);
+}
+
 .king-festa-sheet__header {
   flex: 0 0 auto;
   display: flex;
@@ -548,12 +566,19 @@
 
 .hearts-pass-title {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 1rem;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  opacity: 0.75;
+  letter-spacing: 0.01em;
+  color: var(--sc-text, #e9eef7);
   text-align: center;
+}
+
+.hearts-pass-confirm:not(:disabled) {
+  background: var(--sc-accent, #2f7d46);
+  border-color: var(--sc-accent, #2f7d46);
+  color: #fff;
+  opacity: 1;
 }
 
 .hearts-pass-direction,
@@ -1404,4 +1429,46 @@
 .king-rules-section ul {
   margin: 0;
   padding-left: 1.1rem;
+}
+
+.king-auction-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.king-auction-grid__label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.king-auction-grid__row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.king-auction-grid__row--null {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.king-auction-grid__cell {
+  min-height: 36px;
+  padding: 0;
+}
+
+.king-auction-grid__cell:disabled {
+  opacity: 0.35;
+}
+
+.king-auction-offer-value {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.king-festa-player-grid__cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }

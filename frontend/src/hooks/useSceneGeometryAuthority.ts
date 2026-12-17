@@ -7,7 +7,7 @@
  *   → computeAuthoritativeSceneGeometry(layoutProfile)
  *   → publish only when result key changes
  *
- * layoutProfile comes from renderer-selection authority (Sueca Phaser → V3).
+ * layoutProfile comes from renderer-selection authority (portrait Phaser → common table).
  * Does not resize the Phaser host (Step 2 = snapshot plumbing only).
  */
 

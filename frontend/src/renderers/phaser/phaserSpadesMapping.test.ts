@@ -96,7 +96,9 @@ function spadesState(overrides: Partial<GameState> = {}): GameState {
 describe('formatSpadesBidBadge', () => {
   it('formats nil / blind / number; pending stays quiet', () => {
     expect(formatSpadesBidBadge(0, 'nil', false)).toBe('Nil');
-    expect(formatSpadesBidBadge(0, 'blindNil', false)).toBe('Blind');
+    expect(formatSpadesBidBadge(0, 'blindNil', false)).toBe('Blind Nil');
+    expect(formatSpadesBidBadge(0, 'nil', false, 1)).toBe('Nil falhado');
+    expect(formatSpadesBidBadge(0, 'blindNil', false, 2)).toBe('Blind Nil falhado');
     expect(formatSpadesBidBadge(4, 'normal', false)).toBe('4');
     expect(formatSpadesBidBadge(null, 'normal', true)).toBeNull();
     expect(formatSpadesBidBadge(null, 'normal', false)).toBeNull();
@@ -134,9 +136,9 @@ describe('mapTableModelToPhaserView — Spades', () => {
     expect(view.localIsActive).toBe(false);
     expect(view.localHand.every((c) => c.visualState === 'inactive')).toBe(true);
     expect(view.localHand.every((c) => c.canDrag === false)).toBe(true);
-    // Seat bids only during auction (strip shows team bids in play).
-    expect(view.seats[2].bidLabel).toBeNull();
-    expect(view.seats[0].bidLabel).toBeNull();
+    // D25 — individual bids stay next to the names after the auction.
+    expect(view.seats[0].bidLabel).toBe('3');
+    expect(view.seats[2].bidLabel).toBe('Nil');
     expect(view.seats.find((s) => s.isDealer)?.labelText).toContain('D');
     expect(view.layout.aspect).toBe('portrait');
   });

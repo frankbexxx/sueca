@@ -2,14 +2,58 @@ import React from 'react';
 import { GameState } from '../types/game';
 import { getKingPtState } from '../models/games/KingPtGame';
 import { useLanguage } from '../i18n/useLanguage';
-import { buildKingScoreSheet, formatScoreCell } from '../models/games/king/kingScoreSheet';
+import {
+  buildKingScoreSheet,
+  formatScoreCell,
+  type KingScoreSheetRow
+} from '../models/games/king/kingScoreSheet';
 import {
   KING_NEGATIVE_GAMES,
+  KING_TOTAL_NEGATIVE,
+  KING_TOTAL_POSITIVE,
   kingHudMatchProgress,
   kingSyntheticRoundEndCopy
 } from '../models/games/king/kingContracts';
 import { isKingSyntheticSession } from '../models/games/king/kingSyntheticMode';
 import './VariantModals.css';
+
+function sumCompleted(rows: KingScoreSheetRow[]): number | null {
+  const done = rows.filter((row) => row.isCompleted);
+  if (done.length === 0) return null;
+  return done.reduce((sum: number, row) => {
+    const rowSum = row.deltas.reduce((inner: number, delta) => inner + (delta ?? 0), 0);
+    return sum + rowSum;
+  }, 0);
+}
+
+function formatControl(value: number | null): string {
+  if (value == null) return '—';
+  return value > 0 ? `+${value}` : String(value);
+}
+
+function formatSheetControl(
+  rows: KingScoreSheetRow[],
+  totals: number[],
+  isFinal: boolean
+): string {
+  const negatives = rows.filter((row) => row.gameIndex < KING_NEGATIVE_GAMES);
+  const festas = rows.filter((row) => row.gameIndex >= KING_NEGATIVE_GAMES);
+  const negativeSum = sumCompleted(negatives);
+  const festaSum = sumCompleted(festas);
+  const grand = totals.reduce((sum, value) => sum + value, 0);
+  const closed =
+    isFinal &&
+    negatives.every((row) => row.isCompleted) &&
+    festas.every((row) => row.isCompleted);
+  const consistent =
+    closed &&
+    negativeSum === -KING_TOTAL_NEGATIVE &&
+    festaSum === KING_TOTAL_POSITIVE &&
+    grand === 0;
+  if (consistent) return '0 · confere';
+  if (!isFinal) return '—';
+  return formatControl(grand);
+}
 
 interface KingScoreSheetModalProps {
   gameState: GameState;
@@ -77,29 +121,60 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
                 {gameState.players.map((p) => (
                   <th key={p.id}>{p.name}</th>
                 ))}
+                <th>{locale === 'pt' ? 'Controlo' : 'Check'}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.gameIndex}
-                  className={row.isHighlighted ? 'king-score-sheet-row--active' : undefined}
-                >
-                  <td className="king-score-sheet-label">{row.label}</td>
-                  {row.deltas.map((delta, i) => (
-                    <td key={i}>{formatScoreCell(delta)}</td>
-                  ))}
-                </tr>
-              ))}
+              {rows.map((row, index) => {
+                const previous = rows[index - 1];
+                const splitHere =
+                  previous != null &&
+                  previous.gameIndex < KING_NEGATIVE_GAMES &&
+                  row.gameIndex >= KING_NEGATIVE_GAMES;
+                const control = row.deltas.every((delta) => delta != null)
+                  ? row.deltas.reduce((sum: number, delta) => sum + (delta ?? 0), 0)
+                  : null;
+                const current = !isFinalMatch && row.gameIndex === king.gameIndex;
+                return (
+                  <React.Fragment key={row.gameIndex}>
+                    {splitHere ? (
+                      <tr className="king-score-sheet-total">
+                        <td>{locale === 'pt' ? 'Subtotal negativos' : 'Negative subtotal'}</td>
+                        <td colSpan={gameState.players.length} />
+                        <td>{formatControl(sumCompleted(rows.filter((item) => item.gameIndex < KING_NEGATIVE_GAMES)))}</td>
+                      </tr>
+                    ) : null}
+                    <tr className={row.isHighlighted || current ? 'king-score-sheet-row--active' : undefined}>
+                      <td className="king-score-sheet-label">{row.label}</td>
+                      {row.deltas.map((delta, i) => (
+                        <td key={i}>{formatScoreCell(delta)}</td>
+                      ))}
+                      <td>{control == null ? '—' : formatScoreCell(control)}</td>
+                    </tr>
+                  </React.Fragment>
+                );
+              })}
+              <tr className="king-score-sheet-total">
+                <td>{locale === 'pt' ? 'Subtotal festas' : 'Festa subtotal'}</td>
+                <td colSpan={gameState.players.length} />
+                <td>{formatControl(sumCompleted(rows.filter((item) => item.gameIndex >= KING_NEGATIVE_GAMES)))}</td>
+              </tr>
               <tr className="king-score-sheet-total">
                 <td>{totalLabel}</td>
                 {totals.map((total, i) => (
                   <td key={i}>{total >= 0 ? `+${total}` : total}</td>
                 ))}
+                <td>{formatSheetControl(rows, totals, isFinalMatch)}</td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <p data-testid="king-score-forecast">
+          {locale === 'pt'
+            ? `Controlo final previsto: −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`
+            : `Expected final check: −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`}
+        </p>
 
         {breakdown.length > 0 && (
           <div className="king-score-round-detail">

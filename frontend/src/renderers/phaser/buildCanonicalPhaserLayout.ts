@@ -7,6 +7,11 @@ import {
   computeCanonicalCardMetrics,
   resolveCanonicalHandY
 } from '../../scene/canonicalCardMetrics';
+import {
+  commonTableRequestForScene,
+  resolveF42aGeometry
+} from '../../scene/commonTableGeometry';
+import { isCommonTableLayout } from '../../scene/geometryLayoutProfile';
 import type { Rect, SceneGeometry } from '../../scene/sceneGeometry';
 import { PREMIUM_TABLE, type TableZoneRect, type TableZones } from './phaserPremiumLayout';
 import type { PhaserAspectMode, PhaserTableLayout } from './phaserTableLayout';
@@ -47,16 +52,19 @@ export function buildCanonicalPhaserLayout(geometry: SceneGeometry): PhaserTable
   const w = geometry.sceneFrame.width;
   const h = geometry.sceneFrame.height;
   const metrics = computeCanonicalCardMetrics(geometry);
+  const common = isCommonTableLayout(geometry.layoutProfile);
+  const resolved = common
+    ? resolveF42aGeometry(commonTableRequestForScene(w, h, geometry.layoutProfile))
+    : null;
   const aspect: PhaserAspectMode =
     geometry.orientation === 'portrait' ? 'portrait' : 'landscape';
   const zones = zonesFromGeometry(geometry);
 
   // Prefer handRect center; clamp so selected lift stays in handInteractionRect.
-  const handY = resolveCanonicalHandY(
-    geometry,
-    metrics.handDisplayHeight,
-    metrics.selectedLiftPad
-  );
+  // Common table keeps the calculator's card centre so the row stays a straight line.
+  const handY = resolved
+    ? resolved.zones.hand.y + 8 + resolved.liftPx + resolved.applied.localCardHeight / 2
+    : resolveCanonicalHandY(geometry, metrics.handDisplayHeight, metrics.selectedLiftPad);
   const handSpreadMax = geometry.handRect.width * 0.92;
 
   return {
@@ -72,8 +80,12 @@ export function buildCanonicalPhaserLayout(geometry: SceneGeometry): PhaserTable
     },
     handY,
     selectedLiftPad: metrics.selectedLiftPad,
-    cardWidth: metrics.cardWidth,
-    cardHeight: metrics.cardHeight,
+    cardWidth: resolved
+      ? metrics.handDisplayWidth / PREMIUM_TABLE.handPresenceScale
+      : metrics.cardWidth,
+    cardHeight: resolved
+      ? metrics.handDisplayHeight / PREMIUM_TABLE.handPresenceScale
+      : metrics.cardHeight,
     opponentCardWidth: metrics.opponentCardWidth,
     opponentCardHeight: metrics.opponentCardHeight,
     trickCardWidth: metrics.trickCardWidth,
@@ -81,15 +93,23 @@ export function buildCanonicalPhaserLayout(geometry: SceneGeometry): PhaserTable
     dropRadius: Math.max(metrics.cardWidth * 1.6, 72),
     handSpreadMax,
     bottomChromePx: 0,
-    tableMargin:
-      aspect === 'landscape'
-        ? PREMIUM_TABLE.tableMarginLandscape
-        : PREMIUM_TABLE.tableMarginPortrait,
-    tableRadius:
-      aspect === 'landscape'
-        ? PREMIUM_TABLE.tableRadiusLandscape
-        : PREMIUM_TABLE.tableRadiusPortrait,
+    tableMargin: resolved ? resolved.felt.x : aspect === 'landscape'
+      ? PREMIUM_TABLE.tableMarginLandscape
+      : PREMIUM_TABLE.tableMarginPortrait,
+    tableRadius: resolved ? 14 : aspect === 'landscape'
+      ? PREMIUM_TABLE.tableRadiusLandscape
+      : PREMIUM_TABLE.tableRadiusPortrait,
     zones,
-    compactSideSeats: aspect === 'portrait' && w <= 380
+    compactSideSeats: aspect === 'portrait' && w <= 380,
+    flatHand: resolved != null,
+    compactOpponentStack: resolved != null,
+    openCrossSlots: resolved
+      ? {
+          north: resolved.trickCenters.north,
+          east: resolved.trickCenters.east,
+          south: resolved.trickCenters.south,
+          west: resolved.trickCenters.west
+        }
+      : undefined
   };
 }

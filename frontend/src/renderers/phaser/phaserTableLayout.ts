@@ -69,6 +69,10 @@ export interface PhaserTableLayout {
   zones: TableZones;
   /** Narrow portrait: compact west/east seat chrome. */
   compactSideSeats: boolean;
+  /** F4.2C — straight local row, open cross, three-card opponent stacks. */
+  flatHand?: boolean;
+  compactOpponentStack?: boolean;
+  openCrossSlots?: Record<PhaserCompass, PhaserPoint>;
 }
 
 export { HAND_LAYOUT, handExposedFraction };
@@ -177,6 +181,19 @@ export function layoutLocalHandPositions(
 ): PhaserHandSlot[] {
   if (count <= 0) return [];
   const displayW = localHandDisplayWidth(layout);
+  if (layout.flatHand) {
+    const felt = layout.zones.felt;
+    const step =
+      count > 1 ? Math.min(displayW, Math.max(0, (felt.width - displayW) / (count - 1))) : 0;
+    const rowWidth = count <= 1 ? displayW : displayW + (count - 1) * step;
+    const rowLeft = felt.x + (felt.width - rowWidth) / 2;
+    return Array.from({ length: count }, (_, i) => ({
+      x: rowLeft + displayW / 2 + i * step,
+      y: layout.handY,
+      rotationDeg: 0,
+      depth: PREMIUM_TABLE.depthHand + i
+    }));
+  }
   const handZone = layout.zones?.hand;
   const centerX = handZone?.cx ?? layout.width / 2;
   const availableWidth = handZone
@@ -222,6 +239,16 @@ export function layoutOpponentBackPositions(
   layout: PhaserTableLayout
 ): PhaserPoint[] {
   const anchor = layout.seatAnchor[compass];
+  if (layout.compactOpponentStack) {
+    const n = Math.min(3, Math.max(0, count));
+    if (n === 0) return [];
+    const gap = 6;
+    const mid = (n - 1) / 2;
+    return Array.from({ length: n }, (_, i) => ({
+      x: anchor.x + (i - mid) * gap,
+      y: anchor.y
+    }));
+  }
   // UX-CARDS-01C: render every card — no visual cap.
   const n = Math.max(0, count);
   if (n === 0) return [];
@@ -276,6 +303,15 @@ export function layoutOpponentCountBadgePosition(
   backPositions: PhaserPoint[]
 ): PhaserPoint | null {
   if (backPositions.length === 0) return null;
+  if (layout.compactOpponentStack) {
+    const xs = backPositions.map((point) => point.x);
+    const ys = backPositions.map((point) => point.y);
+    const radius = 10;
+    return {
+      x: Math.max(...xs) + layout.opponentCardWidth / 2 - radius * 0.45,
+      y: Math.max(...ys) + layout.opponentCardHeight / 2 - radius * 0.45
+    };
+  }
   const { opponentCardWidth: w, opponentCardHeight: h } = layout;
   const xs = backPositions.map((p) => p.x);
   const ys = backPositions.map((p) => p.y);
@@ -323,6 +359,8 @@ export function layoutTrickSlot(
   compass: PhaserCompass,
   layout: PhaserTableLayout
 ): PhaserPoint {
+  const open = layout.openCrossSlots?.[compass];
+  if (open) return { x: open.x, y: open.y };
   const offset = premiumTrickOffset(compass, layout);
   return {
     x: layout.center.x + offset.x,

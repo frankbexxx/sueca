@@ -210,7 +210,10 @@ export function buildTableRenderModel(input: BuildTableRenderModelInput): TableR
             team1Bid: spadesState.team1Bid,
             team2Bid: spadesState.team2Bid,
             team1Tricks: spadesState.team1Tricks,
-            team2Tricks: spadesState.team2Tricks
+            team2Tricks: spadesState.team2Tricks,
+            playerTricks: Array.isArray(spadesState.playerTricks)
+              ? [...spadesState.playerTricks]
+              : [0, 0, 0, 0]
           }
         : null,
       hearts: heartsState

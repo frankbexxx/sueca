@@ -23,8 +23,8 @@ export const SpadesBidMinibox: React.FC<SpadesBidMiniboxProps> = ({
   onConfirm
 }) => {
   const { t } = useLanguage();
-  const [bid, setBid] = useState(4);
-  const [bidType, setBidType] = useState<SpadesBidType>('normal');
+  const [bid, setBid] = useState<number | null>(null);
+  const [bidType, setBidType] = useState<SpadesBidType | null>(null);
 
   const handleNormalBidChange = (value: number) => {
     setBidType('normal');
@@ -41,13 +41,15 @@ export const SpadesBidMinibox: React.FC<SpadesBidMiniboxProps> = ({
       onConfirm(0, 'nil');
       return;
     }
+    if (bidType !== 'normal' || bid == null) return;
     onConfirm(bid, 'normal');
   };
 
-  const selectedLabel = bidType === 'nil' ? t.spadesBid.nilSelected : String(bid);
+  const selectedLabel =
+    bidType === 'nil' ? t.spadesBid.nilSelected : bidType === 'normal' && bid != null ? String(bid) : t.spadesBid.selectBid;
 
   return (
-    <CanonicalDecisionSurface zone="decisionSheetRect" align="end">
+    <CanonicalDecisionSurface zone="decisionSheetRect" align="center">
     <div
       className="spades-bid-dock shell-panel"
       data-testid="spades-bid-surface"
@@ -118,6 +120,8 @@ export const SpadesBidMinibox: React.FC<SpadesBidMiniboxProps> = ({
           <button
             type="button"
             className="sueca-btn sueca-btn--primary sueca-btn--compact spades-bid-dock__confirm"
+            disabled={bidType == null}
+            aria-disabled={bidType == null}
             onClick={handleConfirm}
           >
             {t.spadesBid.confirm}

@@ -38,6 +38,24 @@ export type PlayDirection = 'right' | 'left';
 export type DealAlignment = 'same' | 'opposite';
 export type AIDifficulty = 'easy' | 'medium' | 'hard';
 
+export interface LastCompletedTrickCard {
+  seat: number;
+  card: Card;
+}
+
+export interface SuecaHandResult {
+  points: { team1: number; team2: number };
+  gamesAwarded: { team1: number; team2: number };
+  kind: 'tie' | 'capote' | 'two' | 'one';
+}
+
+export interface LastCompletedTrick {
+  round: number;
+  trickNumber: number;
+  winnerSeat: number;
+  cards: LastCompletedTrickCard[];
+}
+
 export interface GameState {
   players: Player[];
   currentPlayerIndex: number;
@@ -60,6 +78,13 @@ export interface GameState {
   /** Set by the variant engine when the match has a final result. Absent while play continues. */
   matchResult?: MatchResult | null;
   lastTrickWinner: number | null;
+  /**
+   * The last trick that was actually collected, with a seat on every card.
+   * Absent on older saves and before the first collection. Not a replay of playedCards.
+   */
+  lastCompletedTrick?: LastCompletedTrick | null;
+  /** Award actually applied to this Sueca hand. Absent on older saves. */
+  suecaHandResult?: SuecaHandResult | null;
   waitingForTrickEnd: boolean;
   nextTrickLeader: number | null;
   isFirstTrick: boolean; // Track if this is the first trick of the round

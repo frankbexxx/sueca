@@ -4,6 +4,7 @@ import { pickAIPassCards } from '../../ai/games/hearts/HeartsPassStrategy';
 import { chooseHeartsCard } from '../../ai/games/hearts/HeartsPlayStrategy';
 import { Deck } from '../Deck';
 import { trickWinnerIndex } from './trickUtils';
+import { captureLastCompletedTrick } from './lastCompletedTrick';
 import { applyHandSortToState } from '../../utils/handSort';
 import {
   canHeartsEndRoundEarly,
@@ -660,6 +661,7 @@ export class HeartsGame extends BaseGameAdapter {
 
     s.variantState = { ...s.variantState, hearts };
 
+    captureLastCompletedTrick(s, 'clockwise');
     s.waitingForTrickEnd = false;
     s.currentTrick = [];
     s.isFirstTrick = false;

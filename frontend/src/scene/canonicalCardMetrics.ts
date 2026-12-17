@@ -5,9 +5,14 @@
  */
 
 import {
+  commonTableRequestForScene,
+  resolveF42aGeometry
+} from './commonTableGeometry';
+import {
   PROVISIONAL_CARD_METRICS,
   SUECA_PORTRAIT_V3_CARD_METRICS
 } from './provisionalSceneGeometryConstants';
+import { isCommonTableLayout } from './geometryLayoutProfile';
 import type { Rect, SceneGeometry } from './sceneGeometry';
 
 export const SELECTED_LIFT_PAD = PROVISIONAL_CARD_METRICS.selectedLiftPad;
@@ -81,6 +86,31 @@ export function resolveCanonicalHandY(
  * C2 card metrics for a supported SceneGeometry snapshot.
  */
 export function computeCanonicalCardMetrics(geometry: SceneGeometry): CanonicalCardMetrics {
+  if (isCommonTableLayout(geometry.layoutProfile)) {
+    const resolved = resolveF42aGeometry(
+      commonTableRequestForScene(
+        geometry.sceneFrame.width,
+        geometry.sceneFrame.height,
+        geometry.layoutProfile
+      )
+    );
+    const handDisplayWidth = resolved.applied.localCardWidth;
+    const handDisplayHeight = resolved.applied.localCardHeight;
+    return {
+      sceneScale: geometry.sceneScale,
+      // Visible size. The Phaser layout divides by hand presence so the
+      // sprite matches this display size. Scene modules do not import that scale.
+      cardWidth: handDisplayWidth,
+      cardHeight: handDisplayHeight,
+      handDisplayWidth,
+      handDisplayHeight,
+      trickCardWidth: resolved.applied.trickCardWidth,
+      trickCardHeight: resolved.applied.trickCardHeight,
+      opponentCardWidth: resolved.applied.opponentCardWidth,
+      opponentCardHeight: resolved.applied.opponentCardHeight,
+      selectedLiftPad: resolved.liftPx
+    };
+  }
   const m = cardMetricsConstants(geometry);
   const sceneScale = geometry.sceneScale;
   const baseCardW = m.baseCardWidthAtScale1 * sceneScale;

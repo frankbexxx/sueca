@@ -347,8 +347,8 @@ describe('mapTableModelToPhaserView — King', () => {
     expect(model.variantUi.king?.beneficiaryIndex).toBe(1);
     expect(view.trumpLabel).toBe('');
     expect(view.showTrumpSymbol).toBe(false);
-    expect(view.seats[2].bidLabel).toContain('Lic');
-    expect(view.seats[1].bidLabel).toContain('Ben');
+    expect(view.seats[2].bidLabel).toContain('Comprador');
+    expect(view.seats[1].bidLabel).toContain('Beneficiário');
   });
 
   it('maps no-trump and nulos-style festa play', () => {

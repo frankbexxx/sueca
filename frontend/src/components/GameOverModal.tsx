@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { KingScoreSheetModal } from './KingScoreSheetModal';
 import { getHeartsState } from '../models/games/HeartsGame';
 import { modalFocusFromMatchResult } from '../models/matchResult';
 import { GameState, GameVariant } from '../types/game';
@@ -13,6 +14,7 @@ interface GameOverModalProps {
   localPlayerIndex: number;
   getTeamName: (team: 1 | 2) => string;
   onNewGame: () => void;
+  onMainMenu?: () => void;
 }
 
 function getIndividualFinalScores(gameState: GameState, variant: 'hearts' | 'king'): number[] {
@@ -36,7 +38,9 @@ function IndividualGameOverModal({
   winnerSeats,
   rowOrder,
   onNewGame,
-  newGameLabel
+  newGameLabel,
+  onMainMenu,
+  extra
 }: {
   gameState: GameState;
   localPlayerIndex: number;
@@ -50,11 +54,16 @@ function IndividualGameOverModal({
   rowOrder?: number[];
   onNewGame: () => void;
   newGameLabel: string;
+  onMainMenu?: () => void;
+  extra?: React.ReactNode;
 }) {
   return (
     <div className="modal-overlay modal-overlay-game-over">
       <div className="modal-container modal-container-large">
         <h2 className="modal-title modal-title-large">{title}</h2>
+        {winnerSeats.length === 1 && winnerSeats[0] === localPlayerIndex ? (
+          <p className="modal-winner-text">Venceste!</p>
+        ) : null}
         <p className="modal-winner-text">{winnerName}</p>
         {showLoser && <p className="modal-section-title">{loserName}</p>}
         <p className="modal-section-title">{scoresLabel}</p>
@@ -69,11 +78,13 @@ function IndividualGameOverModal({
               }`}
             >
               <span>{player.name}</span>
+              {rowOrder ? <span>{orderPlace(rowOrder, scores, index)}º</span> : null}
               <span>{scores[index] ?? 0}</span>
             </li>
             );
           })}
         </ul>
+        {extra}
         <button
           type="button"
           onClick={onNewGame}
@@ -81,6 +92,16 @@ function IndividualGameOverModal({
         >
           {newGameLabel}
         </button>
+        {onMainMenu ? (
+          <button
+            type="button"
+            onClick={onMainMenu}
+            className="sueca-btn sueca-btn--secondary sueca-btn--block"
+            data-testid="game-over-main-menu"
+          >
+            Menu principal
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -93,9 +114,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   themTeam,
   localPlayerIndex,
   getTeamName,
-  onNewGame
+  onNewGame,
+  onMainMenu
 }) => {
   const { t } = useLanguage();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   if (variant === 'hearts') {
     const scores = getIndividualFinalScores(gameState, 'hearts');
@@ -110,6 +133,10 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           ? t.modals.resultTie
           : '';
     const loserName = gameState.players[loserIndex]?.name ?? 'Player';
+    const rowOrder = scores
+      .map((score, seat) => ({ score, seat }))
+      .sort((a, b) => a.score - b.score || a.seat - b.seat)
+      .map((row) => row.seat);
 
     return (
       <IndividualGameOverModal
@@ -122,8 +149,10 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         scoresLabel={t.modals.heartsFinalScores}
         scores={scores}
         winnerSeats={focus.winnerSeats}
+        rowOrder={rowOrder}
         onNewGame={onNewGame}
         newGameLabel={t.modals.newGame}
+        onMainMenu={onMainMenu}
       />
     );
   }
@@ -158,6 +187,21 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         rowOrder={rowOrder}
         onNewGame={onNewGame}
         newGameLabel={t.modals.newGame}
+        onMainMenu={onMainMenu}
+        extra={
+          <>
+            <button type="button" className="sueca-btn sueca-btn--block" onClick={() => setSheetOpen(true)}>
+              Ver tabela
+            </button>
+            {sheetOpen ? (
+              <KingScoreSheetModal
+                gameState={gameState}
+                onDismiss={() => setSheetOpen(false)}
+                showContinue={false}
+              />
+            ) : null}
+          </>
+        }
       />
     );
   }
@@ -180,6 +224,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         <h2 className="modal-title modal-title-large">
           {isSpades ? t.modals.heartsFinalScores : t.modals.gamesComplete}
         </h2>
+        {winningTeam === usTeam ? <p className="modal-winner-text">Vencemos!</p> : null}
         {winningTeam === 1 || winningTeam === 2 ? (
           <p className="modal-winner-text">
             {getTeamName(winningTeam)} {t.modals.won}
@@ -215,7 +260,24 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         >
           {t.modals.newGame}
         </button>
+        {onMainMenu ? (
+          <button
+            type="button"
+            onClick={onMainMenu}
+            className="sueca-btn sueca-btn--secondary sueca-btn--block"
+            data-testid="game-over-main-menu"
+          >
+            Menu principal
+          </button>
+        ) : null}
       </div>
     </div>
   );
 };
+
+function orderPlace(order: number[], scores: number[], seat: number): number {
+  const index = order.indexOf(seat);
+  if (index <= 0) return 1;
+  const previous = order[index - 1];
+  return scores[seat] === scores[previous] ? orderPlace(order, scores, previous) : index + 1;
+}

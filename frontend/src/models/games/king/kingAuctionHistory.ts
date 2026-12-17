@@ -36,6 +36,19 @@ export function appendKingAuctionHistory(
   ];
 }
 
+/** Full history line: player, offer or pass, and the point equivalent. */
+export function formatAuctionHistoryLine(
+  entry: KingAuctionHistoryEntry,
+  name: string | undefined
+): string {
+  const who = (name ?? '').trim() || `P${entry.seat + 1}`;
+  if (entry.action === 'pass') return `${who} · Passou`;
+  const amount = entry.amount ?? 0;
+  const points = entry.bidType === 'null' ? amount * 75 : amount * 25;
+  const kind = entry.bidType === 'null' ? 'nulos' : 'positivas';
+  return `${who} · ${amount} ${kind} · ${points} pts`;
+}
+
 /** Compact chip label: `6`, `2N`, or `PASS`. */
 export function formatAuctionHistoryChipValue(
   entry: KingAuctionHistoryEntry,

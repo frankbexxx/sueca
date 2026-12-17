@@ -19,6 +19,11 @@ import {
   PROVISIONAL_UNSUPPORTED_LIMITS,
   SUECA_PORTRAIT_V3_REF
 } from './provisionalSceneGeometryConstants';
+import {
+  commonTableRequestForScene,
+  resolveF42aGeometry
+} from './commonTableGeometry';
+import type { CommonTableLayoutProfile } from './geometryLayoutProfile';
 import type {
   GeometryLayoutProfile,
   Point,
@@ -492,6 +497,125 @@ function buildSuecaPortraitV3Zones(
   return finishZones(sceneW, sceneH, parts);
 }
 
+function isCommonTableProfile(
+  layoutProfile: GeometryLayoutProfile
+): layoutProfile is CommonTableLayoutProfile {
+  return (
+    layoutProfile === 'commonTable' ||
+    layoutProfile === 'commonTableSpades' ||
+    layoutProfile === 'commonTableHearts' ||
+    layoutProfile === 'commonTableKing'
+  );
+}
+
+function clampSeat(anchor: Point, felt: Rect, w: number, h: number): Rect {
+  const x = Math.min(felt.x + felt.width - w, Math.max(felt.x, anchor.x - w / 2));
+  const y = Math.min(felt.y + felt.height - h, Math.max(felt.y, anchor.y - h / 2));
+  return rect(x, y, w, h);
+}
+
+function namePill(anchor: Point, below: number): Rect {
+  const w = 68;
+  const h = 18;
+  return rect(anchor.x - w / 2, below, w, h);
+}
+
+/**
+ * Portrait zones from the common table calculator.
+ * HUD height is modality-stable. Measured content does not grow the band.
+ */
+function buildCommonTableZones(
+  sceneW: number,
+  sceneH: number,
+  layoutProfile: CommonTableLayoutProfile
+): InternalZones {
+  const resolved = resolveF42aGeometry(
+    commonTableRequestForScene(sceneW, sceneH, layoutProfile)
+  );
+  const felt = resolved.felt;
+  const seatW = 62;
+  const seatH = 42;
+  const oppH = resolved.applied.opponentCardHeight;
+  const north = clampSeat(resolved.opponentAnchors.north, felt, seatW, seatH);
+  const west = clampSeat(resolved.opponentAnchors.west, felt, seatW, seatH);
+  const east = clampSeat(resolved.opponentAnchors.east, felt, seatW, seatH);
+  const southW = Math.min(168, felt.width - 16);
+  const southH = Math.max(20, resolved.namePx);
+  const south = rect(
+    felt.x + (felt.width - southW) / 2,
+    Math.max(felt.y, felt.y + felt.height - southH - 6),
+    southW,
+    southH
+  );
+  const trickHalfW = resolved.applied.trickCardWidth / 2;
+  const trickHalfH = resolved.applied.trickCardHeight / 2;
+  const centers = [
+    resolved.trickCenters.north,
+    resolved.trickCenters.east,
+    resolved.trickCenters.south,
+    resolved.trickCenters.west
+  ];
+  let minX = felt.x + felt.width;
+  let minY = felt.y + felt.height;
+  let maxX = felt.x;
+  let maxY = felt.y;
+  for (const point of centers) {
+    minX = Math.min(minX, point.x - trickHalfW);
+    maxX = Math.max(maxX, point.x + trickHalfW);
+    minY = Math.min(minY, point.y - trickHalfH);
+    maxY = Math.max(maxY, point.y + trickHalfH);
+  }
+  minX = Math.max(felt.x, minX);
+  minY = Math.max(felt.y, minY);
+  maxX = Math.min(felt.x + felt.width, maxX);
+  maxY = Math.min(felt.y + felt.height, maxY);
+  const trickRect = rect(minX, minY, Math.max(1, maxX - minX), Math.max(1, maxY - minY));
+  const crossCenter = {
+    x: resolved.trickCenters.north.x,
+    y: (resolved.trickCenters.north.y + resolved.trickCenters.south.y) / 2
+  };
+  const gap = PROVISIONAL_GEOMETRY_MINIMUMS.minDecisionToHandGapPx;
+  const decisionRect = rect(felt.x, felt.y, felt.width, Math.max(36, felt.height - gap));
+  const handRect = resolved.zones.hand;
+  const seatLabelRects = {
+    north: namePill(resolved.opponentAnchors.north, resolved.opponentAnchors.north.y + oppH / 2 + 8),
+    west: namePill(resolved.opponentAnchors.west, resolved.opponentAnchors.west.y + oppH / 2 + 8),
+    east: namePill(resolved.opponentAnchors.east, resolved.opponentAnchors.east.y + oppH / 2 + 8),
+    south
+  };
+  const seatZones = { north, west, east, south };
+  return {
+    hudRect: resolved.zones.hud,
+    feltRect: felt,
+    seatZones,
+    seatAnchors: {
+      north: resolved.opponentAnchors.north,
+      west: resolved.opponentAnchors.west,
+      east: resolved.opponentAnchors.east,
+      south: { x: south.x + south.width / 2, y: south.y + south.height / 2 }
+    },
+    seatLabelRects,
+    seatExclusionRects: { ...seatLabelRects },
+    trickRect,
+    trickCenter: crossCenter,
+    handRect,
+    handBaseline: handRect.y + handRect.height,
+    handInteractionRect: handRect,
+    actionStatusRect: resolved.zones.controls,
+    decisionRect,
+    decisionSheetRect: felt,
+    statusPlaqueRect: null,
+    fullSceneModalRect: rect(0, 0, sceneW, sceneH),
+    overlaySafeRect: felt,
+    overlayExclusions: {
+      northSeatLabel: seatLabelRects.north,
+      westSeatLabel: seatLabelRects.west,
+      eastSeatLabel: seatLabelRects.east,
+      hand: handRect
+    }
+  };
+}
+
 function buildInternalZones(
   sceneW: number,
   sceneH: number,
@@ -644,6 +768,41 @@ export function calculateSceneGeometry(
     right: safeRect.x + safeRect.width - (sceneFrame.x + sceneFrame.width),
     bottom: safeRect.y + safeRect.height - (sceneFrame.y + sceneFrame.height)
   };
+
+  if (isCommonTableProfile(layoutProfile) && input.orientation === 'portrait') {
+    const sceneW = safeRect.width;
+    const sceneH = safeRect.height;
+    const sceneFrame = rect(safeRect.x, safeRect.y, sceneW, sceneH);
+    const zones = buildCommonTableZones(sceneW, sceneH, layoutProfile);
+    const portraitInput = input;
+    if (!invariantsHold(zones, layoutProfile) || !minimumsSatisfied(sceneW, sceneH, zones)) {
+      return { supported: false, reason: 'minimums_unsatisfied', input: portraitInput };
+    }
+    const geometryKey = [
+      'v1',
+      'common',
+      viewportGeometryKey(input),
+      layoutProfile,
+      numberKey(zones.hudRect.height)
+    ].join('::');
+    const geometry: SceneGeometry = {
+      geometryVersion: 1,
+      geometryKey,
+      viewport: input,
+      safeInsets: input.safeInsets,
+      orientation: input.orientation,
+      profile: selectProfile(input.orientation, sceneW, sceneH),
+      layoutProfile,
+      designFrame: { width: sceneW, height: sceneH },
+      sceneFrame,
+      sceneScale: 1,
+      letterbox: { left: 0, top: 0, right: 0, bottom: 0 },
+      safeRect,
+      ...zones,
+      minimums: PROVISIONAL_GEOMETRY_MINIMUMS
+    };
+    return { supported: true, geometry };
+  }
 
   const portrait = input.orientation === 'portrait';
   const hudContentMinPx = options?.portraitHudContentMinPx;

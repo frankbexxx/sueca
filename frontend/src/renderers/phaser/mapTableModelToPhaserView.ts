@@ -138,10 +138,12 @@ export function cardTextureKey(card: Card): string {
 export function formatSpadesBidBadge(
   bid: number | null | undefined,
   bidType: string | undefined,
-  waitingForBids: boolean
+  waitingForBids: boolean,
+  tricksTaken?: number
 ): string | null {
-  if (bidType === 'nil') return 'Nil';
-  if (bidType === 'blindNil') return 'Blind';
+  const failed = !waitingForBids && (tricksTaken ?? 0) > 0;
+  if (bidType === 'nil') return failed ? 'Nil falhado' : 'Nil';
+  if (bidType === 'blindNil') return failed ? 'Blind Nil falhado' : 'Blind Nil';
   if (bid == null || bid === undefined) {
     // Pending bids are shown via active seat + HUD — no “…” seat noise.
     return null;
@@ -342,15 +344,12 @@ export function mapTableModelToPhaserView(options: {
     if (showRitualHighlight && ritualRole) {
       bidLabel = ritualRoleChipLabel(ritualRole, ritualRoleLabels);
     } else if (spadesUi && (spadesBidPhase || !spadesUi.waitingForBids)) {
-      // During play, React score strip already shows team bids — keep seat bids
-      // only while the auction is live to reduce duplicate chrome.
-      if (spadesBidPhase) {
-        bidLabel = formatSpadesBidBadge(
-          spadesUi.playerBids[seat.index],
-          spadesUi.playerBidTypes[seat.index],
-          spadesUi.waitingForBids
-        );
-      }
+      bidLabel = formatSpadesBidBadge(
+        spadesUi.playerBids[seat.index],
+        spadesUi.playerBidTypes[seat.index],
+        spadesUi.waitingForBids,
+        spadesUi.playerTricks?.[seat.index]
+      );
     } else if (model.chrome.showAuctionBadges && auctionActions) {
       const action = auctionActions[seat.index] as KingBid | 'pass' | undefined;
       if (action) {
@@ -362,8 +361,8 @@ export function mapTableModelToPhaserView(options: {
       (kingUi.festaMode || kingUi.phase === 'festa_play')
     ) {
       // One role token max — prefer bidder over beneficiary if same seat.
-      if (kingUi.bidderIndex === seat.index) bidLabel = 'Lic';
-      else if (kingUi.beneficiaryIndex === seat.index) bidLabel = 'Ben';
+      if (kingUi.bidderIndex === seat.index) bidLabel = 'Comprador';
+      else if (kingUi.beneficiaryIndex === seat.index) bidLabel = 'Beneficiário';
     }
 
     const teamLabel = showTeam && getTeamName ? getTeamName(seat.team) : null;

@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   KingAuctionHistoryEntry,
   KingBid,
   KingFestaPhase
 } from '../models/games/king/kingContracts';
 import {
-  formatAuctionHistoryChipValue,
-  shortAuctionSeatLabel,
+  formatAuctionHistoryLine,
   shouldShowKingAuctionTimeline
 } from '../models/games/king/kingAuctionHistory';
 
@@ -15,26 +14,18 @@ interface KingAuctionTimelineProps {
   playerNames: string[];
   festaPhase: KingFestaPhase;
   bestBid: KingBid | null;
-  /**
-   * When true (default), chips start collapsed behind a disclosure control.
-   * KING DENSITY — progressive disclosure.
-   */
-  defaultOpen?: boolean;
 }
 
 /**
- * Compact chronological auction chips for the festa bottom sheet.
- * Collapsed by default so primary auction controls stay dominant.
+ * D29. Auction history stays open. The best offer lives outside this list
+ * so scrolling the chips does not hide it.
  */
 export const KingAuctionTimeline: React.FC<KingAuctionTimelineProps> = ({
   history,
   playerNames,
   festaPhase,
-  bestBid,
-  defaultOpen = false
+  bestBid
 }) => {
-  const [open, setOpen] = useState(defaultOpen);
-
   if (!shouldShowKingAuctionTimeline(festaPhase) || history.length === 0) {
     return null;
   }
@@ -48,22 +39,13 @@ export const KingAuctionTimeline: React.FC<KingAuctionTimelineProps> = ({
 
   return (
     <div className="king-auction-history" data-testid="king-auction-history">
-      <button
-        type="button"
-        className="sueca-btn sueca-btn--secondary sueca-btn--compact king-auction-history__toggle"
-        data-testid="king-auction-history-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+      <p className="king-auction-history__title">Histórico do leilão ({history.length})</p>
+      <div
+        className="king-auction-timeline"
+        role="list"
+        aria-label="Histórico do leilão"
+        data-testid="king-auction-timeline"
       >
-        Histórico do leilão ({history.length})
-      </button>
-      {open ? (
-        <div
-          className="king-auction-timeline"
-          role="list"
-          aria-label="Histórico do leilão"
-          data-testid="king-auction-timeline"
-        >
           {history.map((entry, index) => {
             const isWinner =
               winnerSeat !== null && entry.seat === winnerSeat && entry.action === 'bid';
@@ -84,14 +66,8 @@ export const KingAuctionTimeline: React.FC<KingAuctionTimelineProps> = ({
                   </span>
                 ) : null}
                 <span className={chipClass} role="listitem">
-                  <span className="king-auction-timeline__seat">
-                    {shortAuctionSeatLabel(playerNames[entry.seat], entry.seat)}
-                  </span>
-                  <span className="king-auction-timeline__dot" aria-hidden="true">
-                    ·
-                  </span>
                   <span className="king-auction-timeline__value">
-                    {formatAuctionHistoryChipValue(entry)}
+                    {formatAuctionHistoryLine(entry, playerNames[entry.seat])}
                   </span>
                   {isWinner ? (
                     <span className="king-auction-timeline__mark" title="Vencedor">
@@ -102,8 +78,7 @@ export const KingAuctionTimeline: React.FC<KingAuctionTimelineProps> = ({
               </React.Fragment>
             );
           })}
-        </div>
-      ) : null}
+      </div>
     </div>
   );
 };

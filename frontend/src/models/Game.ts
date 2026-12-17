@@ -14,6 +14,7 @@ import { cloneGameState } from './games/cloneGameState';
 import { chooseSuecaCard, SuecaStrategyContext } from '../ai/games/sueca/SuecaStrategy';
 import { teamMatchResult } from './matchResult';
 import { manualPauseBlocksMutation } from '../utils/pauseGatedTimer';
+import { captureLastCompletedTrick, clearLastCompletedTrick } from './games/lastCompletedTrick';
 
 export class Game {
   private state!: GameState;
@@ -435,6 +436,7 @@ export class Game {
     const nextLeader =
       this.state.nextTrickLeader !== null ? this.state.nextTrickLeader : this.state.trickLeader;
 
+    captureLastCompletedTrick(this.state, 'sueca');
     this.state.waitingForTrickEnd = false;
     this.state.nextTrickLeader = null;
 
@@ -457,16 +459,21 @@ export class Game {
     const { team1, team2 } = this.state.scores;
     let roundValue = 1;
     let isStandAlonePente = false; // Track if this is a 120-point stand alone pente
+    const gamesAwarded = { team1: 0, team2: 0 };
+    let kind: 'tie' | 'capote' | 'two' | 'one' = 'one';
 
     // Check for tie (60-60) — carry doubles next hand's game award
     if (team1 === 60 && team2 === 60) {
       this.state.pendingRoundMultiplier = 2;
       roundValue = 0;
+      kind = 'tie';
     } else {
       const multiplier = this.state.pendingRoundMultiplier ?? 1;
       const award = (team: 'team1' | 'team2', base: number) => {
         if (base > 0) {
-          this.state.gameScore[team] += base * multiplier;
+          const gained = base * multiplier;
+          this.state.gameScore[team] += gained;
+          gamesAwarded[team] += gained;
         }
       };
 
@@ -502,7 +509,14 @@ export class Game {
       if (multiplier > 1) {
         this.state.pendingRoundMultiplier = undefined;
       }
+      kind = roundValue === 4 ? 'capote' : roundValue === 2 ? 'two' : 'one';
     }
+
+    this.state.suecaHandResult = {
+      points: { team1, team2 },
+      gamesAwarded,
+      kind
+    };
 
     // Check if game is over (current pente completed)
     if (this.state.gameScore.team1 >= 4) {
@@ -555,6 +569,8 @@ export class Game {
     this.state.scores = { team1: 0, team2: 0 };
     this.state.currentTrick = [];
     this.state.playedCards = [];
+    clearLastCompletedTrick(this.state);
+    delete this.state.suecaHandResult;
 
     const play = this.playDir();
     this.state.dealerIndex = nextDealer(asSeat(this.state.dealerIndex), play);

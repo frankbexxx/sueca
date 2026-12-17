@@ -112,6 +112,8 @@ export interface TableVariantUiRenderModel {
     /** Current-hand team tricks (engine SoT mirrored for renderers). */
     team1Tricks: number;
     team2Tricks: number;
+    /** Per-seat tricks, so a failed Nil can be named and not only coloured. */
+    playerTricks?: number[];
   } | null;
   /**
    * Hearts presentation slice for table renderers.

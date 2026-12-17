@@ -15,11 +15,13 @@ import type {
   DealingDirection,
   DealingMethod,
   GameState,
-  PlayDirection
+  PlayDirection,
+  SuecaHandResult
 } from '../../types/game';
 import { asSeat, firstLeader, oppositeDirection, seatAtOffset } from './suecaRules';
 import { isMatchResult } from '../matchResult';
 import { cloneGameState } from './cloneGameState';
+import { readLastCompletedTrick } from './lastCompletedTrick';
 
 /** Canonical Sueca GameState schema version (Phase 6). */
 export const SUECA_STATE_SCHEMA_VERSION = 2 as const;
@@ -100,6 +102,8 @@ function applyResetHandBoundary(state: GameState): void {
   state.trumpSuit = null;
   state.trumpCard = null;
   state.lastTrickWinner = null;
+  delete state.lastCompletedTrick;
+  delete state.suecaHandResult;
   state.nextTrickLeader = null;
   state.isFirstTrick = true;
   state.currentPlayerIndex = leader;
@@ -168,6 +172,22 @@ function ensurePlayers(raw: Partial<GameState>): GameState['players'] {
   }));
 }
 
+export function readSuecaHandResult(value: unknown): SuecaHandResult | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as SuecaHandResult;
+  if (raw.kind !== 'tie' && raw.kind !== 'capote' && raw.kind !== 'two' && raw.kind !== 'one') return null;
+  const points = raw.points;
+  const awarded = raw.gamesAwarded;
+  if (!points || !awarded) return null;
+  const nums = [points.team1, points.team2, awarded.team1, awarded.team2];
+  if (!nums.every((entry) => typeof entry === 'number' && Number.isFinite(entry))) return null;
+  return {
+    kind: raw.kind,
+    points: { team1: points.team1, team2: points.team2 },
+    gamesAwarded: { team1: awarded.team1, team2: awarded.team2 }
+  };
+}
+
 function baseFromPartial(raw: Partial<GameState>): GameState {
   const players = ensurePlayers(raw);
   return {
@@ -192,6 +212,12 @@ function baseFromPartial(raw: Partial<GameState>): GameState {
     winner: raw.winner ?? null,
     ...(isMatchResult(raw.matchResult) ? { matchResult: raw.matchResult } : {}),
     lastTrickWinner: raw.lastTrickWinner ?? null,
+    ...(readLastCompletedTrick(raw.lastCompletedTrick)
+      ? { lastCompletedTrick: readLastCompletedTrick(raw.lastCompletedTrick) }
+      : {}),
+    ...(readSuecaHandResult(raw.suecaHandResult)
+      ? { suecaHandResult: readSuecaHandResult(raw.suecaHandResult) }
+      : {}),
     waitingForTrickEnd: raw.waitingForTrickEnd ?? false,
     nextTrickLeader: raw.nextTrickLeader ?? null,
     isFirstTrick: raw.isFirstTrick ?? true,

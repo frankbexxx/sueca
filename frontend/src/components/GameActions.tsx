@@ -16,6 +16,11 @@ interface GameActionsProps {
   flowOverlayActive?: boolean;
   /** Canonical actionStatusRect placement. Absent while geometry is measuring. */
   shellStyle?: CSSProperties;
+  /**
+   * Common-table bottom band already occupies the controls zone.
+   * When idle, do not reserve a second empty slot.
+   */
+  hideWhenIdle?: boolean;
 }
 
 export const GameActions: React.FC<GameActionsProps> = ({
@@ -23,7 +28,8 @@ export const GameActions: React.FC<GameActionsProps> = ({
   variant,
   onContinueTrick,
   flowOverlayActive = false,
-  shellStyle
+  shellStyle,
+  hideWhenIdle = false
 }) => {
   const { t } = useLanguage();
   const [autoPause, setAutoPause] = useState(() => loadAutoPauseTrick());
@@ -109,7 +115,7 @@ export const GameActions: React.FC<GameActionsProps> = ({
   if (!showChrome) {
     // Flow overlays (Spades bid / Hearts pass / festa) own the bottom band —
     // do not reserve an empty action-slot that creates dead space under the dock.
-    if (flowOverlayActive) return null;
+    if (flowOverlayActive || hideWhenIdle) return null;
     return (
       <div
         className={slotClass}

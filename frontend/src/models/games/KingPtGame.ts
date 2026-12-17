@@ -7,6 +7,7 @@ import { individualMatchResult } from '../matchResult';
 import { manualPauseBlocksMutation } from '../../utils/pauseGatedTimer';
 import { asSeat, physicalLeftOf } from './suecaRules';
 import { trickWinnerIndex } from './trickUtils';
+import { captureLastCompletedTrick, clearLastCompletedTrick } from './lastCompletedTrick';
 import {
   auctionBidderOrder,
   auctionTurnIndexForSeat,
@@ -1489,6 +1490,7 @@ export class KingPtGame extends BaseGameAdapter {
     this.state!.currentPlayerIndex = leader;
     this.state!.waitingForRoundStart = false;
     this.state!.currentTrick = [];
+    clearLastCompletedTrick(this.state!);
   }
 
   canPlayCard(_state: GameState, playerIndex: number, cardIndex: number): boolean {
@@ -1611,6 +1613,7 @@ export class KingPtGame extends BaseGameAdapter {
       }
     }
 
+    captureLastCompletedTrick(s, 'clockwise');
     s.waitingForTrickEnd = false;
     s.currentTrick = [];
     s.trickLeader = winner;

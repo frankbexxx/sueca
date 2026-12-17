@@ -36,6 +36,31 @@
   max-width: min(348px, 100%);
 }
 
+/* D28 — decision panels sit in the felt, opaque, and scroll inside a stable frame. */
+.canonical-decision-surface--decisionSheetRect {
+  padding: 8px;
+  box-sizing: border-box;
+  container-type: size;
+}
+
+.canonical-decision-surface--align-center .canonical-decision-surface__content:has(.king-festa-sheet),
+.canonical-decision-surface--align-center .canonical-decision-surface__content:has(.shell-panel) {
+  width: min(340px, calc(100% - 8px));
+  max-height: 100cqh;
+  overflow: hidden;
+}
+
+.canonical-decision-surface--align-center .king-festa-sheet,
+.canonical-decision-surface--align-center .shell-panel,
+.canonical-decision-surface .dealing-modal--ritual {
+  height: auto;
+  max-height: 100cqh;
+  overflow: hidden;
+  background: var(--sc-surface-modal, #142018);
+  border-radius: 14px;
+  opacity: 1;
+}
+
 /* King Festa: sheet exterior fills the zone; body scrolls internally. */
 .canonical-decision-surface .king-festa-sheet {
   height: 100%;

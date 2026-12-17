@@ -3,6 +3,7 @@ import { GameState, GameVariant } from '../../types/game';
 import { GameInfo } from '../GameInfo';
 import { TeamScoreBlock } from '../GameScores';
 import { UnifiedGameStatusPanel } from './UnifiedGameStatusPanel';
+import { CommonTableHud } from './CommonTableHud';
 import { useLanguage } from '../../i18n/useLanguage';
 import {
   formatTrickProgressLabel,
@@ -17,6 +18,10 @@ export interface ScoreStripProps {
   rulesPresetId?: string;
   /** UX-SUECA-04 — hide trump face during post-deal ceremony. */
   hideTrump?: boolean;
+  /** Common portrait table: approved three boxes and secondary band. */
+  commonTable?: boolean;
+  onHoldConsult?: () => void;
+  onReleaseConsult?: () => void;
 }
 
 export const ScoreStrip: React.FC<ScoreStripProps> = ({
@@ -25,12 +30,30 @@ export const ScoreStrip: React.FC<ScoreStripProps> = ({
   usTeam,
   themTeam,
   rulesPresetId,
-  hideTrump = false
+  hideTrump = false,
+  commonTable = false,
+  onHoldConsult,
+  onReleaseConsult
 }) => {
   const { language, t } = useLanguage();
   const locale = language === 'pt' ? 'pt' : 'en';
   const trickProgress = resolveTrickProgress(gameState, variant);
   const trickLabel = formatTrickProgressLabel(trickProgress, locale);
+
+  if (commonTable) {
+    return (
+      <CommonTableHud
+        gameState={gameState}
+        variant={variant}
+        usTeam={usTeam}
+        themTeam={themTeam}
+        rulesPresetId={rulesPresetId}
+        hideTrump={hideTrump}
+        onHoldConsult={onHoldConsult}
+        onReleaseConsult={onReleaseConsult}
+      />
+    );
+  }
 
   if (variant === 'king' || variant === 'hearts') {
     return (

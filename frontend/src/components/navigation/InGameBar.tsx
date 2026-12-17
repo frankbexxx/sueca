@@ -21,6 +21,10 @@ interface InGameBarProps {
   onExit: () => void;
   onOpenRules: () => void;
   onOpenSettings: () => void;
+  /** Bottom band of the common table. Default keeps the HUD column. */
+  placement?: 'hud' | 'bottom';
+  /** D19 — Continuar/Auto occupies the first slot of the bottom row. */
+  leading?: React.ReactNode;
 }
 
 interface IconControlProps {
@@ -34,6 +38,8 @@ interface IconControlProps {
   ariaExpanded?: boolean;
   ariaControls?: string;
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
+  /** Bottom bar shows the pause name without the press-label gate. */
+  prominent?: boolean;
 }
 
 /**
@@ -49,7 +55,8 @@ const InGameIconControl: React.FC<IconControlProps> = ({
   pressed: pressedProp,
   ariaExpanded,
   ariaControls,
-  buttonRef
+  buttonRef,
+  prominent = false
 }) => {
   const [pressed, setPressed] = useState(false);
   const [showLabel, setShowLabel] = useState(false);
@@ -123,9 +130,9 @@ const InGameIconControl: React.FC<IconControlProps> = ({
     <button
       ref={buttonRef as React.RefObject<HTMLButtonElement>}
       type="button"
-      className={`in-game-bar-icon-btn${isPressed ? ' is-pressed' : ''}${
-        showLabel ? ' is-label-visible' : ''
-      }`}
+      className={`in-game-bar-icon-btn${prominent ? ' in-game-bar-icon-btn--prominent' : ''}${
+        isPressed ? ' is-pressed' : ''
+      }${showLabel ? ' is-label-visible' : ''}`}
       data-testid={testId}
       data-tooltip={label}
       aria-label={label}
@@ -140,9 +147,13 @@ const InGameIconControl: React.FC<IconControlProps> = ({
       <span className="in-game-bar-icon" aria-hidden>
         {icon}
       </span>
-      <span className="in-game-bar-press-label" aria-hidden>
-        {label}
-      </span>
+      {prominent ? (
+        <span className="in-game-bar-bottom-label">{label}</span>
+      ) : (
+        <span className="in-game-bar-press-label" aria-hidden>
+          {label}
+        </span>
+      )}
     </button>
   );
 };
@@ -155,7 +166,9 @@ export const InGameBar: React.FC<InGameBarProps> = ({
   onPinGame,
   onExit,
   onOpenRules,
-  onOpenSettings
+  onOpenSettings,
+  placement = 'hud',
+  leading = null
 }) => {
   const { t } = useLanguage();
   const [pending, setPending] = useState<PendingConfirm>(null);
@@ -188,14 +201,15 @@ export const InGameBar: React.FC<InGameBarProps> = ({
 
   return (
     <div
-      className="in-game-bar in-game-bar--hud-col"
+      className={`in-game-bar ${placement === 'bottom' ? 'in-game-bar--bottom' : 'in-game-bar--hud-col'}`}
       data-testid="in-game-bar"
-      data-layout="hud-column"
+      data-layout={placement === 'bottom' ? 'bottom' : 'hud-column'}
       role="toolbar"
-      aria-orientation="vertical"
+      aria-orientation={placement === 'bottom' ? 'horizontal' : 'vertical'}
       aria-label={t.gameMenu.gameControls}
     >
       <div className="in-game-bar-actions">
+        {leading}
         <InGameIconControl
           testId="in-game-pause"
           icon={isPaused ? '▶' : '⏸'}

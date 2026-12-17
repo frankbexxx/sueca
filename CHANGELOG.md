@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F4.2 checkpoint (2026-12-17)
+- Commits the portrait table work from F4.2A through F4.2D.6 on `release/01-solo` so it can be previewed. No merge. F4.2 stays open.
+- The author validated D19 in the browser and validated D23-R1. D33 is visually approved. D27 is compacted in F4.2D.6.
+- Validation of the remaining modalities is pending. Physical validation on the OPPO is pending.
+- The F4.2A prototype still mounts only when `import.meta.env.DEV` is true and the page is opened with `?f42a=1`.
+- The Sueca deal panel still meets the side names at 320×640. That reservation stays open.
+
+### F4.2D.6 compact penalty consult (2026-12-17)
+- Compacts only the penalty consult on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- Miniatures in that panel are 26×37.8 instead of 44×64. The lead, the empty line and the player names are smaller. Thirteen cards wrap onto two rows. Fechar stays inside the screen. The HUD, the bottom bar and the last-trick panel are unchanged.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D.6\F4.2D.6_IMPLEMENTATION_REPORT.md`.
+
+### F4.2D.5 Hearts HUD and penalty consult (2026-12-17)
+- Corrects the Hearts HUD, the pass panel and the penalty consult on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- The dark wash on the Hearts pass and the Sueca deal was the decision-sheet `::before` scrim painting over the panel. That rule is removed. Both panels use the opaque modal surface. The pass button is solid only when three cards are selected. Opponents are hidden during the pass and return after it. A selected card still lifts by the approved amount; the local name moves clear of that face.
+- The Hearts HUD keeps the 140px shell and splits the content into the score table, the context line and the penalty summary. The penalty consult draws its own 44px cards. The old mini, which sized itself from a variable that exists only inside the status panel, stays on that panel.
+- TypeScript passed. The frontend suite is 313 files, 2452 PASS, 1 skipped. `npx vite build` passed in 6.75 s.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D.5\F4.2D.5_IMPLEMENTATION_REPORT.md`.
+
+### D23-R1 HUD content (2026-12-17)
+- Reorganises the existing HUD text on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- Sueca's centre block is four lines: the game, the trick count, «Ver última», and the trump. The count is no longer a link. The consult sits on the button, which stays dimmed when no trick is stored. The trump mark is larger than the word and keeps the suit colour.
+- Spades, Hearts and King use the same button inside their own HUD. Box size, HUD height, the table, the D19 bar and the last-trick panel stay as they were.
+- TypeScript passed. The frontend suite is 313 files, 2452 PASS, 1 skipped. `npx vite build` passed in 8.33 s.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\D23-R1\D23-R1_IMPLEMENTATION_REPORT.md`.
+
+### F4.2D.3 last trick panel (2026-12-17)
+- Corrects the last-trick consult on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- The panel no longer draws the four cards through the penalty mini. Those images used a width that exists only inside the penalty sheet, so each PNG laid out at its intrinsic size, the panel left the viewport and Fechar could not be reached.
+- The consult is a centered panel with four real cards in an open cross, player names, the winning card outlined, and Fechar kept inside the screen. Sueca and Hearts show the sum of the stored cards. Spades and King do not invent a trick total.
+- Sueca's engine records the trick from a state that has no `variant`. The first trick was stored as 4. The count now uses the Sueca walk when that field is absent. The snapshot shape, schema 1 and Sueca schema 2 stay as they are. A number already stored is not rewritten until the next trick is collected.
+- Frontend suite: 312 files, 2449 PASS, 1 skipped. TypeScript passed. `npx vite build` passed in 10.10 s.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D.3\F4.2D.3_IMPLEMENTATION_REPORT.md`.
+
+### F4.2D.2 bottom bar (2026-12-17)
+- Corrects the portrait continue bar on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- One button shows only the active mode: Continuar, Auto, or Auto 5 through Auto 1. A short tap during the Auto countdown advances once and cancels that timer. A finished trick lights the button. A trick in progress stays muted, ignores a short tap, and still accepts the long press that toggles Manual and Auto.
+- The long-press toggle no longer also runs from the context menu, so the mode no longer flips back. Pause and resume stay icon-only and independent of that mode.
+- Frontend suite: 311 files, 2445 PASS, 1 skipped. TypeScript and the production build passed.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D.2\F4.2D.2_IMPLEMENTATION_REPORT.md`.
+
+### F4.2D.1 portrait completion (2026-12-17)
+- Completes the interrupted F4.2D on the same dirty tree. HEAD stays `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed.
+- Sueca, Spades, Hearts and King each have their own portrait HUD height. Decision panels sit on the felt. The King auction uses the positive and null grids. The final result can return to the main menu through the existing leave path. `lastCompletedTrick` stays optional. Persistence schema stays 1 and the Sueca schema stays 2.
+- Frontend suite: 311 files, 2443 PASS, 1 skipped. TypeScript and the production build passed. Production JavaScript does not contain `f42a`.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D.1\F4.2D.1_IMPLEMENTATION_REPORT.md`.
+
+### F4.2D portrait table (2026-12-17)
+- D19–D36 are in the dirty tree of `release/01-solo`, HEAD `62445d950e7c3c596d20d5f4ea39e8afac8288bf`. No commit and no push. Author visual acceptance is pending. F4.2 is not closed. OPPO is not started.
+- One bottom row: Continuar/Auto, pause, pin, menu. The HUD is modality-specific. The last collected trick is an optional `lastCompletedTrick` record. Persistence schema stays 1 and the Sueca schema stays 2.
+- The report is `E:\SUECAO_EVIDENCE\2026-12-17\F4.2D\F4.2D_IMPLEMENTATION_REPORT.md`.
+
+### F4.2A common table geometry prototype (2026-12-16)
+- Isolated DEV prototype for the approved D01–D18 composition. Phaser draws the table and the cards. React draws the HUD, the controls and the decision panels. The live tables are unchanged.
+- Open it from the frontend dev server at `/?f42a=1`. Pixel sizes are an experimental proposal. Author visual acceptance is pending. Gameplay integration is not started.
+- The decisions are in `docs/plan/F4.2_COMMON_TABLE_GEOMETRY.md`. Evidence is in `E:\SUECAO_EVIDENCE\2026-12-16\F4.2A\`.
+
 ### F4.1 graphical quality closure (2026-12-16)
 - F4.1 closes with reservations. The code baseline remains `4d82e2ab0178c19225525fc477e07b552a4e05af` plus the uncommitted high-DPI tree. The documented suite, from F4.1D and not repeated here, is 2416 PASS, 1 skipped. TypeScript and the production build passed in that check.
 - Experimental APK 1.0-exp.6, versionCode 6, build `4d82e2a-dirty`, is accepted by the author for experimental use with reservations. SHA-256 `8e2d336d8615278c4eda0ee20381579f92e19967047c50f3a72278381a0127f2`. The APK stays dirty relative to `4d82e2ab`. A later commit is not the APK commit. General distribution is not authorised. Publication is not ready.

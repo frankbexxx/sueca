@@ -136,8 +136,8 @@ describe('KingFestaFlowModal density', () => {
     expect(container.querySelector('.variant-modal--bottom-sheet.king-festa-sheet')).not.toBeNull();
     expect(container.querySelector('[data-testid="king-festa-sheet-header"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="king-festa-sheet-body"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
-    expect(container.querySelector('[data-testid="king-auction-history-toggle"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="king-auction-timeline"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="king-auction-history-toggle"]')).toBeNull();
     expect(container.querySelector('.king-auction-toolbar')).not.toBeNull();
     // Toolbar lives in pinned header so history can scroll in body.
     expect(
@@ -148,7 +148,7 @@ describe('KingFestaFlowModal density', () => {
     ).not.toBeNull();
   });
 
-  it('UX-FESTA-02: auction stepper defaults, type switch, min/max, no number input', () => {
+  it('D29: auction grids default to 3 positive, disable illegal cells, and confirm the chosen points', () => {
     const offers: Array<{ bidType: string; amount: number }> = [];
     const game = new KingPtGame();
     const base = game.applyDevFestaFixture(
@@ -185,79 +185,38 @@ describe('KingFestaFlowModal density', () => {
 
     expect(container.querySelector('input[type="number"]')).toBeNull();
     expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('.king-auction-amount-stepper')).toBeNull();
     expect(container.textContent).toContain('A tua licitação, Bruno');
     expect(container.textContent).toContain('Ainda sem ofertas.');
     expect(container.textContent).toContain('Oferecer');
     expect(container.textContent).toContain('Passar');
-    expect(container.querySelector('.king-auction-amount-stepper')).not.toBeNull();
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('3');
+    expect(container.textContent).toContain('75 pts');
 
-    const typeButtons = Array.from(
-      container.querySelectorAll('.king-auction-type button')
-    ) as HTMLButtonElement[];
-    const nullType = typeButtons.find((btn) => btn.textContent === 'Nulos');
-    const positiveType = typeButtons.find((btn) => btn.textContent === 'Positivas');
-    expect(positiveType?.getAttribute('aria-pressed')).toBe('true');
-    act(() => {
-      nullType?.click();
-    });
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('1');
-    expect(nullType?.getAttribute('aria-pressed')).toBe('true');
-    const plusWhileNull = container.querySelector(
-      'button[aria-label="Aumentar vazas"]'
-    ) as HTMLButtonElement;
-    for (let i = 0; i < 10; i++) {
-      act(() => {
-        plusWhileNull.click();
-      });
-    }
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('3');
-    expect(plusWhileNull.disabled).toBe(true);
+    const cell = (group: string, amount: string) =>
+      Array.from(container.querySelectorAll(`[aria-label="${group}"] button`)).find(
+        (btn) => btn.textContent === amount
+      ) as HTMLButtonElement;
+
+    expect(cell('Positivas', '3').getAttribute('aria-pressed')).toBe('true');
+    expect(cell('Positivas', '1').disabled).toBe(false);
+    expect(cell('Nulos', '4')).toBeUndefined();
 
     act(() => {
-      positiveType?.click();
+      cell('Nulos', '1').click();
     });
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('3');
-
-    const minus = container.querySelector(
-      'button[aria-label="Diminuir vazas"]'
-    ) as HTMLButtonElement;
-    const plus = container.querySelector(
-      'button[aria-label="Aumentar vazas"]'
-    ) as HTMLButtonElement;
-
-    // Floor is 1; at default 3, minus works then stops at 1.
+    expect(cell('Nulos', '1').getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('75 pts');
     act(() => {
-      minus.click();
+      cell('Nulos', '3').click();
     });
-    act(() => {
-      minus.click();
-    });
-    act(() => {
-      minus.click();
-    });
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('1');
-    expect(minus.disabled).toBe(true);
+    expect(cell('Nulos', '3').getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('225 pts');
 
-    for (let i = 0; i < 20; i++) {
-      act(() => {
-        plus.click();
-      });
-    }
-    expect(
-      container.querySelector('.king-auction-amount-stepper__value')?.textContent
-    ).toBe('8');
-    expect(plus.disabled).toBe(true);
+    act(() => {
+      cell('Positivas', '8').click();
+    });
+    expect(cell('Positivas', '8').getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('200 pts');
 
     act(() => {
       (
@@ -494,7 +453,7 @@ describe('King festa decision surfaces', () => {
     const dialogue = container.querySelector('[data-testid="king-negotiation-dialogue"]');
     expect(dialogue?.textContent).toContain('Ana: 8 ou nulos.');
     expect(dialogue?.textContent).toContain('Bruno: Recusa o pedido.');
-    expect(container.textContent).toContain('Oferta vigente: 5 positivas');
+    expect(container.textContent).toContain('Oferta válida: 5 positivas · 125 pts');
     expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
     expect(labels('.king-festa-actions button')).toEqual(
       expect.arrayContaining(['Aceitar', 'Pedir mais', 'Recusar', '8 ou nulos'])
@@ -511,7 +470,7 @@ describe('King festa decision surfaces', () => {
     const actions = labels('.king-festa-actions button');
     expect(actions).toEqual(expect.arrayContaining(['Aceitar', 'Pedir mais', 'Recusar', '8 ou nulos']));
     expect(container.textContent).toContain('Beneficiário: Ana');
-    expect(container.textContent).toContain('Licitante: Bruno');
+    expect(container.textContent).toContain('Vencedor do leilão: Bruno');
     expect(container.textContent).toContain('5 positivas');
     const ask = Array.from(container.querySelectorAll('button')).find(
       (btn) => btn.textContent === 'Pedir mais'
@@ -632,8 +591,7 @@ describe('King festa decision surfaces', () => {
     const suitButtons = Array.from(
       container.querySelectorAll('.king-festa-choice-grid button')
     ) as HTMLButtonElement[];
-    const trump = suitButtons.find((btn) => btn.getAttribute('aria-pressed') === 'true');
-    expect(trump).toBeTruthy();
+    expect(suitButtons.every((btn) => btn.getAttribute('aria-pressed') !== 'true')).toBe(true);
     const noTrump = suitButtons.find((btn) => btn.textContent === 'Sem trunfo') as HTMLButtonElement;
     act(() => {
       noTrump.click();

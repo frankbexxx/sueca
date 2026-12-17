@@ -4,7 +4,7 @@ import { act } from 'react-dom/test-utils';
 import { KingAuctionTimeline } from './KingAuctionTimeline';
 import { KingAuctionHistoryEntry, KingBid } from '../models/games/king/kingContracts';
 
-describe('KingAuctionTimeline progressive disclosure', () => {
+describe('KingAuctionTimeline permanent history', () => {
   let container: HTMLDivElement;
 
   const history: KingAuctionHistoryEntry[] = [
@@ -38,7 +38,7 @@ describe('KingAuctionTimeline progressive disclosure', () => {
     container.remove();
   });
 
-  it('collapses auction history by default', () => {
+  it('keeps auction history visible without a toggle (D29)', () => {
     act(() => {
       ReactDOM.render(
         <KingAuctionTimeline
@@ -51,38 +51,10 @@ describe('KingAuctionTimeline progressive disclosure', () => {
       );
     });
 
-    expect(container.querySelector('[data-testid="king-auction-history-toggle"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
-    expect(container.textContent).toContain('Histórico do leilão (2)');
-  });
-
-  it('opens and closes auction history on toggle', () => {
-    act(() => {
-      ReactDOM.render(
-        <KingAuctionTimeline
-          history={history}
-          playerNames={['Ana', 'Bruno', 'Carla', 'Diogo']}
-          festaPhase="auction"
-          bestBid={bestBid}
-        />,
-        container
-      );
-    });
-
-    const toggle = container.querySelector(
-      '[data-testid="king-auction-history-toggle"]'
-    ) as HTMLButtonElement;
-
-    act(() => {
-      toggle.click();
-    });
+    expect(container.querySelector('[data-testid="king-auction-history-toggle"]')).toBeNull();
     expect(container.querySelector('[data-testid="king-auction-timeline"]')).not.toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-
-    act(() => {
-      toggle.click();
-    });
-    expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(container.textContent).toContain('Histórico do leilão (2)');
+    expect(container.textContent).toContain('Ana · 3 positivas · 75 pts');
+    expect(container.textContent).toContain('Bruno · Passou');
   });
 });

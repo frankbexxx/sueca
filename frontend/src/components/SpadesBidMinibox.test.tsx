@@ -29,7 +29,8 @@ describe('Spades bid surface', () => {
 
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(document.querySelector('select')).toBeNull();
-    expect(screen.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Confirmar bid' })).toBeDisabled();
     expect(screen.getByText('A tua vez, Ana')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '7' }));

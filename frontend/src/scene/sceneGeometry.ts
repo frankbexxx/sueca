@@ -20,8 +20,17 @@ export type SceneProfile =
  * Zone-construction layout profile (not compact/standard SceneProfile).
  * `suecaPortraitV3` applies only when requested and orientation is portrait;
  * landscape always uses default zone construction.
+ * `commonTable`, `commonTableSpades`, `commonTableHearts` and `commonTableKing`
+ * are the active portrait Phaser authority (F4.2C / F4.2D.1).
+ * Landscape requests for those profiles fall back to default zone construction.
  */
-export type GeometryLayoutProfile = 'default' | 'suecaPortraitV3';
+export type GeometryLayoutProfile =
+  | 'default'
+  | 'suecaPortraitV3'
+  | 'commonTable'
+  | 'commonTableSpades'
+  | 'commonTableHearts'
+  | 'commonTableKing';
 
 export interface Point {
   readonly x: number;

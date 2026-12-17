@@ -2,23 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { resolveGeometryLayoutProfile } from './geometryLayoutProfile';
 
 describe('resolveGeometryLayoutProfile', () => {
-  it('Sueca + Phaser → suecaPortraitV3', () => {
+  it('Sueca Phaser → commonTable', () => {
+    expect(resolveGeometryLayoutProfile({ variant: 'sueca', tableRenderer: 'phaser' })).toBe(
+      'commonTable'
+    );
+  });
+
+  it('Spades and Hearts Phaser keep their own HUD profiles', () => {
+    expect(resolveGeometryLayoutProfile({ variant: 'spades', tableRenderer: 'phaser' })).toBe(
+      'commonTableSpades'
+    );
+    expect(resolveGeometryLayoutProfile({ variant: 'hearts', tableRenderer: 'phaser' })).toBe(
+      'commonTableHearts'
+    );
+  });
+
+  it('King Phaser → commonTableKing', () => {
     expect(
-      resolveGeometryLayoutProfile({ variant: 'sueca', tableRenderer: 'phaser' })
-    ).toBe('suecaPortraitV3');
+      resolveGeometryLayoutProfile({ variant: 'king', tableRenderer: 'phaser' })
+    ).toBe('commonTableKing');
   });
 
   it('Sueca + DOM (multiplayer / forced DOM) → default', () => {
     expect(
       resolveGeometryLayoutProfile({ variant: 'sueca', tableRenderer: 'dom' })
     ).toBe('default');
-  });
-
-  it('Spades / Hearts / King Phaser → default', () => {
-    for (const variant of ['spades', 'hearts', 'king'] as const) {
-      expect(
-        resolveGeometryLayoutProfile({ variant, tableRenderer: 'phaser' })
-      ).toBe('default');
-    }
   });
 });
