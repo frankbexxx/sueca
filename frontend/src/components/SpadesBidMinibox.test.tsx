@@ -30,14 +30,16 @@ describe('Spades bid surface', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(document.querySelector('select')).toBeNull();
     expect(screen.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Confirmar bid' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
     expect(screen.getByText('A tua vez, Ana')).toBeTruthy();
+    expect(document.querySelector('.canonical-decision-surface--align-center')).not.toBeNull();
+    expect(screen.getByText('Quantas vazas vais fazer?')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '7' }));
     expect(screen.getByRole('button', { name: '7' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'false');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar bid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     expect(onConfirm.calls).toEqual([[7, 'normal']]);
   });
 
@@ -52,17 +54,17 @@ describe('Spades bid surface', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: 'Blind nil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Blind Nil' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Nil' }));
     expect(screen.getByRole('button', { name: 'Nil' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '0' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('Nil (0 vazas)')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar bid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     fireEvent.click(screen.getByRole('button', { name: '0' }));
     expect(screen.getByRole('button', { name: 'Nil' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: '0' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar bid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     expect(onConfirm.calls).toEqual([
       [0, 'nil'],
@@ -84,12 +86,13 @@ describe('Spades bid surface', () => {
     );
 
     expect(screen.getByTestId('spades-bid-surface')).toHaveAttribute('data-surface', 'preview');
+    expect(document.querySelector('.canonical-decision-surface--align-end')).not.toBeNull();
     expect(document.querySelector('select')).toBeNull();
     expect(screen.queryByRole('button', { name: '0' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nil' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Confirmar bid' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Blind nil' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Blind Nil' }));
     expect(onConfirm.calls).toEqual([[0, 'blindNil']]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver mão' }));
@@ -104,7 +107,7 @@ describe('Spades bid surface', () => {
       />
     );
     expect(screen.getByTestId('spades-bid-surface')).toHaveAttribute('data-surface', 'normal');
-    expect(screen.queryByRole('button', { name: 'Blind nil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Blind Nil' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Nil' })).toBeTruthy();
   });
 
@@ -134,7 +137,7 @@ describe('Spades bid surface', () => {
       />
     );
     fireEvent.click(screen.getByRole('button', { name: '9' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar bid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     const after = getSpadesState(game.getCurrentState());
     expect(after.playerBids).toEqual(before);

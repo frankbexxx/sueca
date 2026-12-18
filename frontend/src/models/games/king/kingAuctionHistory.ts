@@ -36,17 +36,37 @@ export function appendKingAuctionHistory(
   ];
 }
 
+/** Two-line cell: the name stays on the first line; the offer and points stay together. */
+export function formatAuctionHistoryParts(
+  entry: KingAuctionHistoryEntry,
+  name: string | undefined,
+  locale: 'pt' | 'en' = 'pt'
+): { name: string; detail: string } {
+  const who = (name ?? '').trim() || `P${entry.seat + 1}`;
+  if (entry.action === 'pass') {
+    return { name: who, detail: locale === 'pt' ? 'Passou' : 'Passed' };
+  }
+  const amount = entry.amount ?? 0;
+  const points = entry.bidType === 'null' ? amount * 75 : amount * 25;
+  const kind =
+    entry.bidType === 'null'
+      ? locale === 'pt'
+        ? 'nulos'
+        : 'null'
+      : locale === 'pt'
+        ? 'positivas'
+        : 'positive';
+  return { name: who, detail: `${amount} ${kind} · ${points} pts` };
+}
+
 /** Full history line: player, offer or pass, and the point equivalent. */
 export function formatAuctionHistoryLine(
   entry: KingAuctionHistoryEntry,
-  name: string | undefined
+  name: string | undefined,
+  locale: 'pt' | 'en' = 'pt'
 ): string {
-  const who = (name ?? '').trim() || `P${entry.seat + 1}`;
-  if (entry.action === 'pass') return `${who} · Passou`;
-  const amount = entry.amount ?? 0;
-  const points = entry.bidType === 'null' ? amount * 75 : amount * 25;
-  const kind = entry.bidType === 'null' ? 'nulos' : 'positivas';
-  return `${who} · ${amount} ${kind} · ${points} pts`;
+  const parts = formatAuctionHistoryParts(entry, name, locale);
+  return `${parts.name} · ${parts.detail}`;
 }
 
 /** Compact chip label: `6`, `2N`, or `PASS`. */

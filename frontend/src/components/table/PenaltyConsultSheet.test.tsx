@@ -82,10 +82,65 @@ describe('PenaltyConsultSheet', () => {
     expect(ana?.textContent).toContain('Damas');
     expect(ana?.textContent).toContain('Vazas de penalização: 2');
     expect(ana?.textContent).toContain('Últimas vazas: 2');
-    expect(ana?.querySelectorAll('img')).toHaveLength(2);
+    expect(ana?.querySelectorAll('img')).toHaveLength(1);
+    expect(ana?.querySelector('li')?.getAttribute('data-penalty-entries')).toBe('2');
     expect(container.textContent).not.toContain('carta inventada');
     const king = state.variantState?.kingPt as { lastRoundDeltas: number[] };
     expect(king.lastRoundDeltas).toEqual(deltas);
+  });
+
+  it('draws one King of Hearts miniature for every penalty that card caused', () => {
+    const state = tableState();
+    state.variant = 'king';
+    const kingHearts = { id: 'KH', rank: 'K' as const, suit: 'hearts' as const };
+    state.variantState = {
+      kingPt: {
+        contract: 'no_tricks',
+        lastRoundDeltas: [-110, 0, 0, 0],
+        roundBreakdown: {
+          penaltyCardsTaken: [[kingHearts, kingHearts, kingHearts], [], [], []],
+          tricksWon: [0, 0, 0, 0],
+          lastTwoWinners: []
+        }
+      }
+    };
+    act(() => {
+      ReactDOM.render(<PenaltyConsultSheet gameState={state} variant="king" onClose={() => undefined} />, container);
+    });
+    const ana = container.querySelector('[data-testid="penalty-player-0"]');
+    expect(ana?.querySelectorAll('img')).toHaveLength(1);
+    expect(ana?.textContent).toContain('Copas');
+    expect(ana?.textContent).toContain('Homens');
+    expect(ana?.textContent).toContain('Rei de copas');
+    expect(ana?.querySelector('li')?.getAttribute('data-penalty-entries')).toBe('3');
+    const stored = (state.variantState?.kingPt as { roundBreakdown: { penaltyCardsTaken: unknown[][] } })
+      .roundBreakdown.penaltyCardsTaken[0];
+    expect(stored).toHaveLength(3);
+  });
+
+  it('labels the queen of hearts as Damas during the queens contract', () => {
+    const state = tableState();
+    state.variant = 'king';
+    state.variantState = {
+      kingPt: {
+        contract: 'no_queens',
+        lastRoundDeltas: [-20, 0, 0, 0],
+        roundBreakdown: {
+          penaltyCardsTaken: [[queen], [{ id: 'QS', rank: 'Q', suit: 'spades' }], [], []],
+          tricksWon: [0, 0, 0, 0],
+          lastTwoWinners: []
+        }
+      }
+    };
+    act(() => {
+      ReactDOM.render(<PenaltyConsultSheet gameState={state} variant="king" onClose={() => undefined} />, container);
+    });
+    const ana = container.querySelector('[data-testid="penalty-player-0"]');
+    const bruno = container.querySelector('[data-testid="penalty-player-1"]');
+    expect(ana?.textContent).toContain('Damas');
+    expect(ana?.textContent).not.toContain('Copas');
+    expect(bruno?.textContent).toContain('Damas');
+    expect(ana?.querySelectorAll('img')).toHaveLength(1);
   });
 
   it('keeps one score cell per player after the names arrive', () => {

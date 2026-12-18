@@ -5,7 +5,7 @@ import {
   KingFestaPhase
 } from '../models/games/king/kingContracts';
 import {
-  formatAuctionHistoryLine,
+  formatAuctionHistoryParts,
   shouldShowKingAuctionTimeline
 } from '../models/games/king/kingAuctionHistory';
 
@@ -14,70 +14,77 @@ interface KingAuctionTimelineProps {
   playerNames: string[];
   festaPhase: KingFestaPhase;
   bestBid: KingBid | null;
+  locale?: 'pt' | 'en';
 }
 
 /**
- * D29. Auction history stays open. The best offer lives outside this list
- * so scrolling the chips does not hide it.
+ * Auction history stays on the sheet from the first voice through negotiation.
+ * The list is the only region that scrolls. Decision buttons live outside it.
  */
 export const KingAuctionTimeline: React.FC<KingAuctionTimelineProps> = ({
   history,
   playerNames,
   festaPhase,
-  bestBid
+  bestBid,
+  locale = 'pt'
 }) => {
-  if (!shouldShowKingAuctionTimeline(festaPhase) || history.length === 0) {
+  if (!shouldShowKingAuctionTimeline(festaPhase)) {
     return null;
   }
 
+  const pt = locale === 'pt';
   const highlightWinner =
     festaPhase === 'auction_result' ||
     festaPhase === 'negotiation' ||
     festaPhase === 'negotiation_counter';
-  const winnerSeat = highlightWinner && bestBid ? bestBid.bidderIndex : null;
   const latestSequence = festaPhase === 'auction' ? history[history.length - 1]?.sequence : null;
+
+  const winningSequence = highlightWinner && bestBid
+    ? [...history].reverse().find((entry) =>
+        entry.action === 'bid' &&
+        entry.seat === bestBid.bidderIndex &&
+        entry.amount === bestBid.amount &&
+        entry.bidType === bestBid.bidType
+      )?.sequence ?? null
+    : null;
 
   return (
     <div className="king-auction-history" data-testid="king-auction-history">
-      <p className="king-auction-history__title">Histórico do leilão ({history.length})</p>
+      <p className="king-auction-history__title">
+        {pt ? `Histórico do leilão (${history.length})` : `Auction history (${history.length})`}
+      </p>
       <div
         className="king-auction-timeline"
         role="list"
-        aria-label="Histórico do leilão"
+        aria-label={pt ? 'Histórico do leilão' : 'Auction history'}
         data-testid="king-auction-timeline"
+        data-count={history.length}
       >
-          {history.map((entry, index) => {
-            const isWinner =
-              winnerSeat !== null && entry.seat === winnerSeat && entry.action === 'bid';
+        {history.length === 0 ? (
+          <p className="king-auction-timeline__empty">
+            {pt ? 'Ainda sem ofertas.' : 'No offers yet.'}
+          </p>
+        ) : (
+          history.map((entry) => {
+            const parts = formatAuctionHistoryParts(entry, playerNames[entry.seat], locale);
+            const isWinner = winningSequence !== null && entry.sequence === winningSequence;
             const isLatest = latestSequence !== null && entry.sequence === latestSequence;
-            const chipClass = [
-              'king-auction-timeline__chip',
-              isLatest ? 'king-auction-timeline__chip--latest' : '',
-              isWinner ? 'king-auction-timeline__chip--winner' : ''
+            const cellClass = [
+              'king-auction-timeline__cell',
+              isLatest ? 'king-auction-timeline__cell--latest' : '',
+              isWinner ? 'king-auction-timeline__cell--winner' : ''
             ]
               .filter(Boolean)
               .join(' ');
 
             return (
-              <React.Fragment key={`${entry.sequence}-${entry.seat}`}>
-                {index > 0 ? (
-                  <span className="king-auction-timeline__sep" aria-hidden="true">
-                    →
-                  </span>
-                ) : null}
-                <span className={chipClass} role="listitem">
-                  <span className="king-auction-timeline__value">
-                    {formatAuctionHistoryLine(entry, playerNames[entry.seat])}
-                  </span>
-                  {isWinner ? (
-                    <span className="king-auction-timeline__mark" title="Vencedor">
-                      ✓
-                    </span>
-                  ) : null}
-                </span>
-              </React.Fragment>
+              <span key={`${entry.sequence}-${entry.seat}`} className={cellClass} role="listitem">
+                <span className="king-auction-timeline__name">{parts.name}</span>
+                <span className="king-auction-timeline__detail">{parts.detail}</span>
+              </span>
             );
-          })}
+          })
+        )}
       </div>
     </div>
   );

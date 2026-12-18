@@ -251,15 +251,15 @@ describe('UnifiedGameStatusPanel King festa_play contract', () => {
     act(() => {
       toggle.click();
     });
-    expect(container.querySelector('.king-score-sheet')).not.toBeNull();
+    expect(document.querySelector('.king-score-sheet')).not.toBeNull();
     expect(container.querySelector('.top-strip--unified')).not.toBeNull();
 
-    const ok = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'OK'
+    const ok = Array.from(document.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Fechar'
     ) as HTMLButtonElement;
     act(() => {
       ok.click();
     });
-    expect(container.querySelector('.king-score-sheet')).toBeNull();
+    expect(document.querySelector('.king-score-sheet')).toBeNull();
   });
 });

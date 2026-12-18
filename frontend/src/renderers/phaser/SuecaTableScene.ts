@@ -657,7 +657,7 @@ export class SuecaTableScene extends Phaser.Scene {
     );
     const borderPx = PREMIUM_TABLE.opponentBorderPx;
 
-    if (view.heartsPassPhase) return;
+    if (view.heartsPassPhase || view.kingFestaPhase || view.spadesFeltBid) return;
 
     view.opponents.forEach((opp) => {
       const isSide = opp.compass === 'west' || opp.compass === 'east';
@@ -809,6 +809,12 @@ export class SuecaTableScene extends Phaser.Scene {
       const compactSide =
         view.layout.compactSideSeats &&
         (seat.compass === 'west' || seat.compass === 'east');
+      const role = (seat.bidLabel ?? '').trim();
+      const spellRole = role.length > 3;
+      const dealerMark = seat.isDealer && !seat.showRitualHighlight ? ' · D' : '';
+      const drawn = spellRole ? `${seat.name}${dealerMark}\n${role}` : text;
+      const zoneWidth = seat.labelZone?.width ?? (compactSide ? 88 : 140);
+      const wrapWidth = Math.max(64, zoneWidth - 10);
       const fontSize =
         view.layout.aspect === 'landscape'
           ? '11px'
@@ -822,7 +828,7 @@ export class SuecaTableScene extends Phaser.Scene {
       let label = this.seatLabels.get(seat.seatIndex);
       if (!label) {
         label = this.add
-          .text(0, 0, text, {
+          .text(0, 0, drawn, {
             fontFamily: PREMIUM_TABLE.fontFamily,
             fontSize,
             color: this.theme.text,
@@ -832,16 +838,22 @@ export class SuecaTableScene extends Phaser.Scene {
           .setDepth(PREMIUM_TABLE.depthSeats + 2);
         this.seatLabels.set(seat.seatIndex, label);
       } else {
-        label.setText(text);
+        label.setText(drawn);
         label.setFontSize(fontSize);
         label.setFontFamily(PREMIUM_TABLE.fontFamily);
         label.setOrigin(0.5, 0.5);
+      }
+      label.setAlign('center');
+      label.setWordWrapWidth(wrapWidth, true);
+      if (spellRole || seat.name.length > 14) {
+        label.setFontSize(compactSide ? '10px' : '11px');
       }
       label.setColor(this.theme.text);
       label.setBackgroundColor('rgba(0,0,0,0)');
       label.setAlpha(1);
       label.setVisible(true);
-      const concealOpponent = view.heartsPassPhase && !seat.isLocal;
+      const concealOpponent =
+        (view.heartsPassPhase || view.kingFestaPhase || view.spadesFeltBid) && !seat.isLocal;
       if (concealOpponent) label.setVisible(false);
 
       let cueLabel = this.seatTurnCues.get(seat.seatIndex);
@@ -897,15 +909,13 @@ export class SuecaTableScene extends Phaser.Scene {
       const cueW = showCue && cueLabel ? 6 + 4 + cueLabel.width : 0;
       const contentW = Math.max(nameW, cueW);
       const pw = commonSeat ? Math.max(68, nameW + 16) : contentW + padX * 2;
-      const ph = commonSeat
-        ? 18
-        : Math.max(22, label.height + (showCue ? cueGap + cueRowH : 0) + padY * 2);
-      const px = clampSeatChromePanelX(
+      const naturalH = label.height + (showCue ? cueGap + cueRowH : 0) + padY * 2;
+      const ph = commonSeat && !spellRole ? Math.max(18, naturalH) : Math.max(22, naturalH);
+      let px = clampSeatChromePanelX(
         seat.labelPosition.x - pw / 2,
         pw,
         this.scale.width
       );
-      const centerX = px + pw / 2;
       let py = seat.labelPosition.y - ph / 2;
       if (seat.isLocal && view.localHand.some((card) => card.selected)) {
         const cardTop = Math.min(
@@ -924,6 +934,33 @@ export class SuecaTableScene extends Phaser.Scene {
         const overlap = py + ph - cardTop;
         if (overlap > 0) py = Math.max(4, py - overlap - 6);
       }
+      const trickW = view.layout.trickCardWidth ?? view.layout.cardWidth;
+      const trickH = view.layout.trickCardHeight ?? view.layout.cardHeight;
+      const clearance = 6;
+      const obstacles = view.trick.map((card) => ({
+        l: card.position.x - trickW / 2 - clearance,
+        r: card.position.x + trickW / 2 + clearance,
+        t: card.position.y - trickH / 2 - clearance,
+        b: card.position.y + trickH / 2 + clearance
+      }));
+      const overlapsTrick = (left: number, top: number) =>
+        obstacles.some(
+          (box) => left < box.r && left + pw > box.l && top < box.b && top + ph > box.t
+        );
+      if (seat.labelZone && (seat.compass === 'west' || seat.compass === 'east')) {
+        const zone = seat.labelZone;
+        px = seat.compass === 'west' ? zone.x : zone.x + zone.width - pw;
+        py = zone.y + (zone.height - ph) / 2;
+      }
+      for (let step = 0; step < 12 && overlapsTrick(px, py); step += 1) {
+        if (seat.compass === 'east') px += 4;
+        else if (seat.compass === 'north') py -= 4;
+        else if (seat.compass === 'south') py += 4;
+        else px -= 4;
+      }
+      px = Math.max(2, Math.min(px, this.scale.width - pw - 2));
+      py = Math.max(2, Math.min(py, this.scale.height - ph - 2));
+      const centerX = px + pw / 2;
       const radius = commonSeat ? 9 : 8;
       const ritual = Boolean(seat.showRitualHighlight);
       const active = seat.showActiveHighlight && !ritual;

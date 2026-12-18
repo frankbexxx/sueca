@@ -49,17 +49,16 @@ export const SpadesBidMinibox: React.FC<SpadesBidMiniboxProps> = ({
     bidType === 'nil' ? t.spadesBid.nilSelected : bidType === 'normal' && bid != null ? String(bid) : t.spadesBid.selectBid;
 
   return (
-    <CanonicalDecisionSurface zone="decisionSheetRect" align="center">
+    <CanonicalDecisionSurface zone="decisionSheetRect" align={blindDecisionPending ? 'end' : 'center'}>
     <div
-      className="spades-bid-dock shell-panel"
+      className={`spades-bid-dock shell-panel${blindDecisionPending ? '' : ' spades-bid-dock--felt'}`}
       data-testid="spades-bid-surface"
       data-surface={blindDecisionPending ? 'preview' : 'normal'}
+      data-placement="option-a"
     >
       <div className="spades-bid-dock__header">
         <span className="spades-bid-title">{t.spadesBid.title}</span>
-        <span className="spades-bid-hint spades-bid-hint--primary">
-          {t.spadesBid.yourTurn(currentBidderName)}
-        </span>
+        <span className="spades-bid-hint">{t.spadesBid.yourTurn(currentBidderName)}</span>
       </div>
       {blindDecisionPending ? (
         <div className="spades-bid-dock__row">
@@ -80,9 +79,12 @@ export const SpadesBidMinibox: React.FC<SpadesBidMiniboxProps> = ({
         </div>
       ) : (
         <>
-          <p className="spades-bid-readout" aria-live="polite">
-            {selectedLabel}
-          </p>
+          <p className="spades-bid-question">{t.spadesBid.selectBid}</p>
+          {bidType != null ? (
+            <p className="spades-bid-readout" aria-live="polite">
+              {selectedLabel}
+            </p>
+          ) : null}
           <div
             className="spades-bid-options"
             role="group"

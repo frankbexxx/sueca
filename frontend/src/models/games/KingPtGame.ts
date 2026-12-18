@@ -1104,6 +1104,66 @@ export class KingPtGame extends BaseGameAdapter {
   }
 
   /**
+   * DEV fixture. Eleven legal voices: rising positives, one null preference,
+   * then the two passes that close the auction. Not a rules change.
+   */
+  private seedDevAuctionChronicle(
+    king: KingPtVariantState,
+    phase: 'auction_result' | 'negotiation'
+  ): void {
+    const voices: Array<{
+      seat: number;
+      action: 'bid' | 'pass';
+      bidType?: KingBidType;
+      amount?: number;
+    }> = [
+      { seat: 1, action: 'bid', bidType: 'positive', amount: 1 },
+      { seat: 2, action: 'bid', bidType: 'positive', amount: 2 },
+      { seat: 3, action: 'bid', bidType: 'positive', amount: 3 },
+      { seat: 1, action: 'bid', bidType: 'positive', amount: 4 },
+      { seat: 2, action: 'bid', bidType: 'positive', amount: 5 },
+      { seat: 3, action: 'bid', bidType: 'positive', amount: 6 },
+      { seat: 1, action: 'bid', bidType: 'positive', amount: 7 },
+      { seat: 2, action: 'bid', bidType: 'positive', amount: 8 },
+      { seat: 3, action: 'bid', bidType: 'null', amount: 3 },
+      { seat: 1, action: 'pass' },
+      { seat: 2, action: 'pass' }
+    ];
+    let history: KingPtVariantState['auctionHistory'] = [];
+    for (const voice of voices) {
+      history = appendKingAuctionHistory(
+        history,
+        voice.seat,
+        voice.action,
+        voice.action === 'bid' && voice.bidType && voice.amount != null
+          ? { bidType: voice.bidType, amount: voice.amount }
+          : undefined
+      );
+    }
+    const winning: KingBid = { bidderIndex: 3, bidType: 'null', amount: 3 };
+    king.auctionHistory = history;
+    king.auctionOrder = auctionBidderOrder(king.festaOwnerIndex);
+    king.auctionPlayerActions = {
+      1: 'pass',
+      2: 'pass',
+      3: winning
+    };
+    king.passedBidders = [1, 2];
+    king.activeBidders = [3];
+    king.currentBidder = null;
+    king.auctionTurnIndex = king.auctionOrder.length;
+    this.setStandingBid(king, winning);
+    king.highestEquivalentValue = bidEquivalentPositive(winning);
+    king.festaPhase = phase;
+    king.waitingForAuctionContinue = false;
+    king.festaMode = null;
+    king.activeContract = null;
+    king.negotiationLines = [];
+    king.eightOrNullsPending = false;
+    king.pauseFestaAiForDev = true;
+  }
+
+  /**
    * DEV ONLY — deterministic jump into festa games 7–10.
    * Outside development, falls back to a normal initialize (KOH).
    */
@@ -1166,6 +1226,12 @@ export class KingPtGame extends BaseGameAdapter {
     const king = getKingPtState(this.state);
     if (jump.devScene) this.applyDevValidationScene(king, festaPhase, jump.devScene);
     else this.applyDevFestaPhaseFixture(king, festaPhase);
+    if (jump.devScene?.id === 'v08' || jump.devScene?.id === 'v09') {
+      this.seedDevAuctionChronicle(
+        king,
+        jump.devScene.id === 'v08' ? 'auction_result' : 'negotiation'
+      );
+    }
     this.syncKing(king);
     return this.getCurrentState();
   }

@@ -13,8 +13,9 @@ import {
 } from '../../utils/spadesStatusDisplay';
 import { getKingPtState, isSyntheticAllNegatives } from '../../models/games/KingPtGame';
 import {
-  kingHudContractPrimary,
-  kingHudMatchProgress
+  kingHudContextLine,
+  kingHudMatchProgress,
+  kingHudTrickText
 } from '../../models/games/king/kingContracts';
 import { shouldShowKingPenaltyCards } from '../../models/games/king/kingHudPenaltyDisplay';
 import { resolveKingNegativeHudScore } from '../../models/games/king/kingHudScoreDisplay';
@@ -267,16 +268,8 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
     const match = king
       ? kingHudMatchProgress(king.gameIndex, locale, { syntheticSession: synthetic })
       : gameLabel;
-    const contract = king
-      ? kingHudContractPrimary(
-          king.gameIndex,
-          king.contract,
-          king.gameIndex >= 6 ? names[king.festaOwnerIndex] ?? null : null,
-          locale
-        )
-      : '—';
-    const festa = Boolean(king && king.gameIndex >= 6);
-    const festaDetail = king && festa
+    const fourByThree = king?.roundBreakdown?.lines?.[0] === '4×3×3';
+    const festaDetail = king && king.phase === 'festa_play' && !fourByThree
       ? formatFestaPlayHudDetail({
           bid: king.activeContract
             ? {
@@ -291,6 +284,30 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
           locale
         })
       : null;
+    const context = king
+      ? kingHudContextLine({
+          gameIndex: king.gameIndex,
+          contract: king.contract,
+          phase: king.phase,
+          festaPhase: king.festaPhase,
+          ownerName: king.gameIndex >= 6 ? names[king.festaOwnerIndex] ?? null : null,
+          playDetail: festaDetail,
+          locale,
+          synthetic: isSyntheticAllNegatives(king),
+          fourByThree
+        })
+      : '—';
+    const kingTrickLabel = king
+      ? kingHudTrickText({
+          current: progress.current,
+          total: progress.total,
+          phase: king.phase,
+          festaPhase: king.festaPhase,
+          waitingForFallback: king.waitingForFallback,
+          waitingForFestaSetup: king.waitingForFestaSetup,
+          fourByThree
+        })
+      : trickValue;
     showPenalties = Boolean(
       king &&
         shouldShowKingPenaltyCards(king.contract, {
@@ -307,11 +324,10 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
           total={lines.map((line) => line.totalScore)}
           signed
         />
-        <div className="ct-hud__context">
+        <div className="ct-hud__context ct-hud__band">
           <span>{match}</span>
-          <span className="ct-hud__contract">{festaDetail ?? contract}</span>
-          {trickCount}
-          {lastTrickButton}
+          <span className="ct-hud__contract">{context}</span>
+          <span className="ct-hud__trick-count">{kingTrickLabel}</span>
         </div>
         <div className="ct-hud__actions">
           {showPenalties ? (
@@ -324,6 +340,7 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
               {isPt ? 'Ver tabela' : 'View table'}
             </button>
           ) : null}
+          {lastTrickButton}
         </div>
       </>
     );
@@ -333,7 +350,7 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
 
   return (
     <div
-      className={`ct-hud${tableModality ? ' ct-hud--table' : ' ct-hud--teams'}${variant === 'hearts' ? ' ct-hud--hearts' : ''}`}
+      className={`ct-hud${tableModality ? ' ct-hud--table' : ' ct-hud--teams'}${variant === 'hearts' ? ' ct-hud--hearts' : ''}${variant === 'king' ? ' ct-hud--king' : ''}`}
       data-testid="common-table-hud"
       data-variant={variant}
     >

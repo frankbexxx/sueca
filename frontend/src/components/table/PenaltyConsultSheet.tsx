@@ -21,12 +21,54 @@ function cardImage(card: { rank: string; suit: string }): string {
   return getCardImagePath(rankName, suitName);
 }
 
-const ROLE_LABEL: Record<string, string> = {
+const ROLE_LABEL_PT: Record<string, string> = {
   hearts: 'Copas',
   queens: 'Damas',
   men: 'Homens',
   king_hearts: 'Rei de copas'
 };
+
+const ROLE_LABEL_EN: Record<string, string> = {
+  hearts: 'Hearts',
+  queens: 'Queens',
+  men: 'Men',
+  king_hearts: 'King of hearts'
+};
+
+interface PenaltyMosaicGroup {
+  card: Card;
+  labels: string[];
+  entries: number;
+}
+
+/**
+ * One miniature per physical card. Every stored penalty stays in `entries`
+ * and in the reason line. Grouping is visual only.
+ */
+function groupPenaltyMosaics(
+  cards: readonly Card[],
+  keys: readonly string[],
+  labels: Record<string, string>
+): PenaltyMosaicGroup[] {
+  const groups: PenaltyMosaicGroup[] = [];
+  cards.forEach((card, index) => {
+    const role = (keys[index] ?? '').split('#')[1] ?? '';
+    const label = labels[role] ?? '';
+    const existing = groups.find(
+      (group) =>
+        group.card.id === card.id &&
+        group.card.rank === card.rank &&
+        group.card.suit === card.suit
+    );
+    if (existing) {
+      existing.entries += 1;
+      if (label) existing.labels.push(label);
+      return;
+    }
+    groups.push({ card, labels: label ? [label] : [], entries: 1 });
+  });
+  return groups;
+}
 
 /**
  * D27. Four player blocks. Cards come from the engine lists.
@@ -61,7 +103,8 @@ export const PenaltyConsultSheet: React.FC<PenaltyConsultSheetProps> = ({
               ? hearts.roundPoints[index] ?? 0
               : king?.lastRoundDeltas[index] ?? 0;
             const pointsLabel = hearts ? `${points} pts` : points > 0 ? `+${points}` : String(points);
-            const keys = king ? kingPenaltyCardKeys(cards) : cards.map((card) => card.id);
+            const keys = king ? kingPenaltyCardKeys(cards, king.contract) : cards.map((card) => card.id);
+            const groups = groupPenaltyMosaics(cards, keys, isPt ? ROLE_LABEL_PT : ROLE_LABEL_EN);
             const lastTricks = breakdown?.lastTwoWinners.filter((seat) => seat === index).length ?? 0;
             const trickPenalties = king?.contract === 'no_tricks' ? breakdown?.tricksWon[index] ?? 0 : 0;
             return (
@@ -74,15 +117,16 @@ export const PenaltyConsultSheet: React.FC<PenaltyConsultSheetProps> = ({
                   <p>Sem cartas de penalização</p>
                 ) : (
                   <ul className="ct-consult__cards">
-                    {cards.map((card, cardIndex) => {
-                      const src = cardImage(card);
-                      const key = keys[cardIndex] ?? card.id;
-                      const role = key.split('#')[1];
+                    {groups.map((group) => {
+                      const src = cardImage(group.card);
                       if (!src) return null;
                       return (
-                        <li key={key}>
+                        <li
+                          key={`${group.card.id}-${group.labels.join('|')}`}
+                          data-penalty-entries={group.entries}
+                        >
                           <img className="ct-consult__mini" src={src} alt="" draggable={false} />
-                          {role && ROLE_LABEL[role] ? <span>{ROLE_LABEL[role]}</span> : null}
+                          {group.labels.length > 0 ? <span>{group.labels.join(' · ')}</span> : null}
                         </li>
                       );
                     })}

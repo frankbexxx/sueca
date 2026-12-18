@@ -204,6 +204,10 @@ export function buildTableRenderModel(input: BuildTableRenderModelInput): TableR
             nilEnabled: spadesState.nilEnabled,
             blindNilEnabled: spadesState.blindNilEnabled,
             waitingForBids: spadesState.waitingForBids,
+            fullBidPanel:
+              spadesBidActive &&
+              spadesState.currentBidderIndex === localPlayerIndex &&
+              !isBlindNilDecisionPending(spadesState, localPlayerIndex),
             spadesBroken: spadesState.spadesBroken,
             playerBids: [...spadesState.playerBids],
             playerBidTypes: [...spadesState.playerBidTypes],
@@ -245,6 +249,7 @@ export function buildTableRenderModel(input: BuildTableRenderModelInput): TableR
                 : null,
             noTrump:
               kingPt.noTrumpChosen || kingPt.festaMode === 'negative_festa',
+            fourByThree: kingPt.roundBreakdown?.lines?.[0] === '4×3×3',
             eightOrNullsPending: kingPt.eightOrNullsPending,
             waitingForChoice:
               kingPt.phase === 'koh_reveal' ||

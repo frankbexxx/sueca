@@ -128,7 +128,7 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
   localPlayerIndex,
   onContinue
 }) => {
-  const { t, tReplace } = useLanguage();
+  const { t, tReplace, language } = useLanguage();
   const continueLabel = tReplace('modals.continueToGame', { nextRound: gameState.round + 1 });
 
   if (variant === 'hearts') {
@@ -192,8 +192,29 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
   const usGames = gameState.gameScore[usTeam === 1 ? 'team1' : 'team2'];
   const themGames = gameState.gameScore[themTeam === 1 ? 'team1' : 'team2'];
   const pts = t.gameBoard.points.toLowerCase().replace(':', '');
-  const isSpades = variant === 'spades';
-  const hand = isSpades ? null : readSuecaHandResult(gameState.suecaHandResult);
+  if (variant === 'spades') {
+    const heading =
+      language === 'pt'
+        ? `Jogo ${gameState.round} concluído`
+        : tReplace('modals.roundComplete', { round: gameState.round });
+    return (
+      <div className="modal-overlay modal-overlay-round-end">
+        <div className="modal-container modal-container-large">
+          <h2 className="modal-title">{heading}</h2>
+          <SpadesRoundReport gameState={gameState} usTeam={usTeam} themTeam={themTeam} />
+          <button
+            type="button"
+            onClick={onContinue}
+            className="sueca-btn sueca-btn--primary sueca-btn--block modal-button-primary"
+          >
+            {continueLabel}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const hand = readSuecaHandResult(gameState.suecaHandResult);
   const usSide = usTeam === 1 ? 'team1' : 'team2';
   const themSide = themTeam === 1 ? 'team1' : 'team2';
   const suecaNote =
@@ -254,26 +275,23 @@ export const RoundEndModal: React.FC<RoundEndModalProps> = ({
                 <span>{themScore} {pts}</span>
               </li>
             </ul>
-            {!isSpades && usScore === 60 && themScore === 60 ? (
+            {usScore === 60 && themScore === 60 ? (
               <p>Empate. O próximo jogo vale o dobro.</p>
             ) : null}
-            {!isSpades && (usScore === 120 || themScore === 120) ? <p>Capote.</p> : null}
-            <p className="modal-section-title">
-              {isSpades ? t.modals.heartsTotalScores : t.modals.games}
-            </p>
+            {(usScore === 120 || themScore === 120) ? <p>Capote.</p> : null}
+            <p className="modal-section-title">{t.modals.games}</p>
             <ul className="hearts-modal-scores">
               <li className="hearts-modal-score-row">
                 <span>{t.gameBoard.us}</span>
-                <span>{isSpades ? usGames : `${usGames}/4`}</span>
+                <span>{`${usGames}/4`}</span>
               </li>
               <li className="hearts-modal-score-row">
                 <span>{t.gameBoard.them}</span>
-                <span>{isSpades ? themGames : `${themGames}/4`}</span>
+                <span>{`${themGames}/4`}</span>
               </li>
             </ul>
           </>
         )}
-        {isSpades ? <SpadesRoundReport gameState={gameState} usTeam={usTeam} themTeam={themTeam} /> : null}
 
         <button
           type="button"
@@ -301,45 +319,52 @@ function SpadesRoundReport({
   if (!report) return null;
   const us = usTeam === 1 ? 0 : 1;
   const them = themTeam === 1 ? 0 : 1;
-  const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
-  const rows: Array<[string, [number, number]]> = [
-    ['Contrato', report.contract],
-    ['Bags', report.bagsMade],
-    ['Nil', report.nil],
-    ['Blind Nil', report.blindNil],
-    ['Penalização bags', report.bagPenalty],
-    ['Resultado', report.round]
+  const points = (value: number) => (value > 0 ? `+${value}` : String(value));
+  const penalty = (value: number) => (value > 0 ? `-${value}` : '0');
+  const rows: Array<[string, string, string, boolean]> = [
+    ['Contrato', points(report.contract[us]), points(report.contract[them]), false],
+    ['Bags', points(report.bagsMade[us]), points(report.bagsMade[them]), false]
   ];
-  const usTotal = gameState.gameScore[usTeam === 1 ? 'team1' : 'team2'];
-  const themTotal = gameState.gameScore[themTeam === 1 ? 'team1' : 'team2'];
+  if (spades.nilEnabled || report.nil[0] !== 0 || report.nil[1] !== 0) {
+    rows.push(['Nil', points(report.nil[us]), points(report.nil[them]), false]);
+  }
+  if (spades.blindNilEnabled || report.blindNil[0] !== 0 || report.blindNil[1] !== 0) {
+    rows.push(['Blind Nil', points(report.blindNil[us]), points(report.blindNil[them]), false]);
+  }
+  rows.push(
+    ['Penalização bags', penalty(report.bagPenalty[us]), penalty(report.bagPenalty[them]), false],
+    ['Resultado do jogo', points(report.round[us]), points(report.round[them]), true],
+    [
+      'Total acumulado',
+      points(gameState.gameScore[usTeam === 1 ? 'team1' : 'team2']),
+      points(gameState.gameScore[themTeam === 1 ? 'team1' : 'team2']),
+      true
+    ],
+    [
+      'Bags acumulados',
+      String(getTeamBags(spades, usTeam)),
+      String(getTeamBags(spades, themTeam)),
+      false
+    ]
+  );
   return (
-    <>
-      <table className="hearts-modal-scores" data-testid="spades-round-report">
-        <thead>
-          <tr>
-            <th>Pontuação</th>
-            <th>Nós</th>
-            <th>Eles</th>
+    <table className="spades-round-table" data-testid="spades-round-report">
+      <thead>
+        <tr>
+          <th>Pontuação</th>
+          <th>NÓS</th>
+          <th>ELES</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, usValue, themValue, strong]) => (
+          <tr key={label} className={strong ? 'is-strong' : undefined}>
+            <th>{label}</th>
+            <td>{usValue}</td>
+            <td>{themValue}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, pair]) => (
-            <tr key={label}>
-              <th>{label}</th>
-              <td>{signed(pair[us])}</td>
-              <td>{signed(pair[them])}</td>
-            </tr>
-          ))}
-          <tr>
-            <th>Total</th>
-            <td>{usTotal}</td>
-            <td>{themTotal}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>
-        Bags acumulados: {getTeamBags(spades, usTeam)} · {getTeamBags(spades, themTeam)}
-      </p>
-    </>
+        ))}
+      </tbody>
+    </table>
   );
 }

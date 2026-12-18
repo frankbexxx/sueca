@@ -56,7 +56,8 @@ describe('LastTrickConsult', () => {
     expect(container.querySelector('.game-status-panel__penalty-card')).toBeNull();
     expect(container.querySelector('[data-testid="last-trick-seat-3"]')?.getAttribute('data-winner')).toBe('true');
     expect(container.querySelector('[data-testid="last-trick-seat-0"]')?.className).toContain('ct-last-trick__seat--south');
-    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).toContain('Vencedor · 25 pontos (Sueca)');
+    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).toContain('Vencedor · 25 pontos');
+    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).not.toContain('Sueca');
     expect(container.querySelector('[data-testid="last-trick-winner"] strong')?.textContent).toBe('Player 4');
 
     const close = container.querySelector('[data-testid="last-trick-close"]') as HTMLButtonElement;
@@ -73,7 +74,8 @@ describe('LastTrickConsult', () => {
         container
       );
     });
-    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).toContain('Vencedor (Spades)');
+    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).toContain('Vencedor');
+    expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).not.toContain('Spades');
     expect(container.querySelector('[data-testid="last-trick-winner"]')?.textContent).not.toContain('pontos');
   });
 });

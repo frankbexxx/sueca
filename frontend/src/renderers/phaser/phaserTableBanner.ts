@@ -19,6 +19,9 @@ export function formatKingTableBanner(
   locale: 'pt' | 'en' = 'pt'
 ): { label: string; accent: boolean } {
   const pt = locale === 'pt';
+  if (king.fourByThree) {
+    return { label: '4×3×3', accent: false };
+  }
   if (king.waitingForChoice || king.festaPhase) {
     if (king.eightOrNullsPending) {
       return { label: pt ? '8 ou nulos' : '8 or nulls', accent: true };

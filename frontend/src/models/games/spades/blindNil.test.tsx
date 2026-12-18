@@ -289,11 +289,11 @@ describe('Spades blind nil information boundary', () => {
       });
     };
     render(true);
-    expect(container.textContent).toContain('Blind nil');
+    expect(container.textContent).toContain('Blind Nil');
     expect(container.textContent).toContain('Ver mão');
     expect(container.querySelector('select')).toBeNull();
     render(false);
-    expect(container.textContent).not.toContain('Blind nil');
+    expect(container.textContent).not.toContain('Blind Nil');
     expect(container.textContent).toContain('Nil');
     ReactDOM.unmountComponentAtNode(container);
     container.remove();

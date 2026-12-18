@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F4.2E and F4.2E.1 (2026-12-18)
+- Consolidates the Spades and King visual pass with the F4.2E.1 refinement on `release/01-solo`. Author visual acceptance is with reservations. F4.2E is closed with reservations. F4.2 stays in progress. Android validation has not started. No production promotion and no APK.
+- Open reservations: long side names meet the top corners of the Blind Nil panel; at 320×640 the human auction history shows about one line; the eleven-event chronicle is a development fixture. R09 is partially validated: queens are labelled «Damas»; grouping several penalties on one card is unit-tested and was not shown in the browser.
+- Future evolution, not implemented: a full player name distinct from the avatar presentation name, with an indicative limit of 10 characters.
+- Reports: `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E\F4.2E_IMPLEMENTATION_REPORT.md` and `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E.1\F4.2E.1_REPORT.md`.
+
 ### F4.2 checkpoint (2026-12-17)
 - Commits the portrait table work from F4.2A through F4.2D.6 on `release/01-solo` so it can be previewed. No merge. F4.2 stays open.
 - The author validated D19 in the browser and validated D23-R1. D33 is visually approved. D27 is compacted in F4.2D.6.

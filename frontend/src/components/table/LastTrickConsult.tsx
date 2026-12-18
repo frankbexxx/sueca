@@ -19,13 +19,6 @@ function cardImage(card: { rank: string; suit: string }): string {
   return getCardImagePath(rankName, suitName);
 }
 
-const GAME_LABEL: Record<GameVariant, string> = {
-  sueca: 'Sueca',
-  hearts: 'Copas',
-  spades: 'Spades',
-  king: 'King'
-};
-
 /** Points that are a direct sum of the stored cards. Other modalities have no trick total here. */
 function trickPoints(variant: GameVariant, cards: Card[]): number | null {
   if (variant === 'sueca') return suecaTrickPoints(cards);
@@ -51,8 +44,8 @@ export const LastTrickConsult: React.FC<LastTrickConsultProps> = ({
   const winner = gameState.players[trick.winnerSeat]?.name ?? '';
   const points = trickPoints(variant, trick.cards.map((entry) => entry.card));
   const detail = points == null
-    ? `Vencedor (${GAME_LABEL[variant]})`
-    : `Vencedor · ${points} pontos (${GAME_LABEL[variant]})`;
+    ? 'Vencedor'
+    : `Vencedor · ${points} pontos`;
 
   return (
     <div

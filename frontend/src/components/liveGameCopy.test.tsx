@@ -80,7 +80,7 @@ describe('live game copy', () => {
     expect(translations.pt.spadesStatus.scoreShort).toBe('Pontos');
     expect(translations.en.spadesStatus.scoreShort).toBe('Score');
     expect(translations.pt.spadesBid.nil).toBe('Nil');
-    expect(translations.pt.spadesBid.blindNil).toBe('Blind nil');
+    expect(translations.pt.spadesBid.blindNil).toBe('Blind Nil');
     expect(translations.pt.spadesStatus.bagsLine(3)).toContain('bags');
     expect(translations.en.spadesBid.confirm).toBe('Confirm bid');
   });

@@ -59,7 +59,7 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     name: 'Spades PT · normal mode',
     namePt: 'Spades PT · modo normal',
     description: 'Classic Spades — individual bids summed per team, race to 500.',
-    descriptionPt: 'Spades clássico — bids individuais somados por equipa, corrida a 500.',
+    descriptionPt: 'Spades clássico — licitações individuais somadas por equipa, corrida a 500.',
     isDefault: true,
     bullets: [
       '4 players, 2 teams. Spades are trump; follow suit. While spades are closed, a spade cannot be led unless the hand is all spades.',
@@ -70,7 +70,7 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     bulletsPt: [
       '4 jogadores, 2 equipas. Espadas trunfo; seguir naipe. Fechadas, não se sai a Espadas salvo se a mão só tiver Espadas.',
       'O distribuidor inicial é sorteado e roda no sentido horário. Quem está à sua esquerda licita primeiro, no sentido horário, e abre a primeira vaza.',
-      'Bids inteiros de 0 a 13. Qualquer outro valor é recusado. Contrato cumprido: 10×bid + overtricks (bags). Falha: −10×bid.',
+      'Licitações inteiras de 0 a 13. Qualquer outro valor é recusado. Contrato cumprido: 10×bid + overtricks (bags). Falha: −10×bid.',
       'A cada 10 bags → −100. Primeira equipa a 500 ganha. Se ambas atingem 500 na mesma mão, ganha a maior pontuação; um empate exato joga outra mão.'
     ]
   },
@@ -91,7 +91,7 @@ export const RULES_PRESETS: Record<RulesPresetId, RulesPreset> = {
     bulletsPt: [
       'Igual ao modo normal, incluindo a saída com Espadas fechadas, mais nil (+100/−100) depois de ver a mão, e blind nil (+200/−200) só antes de a mão ser revelada.',
       'Quem está à esquerda do distribuidor licita primeiro e abre a primeira vaza. O distribuidor roda no sentido horário. Um valor fora dos inteiros 0–13 é recusado.',
-      'Nil e blind nil contam 0 no contrato de equipa; o bónus é do jogador. O zero numérico continua a ser uma bid normal.',
+      'Nil e Blind Nil contam 0 no contrato de equipa; o bónus é do jogador. O zero numérico continua a ser uma licitação normal.',
       'Contrato: 10×bid + bags. A cada 10 bags → −100. Primeira equipa a 500 ganha. Se ambas atingem 500 na mesma mão, ganha a maior pontuação; um empate exato joga outra mão.'
     ]
   },

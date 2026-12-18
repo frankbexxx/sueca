@@ -139,9 +139,8 @@ describe('KingFestaFlowModal density', () => {
     expect(container.querySelector('[data-testid="king-auction-timeline"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="king-auction-history-toggle"]')).toBeNull();
     expect(container.querySelector('.king-auction-toolbar')).not.toBeNull();
-    // Toolbar lives in pinned header so history can scroll in body.
     expect(
-      container.querySelector('[data-testid="king-festa-sheet-header"] .king-auction-toolbar')
+      container.querySelector('[data-testid="king-festa-sheet-footer"] .king-auction-toolbar')
     ).not.toBeNull();
     expect(
       container.querySelector('[data-testid="king-festa-sheet-body"] [data-testid="king-auction-history"]')
@@ -188,7 +187,7 @@ describe('KingFestaFlowModal density', () => {
     expect(container.querySelector('.king-auction-amount-stepper')).toBeNull();
     expect(container.textContent).toContain('A tua licitação, Bruno');
     expect(container.textContent).toContain('Ainda sem ofertas.');
-    expect(container.textContent).toContain('Oferecer');
+    expect(container.textContent).toContain('Licitar');
     expect(container.textContent).toContain('Passar');
     expect(container.textContent).toContain('75 pts');
 
@@ -260,9 +259,9 @@ describe('KingFestaFlowModal density', () => {
     const footer = container.querySelector('[data-testid="king-festa-sheet-footer"]');
     expect(footer).not.toBeNull();
     expect(footer?.textContent).toContain('Prosseguir para negociação');
-    expect(container.textContent).toContain('Vencedor:');
-    expect(container.textContent).toContain('Oferta:');
-    expect(container.textContent).toContain('Beneficiário:');
+    expect(container.textContent).toContain('Vencedor');
+    expect(container.textContent).toContain('Oferta');
+    expect(container.textContent).toContain('Beneficiário');
     expect(
       container.querySelector('[data-testid="king-festa-sheet-body"] .king-festa-winner-box')
     ).not.toBeNull();
@@ -366,12 +365,12 @@ describe('King festa decision surfaces', () => {
       king.bestBid = { bidderIndex: 1, bidType: 'positive', amount: 4 };
     });
     expect(container.textContent).toContain('A licitar: Carla');
-    expect(container.textContent).toContain('Melhor oferta:');
+    expect(container.textContent).toContain('Melhor oferta');
     expect(container.textContent).toContain('4 positivas');
     expect(container.querySelector('select')).toBeNull();
   });
 
-  it('shows Passo on the Portuguese voice echo and still submits pass', () => {
+  it('shows Passou on the Portuguese voice echo and still submits pass', () => {
     let passes = 0;
     const game = new KingPtGame();
     const base = game.applyDevFestaFixture(
@@ -421,7 +420,7 @@ describe('King festa decision surfaces', () => {
         container
       );
     });
-    expect(container.querySelector('.king-auction-current-bid')?.textContent).toContain('Passo');
+    expect(container.querySelector('.king-auction-current-bid')?.textContent).toContain('Passou');
     expect(container.querySelector('.king-auction-current-bid')?.textContent).not.toContain('PASS');
   });
 
@@ -453,8 +452,13 @@ describe('King festa decision surfaces', () => {
     const dialogue = container.querySelector('[data-testid="king-negotiation-dialogue"]');
     expect(dialogue?.textContent).toContain('Ana: 8 ou nulos.');
     expect(dialogue?.textContent).toContain('Bruno: Recusa o pedido.');
-    expect(container.textContent).toContain('Oferta válida: 5 positivas · 125 pts');
-    expect(container.querySelector('[data-testid="king-auction-timeline"]')).toBeNull();
+    expect(container.textContent).toContain('Oferta válida');
+    expect(container.textContent).toContain('5 positivas');
+    expect(container.textContent).toContain('125 pts');
+    expect(container.querySelector('[data-testid="king-auction-timeline"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="king-auction-timeline"]')?.textContent
+    ).not.toContain('8 ou nulos');
     expect(labels('.king-festa-actions button')).toEqual(
       expect.arrayContaining(['Aceitar', 'Pedir mais', 'Recusar', '8 ou nulos'])
     );
@@ -469,8 +473,10 @@ describe('King festa decision surfaces', () => {
     });
     const actions = labels('.king-festa-actions button');
     expect(actions).toEqual(expect.arrayContaining(['Aceitar', 'Pedir mais', 'Recusar', '8 ou nulos']));
-    expect(container.textContent).toContain('Beneficiário: Ana');
-    expect(container.textContent).toContain('Vencedor do leilão: Bruno');
+    expect(container.textContent).toContain('Beneficiário');
+    expect((container.textContent ?? '').match(/Beneficiário/g)).toHaveLength(1);
+    expect(container.textContent).toContain('Vencedor');
+    expect(container.textContent).toContain('Bruno');
     expect(container.textContent).toContain('5 positivas');
     const ask = Array.from(container.querySelectorAll('button')).find(
       (btn) => btn.textContent === 'Pedir mais'
@@ -567,6 +573,9 @@ describe('King festa decision surfaces', () => {
     );
     expect(labels).toEqual(expect.arrayContaining(['Trunfo', 'Sem trunfo', '4×3×3']));
     expect(labels).not.toContain('Nulos');
+    const wraps = container.querySelectorAll('.king-festa-actions--choice > .king-festa-action-wrap');
+    expect(wraps).toHaveLength(3);
+    expect(wraps[2]?.classList.contains('king-festa-choice-btn--span')).toBe(true);
   });
 
   it('selects trump and first player, then starts play from the review step', () => {

@@ -1,6 +1,7 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { GameState } from '../types/game';
-import { getKingPtState } from '../models/games/KingPtGame';
+import { festaOwner, getKingPtState } from '../models/games/KingPtGame';
 import { useLanguage } from '../i18n/useLanguage';
 import {
   buildKingScoreSheet,
@@ -15,6 +16,7 @@ import {
   kingSyntheticRoundEndCopy
 } from '../models/games/king/kingContracts';
 import { isKingSyntheticSession } from '../models/games/king/kingSyntheticMode';
+import { presentKingRoundDetailLine } from '../models/games/king/kingBreakdownHelpers';
 import './VariantModals.css';
 
 function sumCompleted(rows: KingScoreSheetRow[]): number | null {
@@ -24,6 +26,37 @@ function sumCompleted(rows: KingScoreSheetRow[]): number | null {
     const rowSum = row.deltas.reduce((inner: number, delta) => inner + (delta ?? 0), 0);
     return sum + rowSum;
   }, 0);
+}
+
+const SHORT_PT = ['Vazas', 'Copas', 'Damas', 'Homens', 'King', '2 Últimas'];
+const SHORT_EN = ['Tricks', 'Hearts', 'Queens', 'Men', 'King', 'Last 2'];
+
+function displayRowLabel(
+  row: KingScoreSheetRow,
+  gameState: GameState,
+  kohPlayerIndex: number,
+  locale: 'pt' | 'en',
+  synthetic: boolean
+): string {
+  if (row.gameIndex < KING_NEGATIVE_GAMES) {
+    if (synthetic) return locale === 'pt' ? 'Todos os negativos' : 'All negatives';
+    return (locale === 'pt' ? SHORT_PT : SHORT_EN)[row.gameIndex] ?? row.label;
+  }
+  const owner = gameState.players[festaOwner(kohPlayerIndex, row.gameIndex)]?.name;
+  return owner || row.label;
+}
+
+function playerSums(rows: KingScoreSheetRow[]): Array<number | null> {
+  const sums = [0, 0, 0, 0];
+  let any = false;
+  for (const row of rows) {
+    if (!row.isCompleted) continue;
+    any = true;
+    row.deltas.forEach((delta, index) => {
+      sums[index] += delta ?? 0;
+    });
+  }
+  return any ? sums : [null, null, null, null];
 }
 
 function formatControl(value: number | null): string {
@@ -55,6 +88,22 @@ function formatSheetControl(
   return formatControl(grand);
 }
 
+function ScoreSubtotal({ label, rows }: { label: string; rows: KingScoreSheetRow[] }) {
+  const sums = playerSums(rows);
+  const control = sums.every((value) => value == null)
+    ? null
+    : sums.reduce((sum: number, value) => sum + (value ?? 0), 0);
+  return (
+    <tr className="king-score-sheet-total">
+      <td>{label}</td>
+      {sums.map((value, index) => (
+        <td key={index}>{formatScoreCell(value)}</td>
+      ))}
+      <td>{formatControl(control)}</td>
+    </tr>
+  );
+}
+
 interface KingScoreSheetModalProps {
   gameState: GameState;
   onDismiss: () => void;
@@ -84,6 +133,7 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
     king.gameIndex < KING_NEGATIVE_GAMES;
   const isFinalMatch = Boolean(gameState.isGameOver);
   const synCopy = kingSyntheticRoundEndCopy(locale);
+  const names = gameState.players.map((player) => player.name);
   const title = advanceToFestas
     ? synCopy.title
     : locale === 'pt'
@@ -99,7 +149,9 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
     ? locale === 'pt'
       ? 'Concluir'
       : 'Finish'
-    : 'OK';
+    : locale === 'pt'
+      ? 'Fechar'
+      : 'Close';
   const handlePrimary = () => {
     if (isFinalMatch && onConclude) {
       onConclude();
@@ -108,7 +160,12 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
     onDismiss();
   };
 
-  return (
+  const host =
+    document.querySelector('.app-shell--game') ??
+    document.querySelector('.app-shell') ??
+    document.body;
+
+  return createPortal(
     <div className="variant-modal-overlay">
       <div className="variant-modal king-score-modal variant-modal-wide">
         <h2>{title}</h2>
@@ -118,47 +175,61 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
             <thead>
               <tr>
                 <th>{locale === 'pt' ? 'Jogo' : 'Game'}</th>
-                {gameState.players.map((p) => (
-                  <th key={p.id}>{p.name}</th>
+                {gameState.players.map((p, index) => (
+                  <th key={p.id} title={p.name} aria-label={p.name}>{`P${index + 1}`}</th>
                 ))}
                 <th>{locale === 'pt' ? 'Controlo' : 'Check'}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => {
-                const previous = rows[index - 1];
-                const splitHere =
-                  previous != null &&
-                  previous.gameIndex < KING_NEGATIVE_GAMES &&
-                  row.gameIndex >= KING_NEGATIVE_GAMES;
+              <tr className="king-score-sheet-section">
+                <th colSpan={gameState.players.length + 2}>{locale === 'pt' ? 'Negativas' : 'Negatives'}</th>
+              </tr>
+              {rows.filter((row) => row.gameIndex < KING_NEGATIVE_GAMES).map((row) => {
                 const control = row.deltas.every((delta) => delta != null)
                   ? row.deltas.reduce((sum: number, delta) => sum + (delta ?? 0), 0)
                   : null;
                 const current = !isFinalMatch && row.gameIndex === king.gameIndex;
                 return (
-                  <React.Fragment key={row.gameIndex}>
-                    {splitHere ? (
-                      <tr className="king-score-sheet-total">
-                        <td>{locale === 'pt' ? 'Subtotal negativos' : 'Negative subtotal'}</td>
-                        <td colSpan={gameState.players.length} />
-                        <td>{formatControl(sumCompleted(rows.filter((item) => item.gameIndex < KING_NEGATIVE_GAMES)))}</td>
-                      </tr>
-                    ) : null}
-                    <tr className={row.isHighlighted || current ? 'king-score-sheet-row--active' : undefined}>
-                      <td className="king-score-sheet-label">{row.label}</td>
-                      {row.deltas.map((delta, i) => (
-                        <td key={i}>{formatScoreCell(delta)}</td>
-                      ))}
-                      <td>{control == null ? '—' : formatScoreCell(control)}</td>
-                    </tr>
-                  </React.Fragment>
+                  <tr key={row.gameIndex} className={row.isHighlighted || current ? 'king-score-sheet-row--active' : undefined}>
+                    <td className="king-score-sheet-label">
+                      {displayRowLabel(row, gameState, king.kohPlayerIndex, locale, syntheticSession)}
+                    </td>
+                    {row.deltas.map((delta, i) => (
+                      <td key={i}>{formatScoreCell(delta)}</td>
+                    ))}
+                    <td>{control == null ? '—' : formatScoreCell(control)}</td>
+                  </tr>
                 );
               })}
-              <tr className="king-score-sheet-total">
-                <td>{locale === 'pt' ? 'Subtotal festas' : 'Festa subtotal'}</td>
-                <td colSpan={gameState.players.length} />
-                <td>{formatControl(sumCompleted(rows.filter((item) => item.gameIndex >= KING_NEGATIVE_GAMES)))}</td>
+              <ScoreSubtotal
+                label={locale === 'pt' ? 'Subtotal' : 'Subtotal'}
+                rows={rows.filter((row) => row.gameIndex < KING_NEGATIVE_GAMES)}
+              />
+              <tr className="king-score-sheet-section">
+                <th colSpan={gameState.players.length + 2}>Festas</th>
               </tr>
+              {rows.filter((row) => row.gameIndex >= KING_NEGATIVE_GAMES).map((row) => {
+                const control = row.deltas.every((delta) => delta != null)
+                  ? row.deltas.reduce((sum: number, delta) => sum + (delta ?? 0), 0)
+                  : null;
+                const current = !isFinalMatch && row.gameIndex === king.gameIndex;
+                return (
+                  <tr key={row.gameIndex} className={row.isHighlighted || current ? 'king-score-sheet-row--active' : undefined}>
+                    <td className="king-score-sheet-label">
+                      {displayRowLabel(row, gameState, king.kohPlayerIndex, locale, syntheticSession)}
+                    </td>
+                    {row.deltas.map((delta, i) => (
+                      <td key={i}>{formatScoreCell(delta)}</td>
+                    ))}
+                    <td>{control == null ? '—' : formatScoreCell(control)}</td>
+                  </tr>
+                );
+              })}
+              <ScoreSubtotal
+                label={locale === 'pt' ? 'Subtotal' : 'Subtotal'}
+                rows={rows.filter((row) => row.gameIndex >= KING_NEGATIVE_GAMES)}
+              />
               <tr className="king-score-sheet-total">
                 <td>{totalLabel}</td>
                 {totals.map((total, i) => (
@@ -170,19 +241,22 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
           </table>
         </div>
 
-        <p data-testid="king-score-forecast">
-          {locale === 'pt'
-            ? `Controlo final previsto: −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`
-            : `Expected final check: −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`}
-        </p>
+        {syntheticSession ? null : (
+          <p className="king-score-forecast" data-testid="king-score-forecast">
+            {locale === 'pt'
+              ? `Controlo final · −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`
+              : `Final check · −${KING_TOTAL_NEGATIVE} + ${KING_TOTAL_POSITIVE} = 0`}
+          </p>
+        )}
 
         {breakdown.length > 0 && (
           <div className="king-score-round-detail">
             <h3>{locale === 'pt' ? 'Detalhe desta ronda' : 'This round'}</h3>
             <ul className="king-score-breakdown">
-              {breakdown.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
+              {breakdown.map((line) => {
+                const shown = presentKingRoundDetailLine(line, names);
+                return <li key={line}>{shown}</li>;
+              })}
             </ul>
           </div>
         )}
@@ -202,6 +276,7 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    host
   );
 };

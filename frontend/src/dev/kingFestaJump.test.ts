@@ -165,7 +165,7 @@ describe('kingFestaJump (DEV)', () => {
 
   it('author scenes land on the real festa controls', () => {
     process.env.NODE_ENV = 'development';
-    const scenes: DevFestaSceneId[] = ['v01', 'v02', 'v03', 'v04', 'v05', 'v05n', 'v06', 'v07a', 'v07b'];
+    const scenes: DevFestaSceneId[] = ['v01', 'v02', 'v03', 'v04', 'v05', 'v05n', 'v06', 'v07a', 'v07b', 'v08', 'v09'];
     for (const id of scenes) {
       const jump = parseDevKingFestaParams(`?devFestaScene=${id}`);
       expect(jump?.devScene?.id).toBe(id);
@@ -221,6 +221,15 @@ describe('kingFestaJump (DEV)', () => {
       if (id === 'v07b') {
         expect(resolveFallbackActionsAvailability(king.bestBid, 'pt', king.highestEquivalentValue).fourByThree.enabled).toBe(false);
       }
+      if (id === 'v08' || id === 'v09') {
+        expect(king.auctionHistory.length).toBeGreaterThanOrEqual(10);
+        expect(king.auctionHistory.some((entry) => entry.action === 'pass')).toBe(true);
+        expect(king.auctionHistory.some((entry) => entry.bidType === 'null')).toBe(true);
+        expect(king.bestBid).toEqual({ bidderIndex: 3, bidType: 'null', amount: 3 });
+        expect(king.pauseFestaAiForDev).toBe(true);
+      }
+      if (id === 'v08') expect(king.festaPhase).toBe('auction_result');
+      if (id === 'v09') expect(king.festaPhase).toBe('negotiation');
     }
     expect(parseDevKingFestaParams('?devFestaScene=nope')).toBeNull();
   });

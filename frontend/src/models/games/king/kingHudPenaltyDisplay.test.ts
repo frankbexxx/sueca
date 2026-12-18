@@ -80,6 +80,13 @@ describe('kingHudPenaltyDisplay', () => {
     ]);
     expect(new Set(keys).size).toBe(cards.length);
   });
+
+  it('labels a single queen of hearts as queens under the queens contract', () => {
+    const queen = { id: 'QH', rank: 'Q' as const, suit: 'hearts' as const };
+    expect(kingPenaltyCardKeys([queen], 'no_queens')).toEqual(['QH#queens']);
+    expect(kingPenaltyCardKeys([queen], 'no_hearts')).toEqual(['QH#hearts']);
+    expect(kingPenaltyCardKeys([queen, queen])).toEqual(['QH#hearts', 'QH#queens']);
+  });
 });
 
 describe('kingHudScoreDisplay', () => {

@@ -104,6 +104,11 @@ export interface TableVariantUiRenderModel {
     nilEnabled: boolean;
     blindNilEnabled: boolean;
     waitingForBids: boolean;
+    /**
+     * Local full bid (normal or Nil). Blind Nil preview stays false so the
+     * short panel does not hide opponents.
+     */
+    fullBidPanel?: boolean;
     spadesBroken: boolean;
     playerBids: (number | null)[];
     playerBidTypes: string[];
@@ -143,6 +148,8 @@ export interface TableVariantUiRenderModel {
     bidderIndex: number | null;
     beneficiaryIndex: number | null;
     noTrump: boolean;
+    /** Settled 4×3×3. Presentation only — not a trump modality. */
+    fourByThree?: boolean;
     eightOrNullsPending: boolean;
     waitingForChoice: boolean;
   } | null;

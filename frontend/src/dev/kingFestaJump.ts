@@ -43,7 +43,9 @@ export type DevFestaSceneId =
   | 'v05n'
   | 'v06'
   | 'v07a'
-  | 'v07b';
+  | 'v07b'
+  | 'v08'
+  | 'v09';
 
 export interface DevFestaSceneSpec {
   id: DevFestaSceneId;
@@ -112,6 +114,18 @@ const DEV_FESTA_SCENES: Record<
     festaGameNumber: 7,
     festaPhase: 'fallback',
     devScene: { id: 'v07b', bidType: 'positive', amount: 4, keptFesta: true }
+  },
+  /** Completed auction with eleven legal voices. Fixture, not a live match. */
+  v08: {
+    festaGameNumber: 7,
+    festaPhase: 'auction',
+    devScene: { id: 'v08' }
+  },
+  /** Same chronicle during negotiation. Fixture, not a live match. */
+  v09: {
+    festaGameNumber: 7,
+    festaPhase: 'negotiation',
+    devScene: { id: 'v09' }
   }
 };
 

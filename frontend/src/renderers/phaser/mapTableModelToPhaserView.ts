@@ -75,6 +75,8 @@ export interface PhaserSeatEntity {
   turnCueLabel: string | null;
   backPositions: PhaserPoint[];
   labelPosition: PhaserPoint;
+  /** Canonical name zone. The pill stays inside it and clear of trick cards. */
+  labelZone?: { x: number; y: number; width: number; height: number } | null;
   /**
    * Mini remaining-card count chip (opponents only; null when local or empty).
    * Source: seat.handCount — not a seat number.
@@ -128,6 +130,8 @@ export interface PhaserTableViewModel {
   heartsBroken: boolean;
   kingFestaPhase: boolean;
   kingWaitingForChoice: boolean;
+  /** Full Spades bid covers the felt. Blind Nil preview does not. */
+  spadesFeltBid: boolean;
 }
 
 export function cardTextureKey(card: Card): string {
@@ -150,6 +154,22 @@ export function formatSpadesBidBadge(
   }
   void waitingForBids;
   return String(bid);
+}
+
+function seatLabelRect(
+  compass: PhaserCompass,
+  geometry?: SceneGeometry | null
+): { x: number; y: number; width: number; height: number } | null {
+  if (!geometry) return null;
+  const label =
+    compass === 'north'
+      ? geometry.seatLabelRects.north
+      : compass === 'west'
+        ? geometry.seatLabelRects.west
+        : compass === 'east'
+          ? geometry.seatLabelRects.east
+          : geometry.seatLabelRects.south;
+  return { x: label.x, y: label.y, width: label.width, height: label.height };
 }
 
 function seatLabelPosition(
@@ -244,6 +264,7 @@ export function mapTableModelToPhaserView(options: {
   const spadesBidPhase = model.status.spadesBidActive || model.chrome.spadesBidPhase;
   const heartsPassPhase = model.status.heartsPassActive;
   const kingFestaPhase = model.status.festaSheetActive;
+  const spadesFeltBid = Boolean(spadesUi?.fullBidPanel);
 
   let layout: PhaserTableLayout;
   if (sceneGeometry) {
@@ -409,6 +430,7 @@ export function mapTableModelToPhaserView(options: {
       turnCueLabel: presentation.turnCueLabel,
       backPositions,
       labelPosition: seatLabelPosition(compass, layout, sceneGeometry),
+      labelZone: seatLabelRect(compass, sceneGeometry),
       countBadgePosition
     };
   });
@@ -475,6 +497,7 @@ export function mapTableModelToPhaserView(options: {
     heartsPassPhase,
     heartsBroken,
     kingFestaPhase,
-    kingWaitingForChoice
+    kingWaitingForChoice,
+    spadesFeltBid
   };
 }

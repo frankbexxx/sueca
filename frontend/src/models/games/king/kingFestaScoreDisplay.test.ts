@@ -7,7 +7,7 @@ import {
 } from './kingFestaScoreDisplay';
 import { settlePositiveAuctionRound, settleNegativeFesta, settleNullAuctionFesta } from './kingScoring';
 import { emptyBreakdown } from './kingBreakdown';
-import { buildBreakdownLines } from './kingBreakdownHelpers';
+import { buildBreakdownLines, presentKingRoundDetailLine } from './kingBreakdownHelpers';
 
 describe('kingFestaScoreDisplay', () => {
   it('null running score: 0/1/4/5 vazas', () => {
@@ -96,5 +96,14 @@ describe('buildBreakdownLines festa presentation', () => {
     expect(lines.some((l) => l.includes('1 vaza') && l.includes('total +250'))).toBe(true);
     expect(lines.some((l) => l.includes('4 vaza') && l.includes('total +25'))).toBe(true);
     expect(lines.some((l) => l.includes('5 vaza') && l.includes('total -50'))).toBe(true);
+  });
+
+  it('shows effective names in round details', () => {
+    expect(presentKingRoundDetailLine('J2: 3 copa(s)', ['Ana', 'Bruno', 'Carla', 'Diogo'])).toBe(
+      'Bruno: 3 copa(s)'
+    );
+    expect(presentKingRoundDetailLine('Últimas vazas: J1, J4', ['Ana', 'Bruno', 'Carla', 'Diogo'])).toBe(
+      'Últimas vazas: Ana, Diogo'
+    );
   });
 });

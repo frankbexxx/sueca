@@ -101,12 +101,13 @@
   flex-direction: column;
 }
 .canonical-decision-surface--align-center .king-festa-sheet {
-  height: auto;
+  height: 100%;
   max-height: 100%;
   min-height: 0;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   overflow: hidden;
   border-radius: 14px;
+  padding-bottom: 6px;
   background: var(--sc-surface-modal);
 }
 
@@ -114,7 +115,7 @@
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -135,14 +136,18 @@
   display: none;
 }
 
+.king-festa-sheet__body:has(.king-auction-history) {
+  overflow: hidden;
+}
+
 .king-festa-sheet__footer {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 4px;
   min-width: 0;
-  padding-top: 0.4rem;
-  margin-top: 0.15rem;
+  padding-top: 4px;
+  margin-top: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -538,7 +543,7 @@
 }
 
 .variant-modal--festa-compact {
-  padding: 0.65rem 0.75rem;
+  padding: 6px 10px 4px;
   gap: 0;
   /* UX-FESTA-01: max-height owned by .king-festa-sheet shell, not compact alone. */
 }
@@ -638,21 +643,53 @@
   max-width: 100%;
 }
 
+.spades-bid-dock.shell-panel {
+  padding: 8px 8px 10px;
+  margin-bottom: 0;
+  gap: 4px;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
 .spades-bid-dock__header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 2px 8px;
+  gap: 0;
   text-align: center;
+}
+
+.spades-bid-name,
+.spades-bid-question {
+  margin: 0;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.spades-bid-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.spades-bid-question {
+  font-size: 13px;
 }
 
 .spades-bid-dock__row {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+}
+
+.spades-bid-dock__row .sueca-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .spades-bid-dock__confirm {
@@ -662,11 +699,11 @@
 
 .spades-bid-title {
   margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.2;
+  font-size: 15px;
+  line-height: 1.15;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  opacity: 0.75;
+  letter-spacing: 0;
+  opacity: 1;
 }
 
 .spades-bid-hint {
@@ -695,6 +732,8 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
+  min-height: 0;
+  overflow: auto;
 }
 
 .spades-bid-dock .spades-bid-option {
@@ -729,23 +768,42 @@
   }
 }
 
-.king-festa-sheet-title {
+.king-festa-sheet .king-festa-sheet-title {
   margin: 0;
-  font-size: 0.82rem;
-  line-height: 1.2;
+  font-size: 0.78rem;
+  line-height: 1.15;
 }
 
 .king-auction-timeline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 0.35rem 0 0.15rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
   max-width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .king-auction-history {
-  margin-top: 0.4rem;
+  margin: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.king-auction-history__title {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  flex: 0 0 auto;
 }
 
 .king-auction-history__toggle {
@@ -809,10 +867,11 @@
 
 .king-auction-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
 }
 
 .king-auction-type {
@@ -913,9 +972,9 @@
 .king-auction-toolbar .sueca-btn--compact {
   flex: 0 0 auto;
   min-width: 0;
-  padding: 0.3rem 0.55rem;
-  font-size: 1rem;
-  min-height: 40px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+  min-height: 36px;
 }
 
 .variant-modal--festa-setup {
@@ -1009,6 +1068,11 @@
   font-size: 0.82rem;
   font-weight: 700;
   line-height: 1.3;
+}
+
+.king-festa-sheet__header .king-festa-actor {
+  font-size: 0.72rem;
+  line-height: 1.15;
 }
 
 .king-festa-setup-hint {
@@ -1329,10 +1393,16 @@
   to { opacity: 1; }
 }
 
+.variant-modal-overlay:has(.king-score-modal) {
+  z-index: 2300;
+}
+
 .king-score-sheet-wrap {
-  overflow-x: hidden;
-  margin: 0.5rem 0;
+  overflow: auto;
+  margin: 0;
   width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
   box-sizing: border-box;
 }
 
@@ -1340,6 +1410,8 @@
   box-sizing: border-box;
   padding-left: 0.75rem;
   padding-right: 0.75rem;
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
 }
 
 .king-score-sheet {
@@ -1353,17 +1425,44 @@
 .king-score-sheet th,
 .king-score-sheet td {
   border: 1px solid rgba(255, 255, 255, 0.15);
-  padding: 0.22rem 0.18rem;
+  padding: 3px 2px;
   text-align: center;
   box-sizing: border-box;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.king-score-sheet-label {
+.king-score-sheet-section th {
   text-align: left;
-  width: 34%;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.king-score-sheet thead th:last-child {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.05;
+  font-size: 0.58rem;
+  letter-spacing: 0;
+}
+
+.king-score-sheet td.king-score-sheet-label,
+.king-score-sheet tr.king-score-sheet-total > td:first-child {
+  text-align: left;
+  width: 28%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.15;
+}
+
+.king-score-sheet td:not(.king-score-sheet-label) {
+  text-align: right;
 }
 
 .king-score-sheet th:not(:first-child),
@@ -1372,7 +1471,7 @@
 }
 
 .king-score-sheet-row--active {
-  background: rgba(var(--sueca-rgb-us), 0.18);
+  background: color-mix(in srgb, var(--sc-accent, var(--sc-gold, #c4a35a)) 22%, transparent);
 }
 
 .king-score-sheet-total {
@@ -1396,6 +1495,24 @@
   .king-score-sheet-label {
     width: 32%;
   }
+}
+
+.king-score-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.king-score-actions > button:only-child {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.king-score-forecast {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .king-score-round-detail h3 {
@@ -1431,15 +1548,22 @@
   padding-left: 1.1rem;
 }
 
-.king-auction-grid {
+.king-auction-toolbar {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
+.king-auction-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .king-auction-grid__label {
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
+  line-height: 1.1;
 }
 
 .king-auction-grid__row {
@@ -1453,7 +1577,7 @@
 }
 
 .king-auction-grid__cell {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0;
 }
 
@@ -1463,12 +1587,219 @@
 
 .king-auction-offer-value {
   margin: 0;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .king-festa-player-grid__cells {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+
+.king-auction-timeline__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+  font-size: 10px;
+  line-height: 1.15;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.king-auction-timeline__name {
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.king-auction-timeline__detail {
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.king-auction-timeline__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.king-auction-timeline__cell--latest {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.king-auction-timeline__cell--winner {
+  box-shadow: inset 0 0 0 2px var(--sc-accent, #c8a818);
+}
+
+.king-auction-best,
+.king-fact-list,
+.king-offer-effect {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.king-auction-best {
+  display: flex;
+  text-align: center;
+}
+
+.king-festa-sheet__header .king-auction-best {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 6px;
+}
+
+.king-auction-best span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.king-auction-best strong {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.king-fact-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+
+.king-fact-list div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+
+.king-fact-list dt,
+.king-fact-list dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.king-fact-list dt {
+  opacity: 0.75;
+}
+
+.king-fact-list div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.king-festa-sheet__header .king-fact-list {
+  grid-template-columns: 1fr;
+  padding: 3px 6px;
+  gap: 1px;
+}
+
+.king-festa-sheet__header .king-fact-list div {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.king-festa-sheet__header .king-fact-list div:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+
+.king-festa-sheet__footer .king-festa-actions--dominant {
+  margin-top: 0;
+  gap: 6px;
+}
+
+.king-festa-sheet__footer .king-festa-actions--dominant .sueca-btn,
+.king-festa-sheet__footer .king-festa-actions--choice .sueca-btn {
+  min-height: 40px;
+}
+
+.king-fact-list dd {
+  font-weight: 700;
+  text-align: left;
+}
+
+.king-offer-effect {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.king-offer-effect strong:first-of-type {
+  color: #7dcea0;
+}
+
+.king-offer-effect strong:last-of-type {
+  color: #e07a7a;
+}
+
+.king-auction-actions,
+.king-festa-actions--pair,
+.king-festa-actions--choice,
+.king-festa-actions--wide {
+  display: grid;
+  gap: 8px;
+}
+
+.king-auction-actions,
+.king-festa-actions--pair,
+.king-festa-actions--choice {
+  grid-template-columns: 1fr 1fr;
+}
+
+.king-festa-actions--wide {
+  grid-template-columns: 1fr;
+}
+
+.king-auction-actions .sueca-btn,
+.king-festa-actions--pair .sueca-btn,
+.king-festa-actions--pair .king-festa-action-wrap,
+.king-festa-actions--choice .sueca-btn,
+.king-festa-actions--choice .king-festa-action-wrap,
+.king-festa-actions--wide .sueca-btn,
+.king-festa-actions--wide .king-festa-action-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.king-auction-actions .sueca-btn:only-child {
+  grid-column: 1 / -1;
+}
+
+.king-festa-choice-grid--suits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.king-festa-actions--choice > .king-festa-action-wrap:nth-child(3):last-child,
+.king-festa-choice-btn--span {
+  grid-column: 1 / -1;
+}
+
+.king-auction-grid__cell {
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }

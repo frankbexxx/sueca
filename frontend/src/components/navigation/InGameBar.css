@@ -630,6 +630,54 @@
   border-top: 1px solid rgba(233, 238, 247, 0.12);
 }
 
+.ct-hud--king {
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 4px 8px 5px;
+}
+
+.ct-hud--king .ct-score,
+.ct-hud--king .ct-hud__context,
+.ct-hud--king .ct-hud__actions {
+  outline: 1px solid rgba(233, 238, 247, 0.22);
+  outline-offset: -1px;
+  border-radius: 8px;
+}
+
+.ct-hud--king .ct-score thead th {
+  font-size: 10px;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-hud--king .ct-score td,
+.ct-hud--king .ct-score tbody th {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-hud--king .ct-hud__context,
+.ct-hud--king .ct-hud__actions {
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 4px;
+}
+
+.ct-hud--king .ct-hud__contract {
+  overflow: visible;
+  text-overflow: unset;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.ct-hud--king .ct-hud__actions .ct-hud__table,
+.ct-hud--king .ct-hud__actions .ct-hud__last {
+  flex: 1 1 0;
+  text-align: center;
+}
+
 .ct-hud__penalties {
   display: flex;
   align-items: center;

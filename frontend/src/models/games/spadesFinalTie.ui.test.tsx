@@ -76,7 +76,7 @@ function SpadesConclusion({ state }: { state: GameState }) {
 describe('P35 Spades conclusion screens', () => {
   it('an exact tie at 500 shows the round sheet and not the match end', () => {
     render(<SpadesConclusion state={finish({ team1: 490, team2: 490 }, { team1: 1, team2: 1 })} />);
-    expect(screen.getByRole('heading', { name: 'Fim da ronda' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Jogo \d+ concluído$/ })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Fim do jogo' })).toBeNull();
   });
 

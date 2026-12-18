@@ -255,6 +255,14 @@ export function buildSyntheticBreakdownLines(
   return lines;
 }
 
+/** Round-detail lines store J1/P1. The sheet shows the effective player name. */
+export function presentKingRoundDetailLine(line: string, names: readonly string[]): string {
+  return line.replace(/\b[JP](\d+)\b/g, (token, raw) => {
+    const name = names[Number(raw) - 1]?.trim();
+    return name || token;
+  });
+}
+
 export function nullAuctionStartNote(
   beneficiaryIndex: number,
   bidderIndex: number,

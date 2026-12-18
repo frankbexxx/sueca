@@ -202,6 +202,78 @@ export function kingHudContractPrimary(
 }
 
 /**
+ * Live King context. A festa modality appears only after play has it.
+ * Auction, negotiation, choice and setup stay phase labels.
+ */
+export function kingHudContextLine(input: {
+  gameIndex: number;
+  contract: KingNegativeContract | null;
+  phase: KingPhase;
+  festaPhase: KingFestaPhase;
+  ownerName: string | null;
+  playDetail: string | null;
+  locale: 'pt' | 'en';
+  /** King Sintético combined negatives. The engine contract stays `no_tricks`. */
+  synthetic?: boolean;
+  /** 4×3×3 settled this festa. It is not a no-trump modality. */
+  fourByThree?: boolean;
+}): string {
+  const pt = input.locale === 'pt';
+  if (input.fourByThree) return '4×3×3';
+  if (input.phase === 'koh_reveal') {
+    return pt ? 'Viragem do Rei de Copas' : 'King of Hearts draw';
+  }
+  if (input.gameIndex < KING_NEGATIVE_GAMES) {
+    if (input.synthetic) return pt ? 'Todos os negativos' : 'All negatives';
+    return input.contract
+      ? kingContractLabel(input.contract, input.locale)
+      : pt
+        ? 'Negativas'
+        : 'Negatives';
+  }
+  const owner = input.ownerName?.trim() ?? '';
+  const withOwner = (label: string) => (owner ? `${label} · ${owner}` : label);
+  if (input.festaPhase === 'auction' || input.festaPhase === 'auction_result') {
+    return withOwner(pt ? 'Leilão' : 'Auction');
+  }
+  if (input.festaPhase === 'negotiation' || input.festaPhase === 'negotiation_counter') {
+    return withOwner(pt ? 'Negociação' : 'Negotiation');
+  }
+  if (input.festaPhase === 'fallback' || input.festaPhase === 'modality') {
+    return withOwner(pt ? 'Escolha' : 'Choice');
+  }
+  if (input.festaPhase === 'setup') {
+    return withOwner(pt ? 'Configuração' : 'Setup');
+  }
+  if (input.phase === 'festa_play' && input.playDetail) return input.playDetail;
+  if (owner) return pt ? `Festa de ${owner}` : `${owner}'s festa`;
+  return kingHudMatchProgress(input.gameIndex, input.locale);
+}
+
+/**
+ * Trick counter for the King HUD. Decision phases and 4×3×3 do not show a
+ * trick in progress. The outer HUD height stays the same: the slot remains.
+ */
+export function kingHudTrickText(input: {
+  current: number;
+  total: number;
+  phase: KingPhase;
+  festaPhase: KingFestaPhase;
+  waitingForFallback: boolean;
+  waitingForFestaSetup: boolean;
+  fourByThree: boolean;
+}): string {
+  const decision =
+    input.fourByThree ||
+    input.phase === 'koh_reveal' ||
+    input.festaPhase != null ||
+    input.waitingForFallback ||
+    input.waitingForFestaSetup;
+  if (decision) return '—';
+  return `${input.current}/${input.total}`;
+}
+
+/**
  * Combined HUD title (compat / modals that still want one string).
  * Prefer `kingHudContractPrimary` + `kingHudMatchProgress` in the live strip.
  */
