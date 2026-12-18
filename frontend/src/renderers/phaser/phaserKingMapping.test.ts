@@ -351,6 +351,31 @@ describe('mapTableModelToPhaserView — King', () => {
     expect(view.seats[1].bidLabel).toContain('Beneficiário');
   });
 
+  it('does not label the auction winner as buyer after a refusal', () => {
+    const { view, model } = mapKing(
+      kingState(
+        {
+          phase: 'festa_play',
+          gameIndex: 6,
+          contract: null,
+          festaMode: 'positive',
+          festaPhase: null,
+          festaOwnerIndex: 0,
+          benefitOwnerIndex: 0,
+          bestBid: { bidderIndex: 1, bidType: 'positive', amount: 4 },
+          activeContract: null,
+          noTrumpChosen: false,
+          chosenTrump: 'hearts'
+        },
+        { trumpSuit: 'hearts', currentPlayerIndex: 1 }
+      )
+    );
+    expect(model.variantUi.king?.bidderIndex).toBeNull();
+    expect(model.variantUi.king?.beneficiaryIndex).toBe(0);
+    expect(view.seats.some((seat) => seat.bidLabel?.includes('Comprador'))).toBe(false);
+    expect(view.seats[0].bidLabel).toContain('Beneficiário');
+  });
+
   it('maps no-trump and nulos-style festa play', () => {
     const noTrump = mapKing(
       kingState({

@@ -238,10 +238,7 @@ export function buildTableRenderModel(input: BuildTableRenderModelInput): TableR
             festaPhase: kingPt.festaPhase,
             festaOwnerIndex: kingPt.festaOwnerIndex,
             benefitOwnerIndex: kingPt.benefitOwnerIndex,
-            bidderIndex:
-              kingPt.activeContract?.bidderIndex ??
-              kingPt.bestBid?.bidderIndex ??
-              null,
+            bidderIndex: kingPt.activeContract?.bidderIndex ?? null,
             beneficiaryIndex: kingPt.activeContract
               ? kingPt.activeContract.beneficiaryIndex
               : kingPt.festaMode

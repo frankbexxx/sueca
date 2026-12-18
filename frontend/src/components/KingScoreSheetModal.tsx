@@ -235,7 +235,7 @@ export const KingScoreSheetModal: React.FC<KingScoreSheetModalProps> = ({
                 {totals.map((total, i) => (
                   <td key={i}>{total >= 0 ? `+${total}` : total}</td>
                 ))}
-                <td>{formatSheetControl(rows, totals, isFinalMatch)}</td>
+                <td className="king-score-sheet-control">{formatSheetControl(rows, totals, isFinalMatch)}</td>
               </tr>
             </tbody>
           </table>

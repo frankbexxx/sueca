@@ -56,6 +56,11 @@ export function resolveTrickProgress(
   variant: GameVariant
 ): TrickProgress {
   const total = tricksPerHand(variant);
+  // Spades clears the hand before the results panel closes. Hold the
+  // completed count until the next round is actually dealt.
+  if (variant === 'spades' && (gameState.waitingForRoundEnd || gameState.isGameOver)) {
+    return { current: total, total };
+  }
   const fromPlayed = completedTricksFromPlayedCards(gameState);
   const fromKing = variant === 'king' ? completedTricksFromKing(gameState) : null;
   const fromHands =

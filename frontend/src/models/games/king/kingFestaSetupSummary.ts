@@ -156,6 +156,39 @@ function activeContractToBid(
   };
 }
 
+export interface EffectiveFestaPresentation {
+  /** Seat that won the auction. Kept after a refusal. */
+  auctionWinnerIndex: number | null;
+  /** Winning auction offer. Not an accepted contract. */
+  auctionOffer: KingBid | null;
+  /** Offer the beneficiary accepted. Null when the festa was not sold. */
+  acceptedOffer: KingBid | null;
+  buyerIndex: number | null;
+  beneficiaryIndex: number;
+  sold: boolean;
+}
+
+/**
+ * Presentation of the resolved festa. The auction winner stays in the history.
+ * Buyer, price and accepted offer exist only after the beneficiary accepts.
+ */
+export function resolveEffectiveFestaPresentation(input: {
+  festaOwnerIndex: number;
+  bestBid: KingBid | null;
+  activeContract: KingActiveContract | null;
+}): EffectiveFestaPresentation {
+  const auctionOffer = input.bestBid;
+  const acceptedOffer = activeContractToBid(input.activeContract);
+  return {
+    auctionWinnerIndex: auctionOffer?.bidderIndex ?? null,
+    auctionOffer,
+    acceptedOffer,
+    buyerIndex: acceptedOffer?.bidderIndex ?? null,
+    beneficiaryIndex: input.activeContract?.beneficiaryIndex ?? input.festaOwnerIndex,
+    sold: acceptedOffer != null
+  };
+}
+
 /**
  * Persistent CONTRATO lines for festa_play (presentation only).
  * Outside festa_play, only the primary festa/negative title is returned.
@@ -175,7 +208,11 @@ export function buildKingHudFestaPlayLines(
     return { primary, detail: null, firstPlayer: null };
   }
 
-  const bid = activeContractToBid(input.activeContract) ?? input.bestBid;
+  const bid = resolveEffectiveFestaPresentation({
+    festaOwnerIndex: 0,
+    bestBid: input.bestBid,
+    activeContract: input.activeContract
+  }).acceptedOffer;
   const trump = input.noTrumpChosen
     ? null
     : input.chosenTrump ?? input.trumpSuit ?? null;

@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### F4.2E.2 Web checkpoint (2026-12-18)
+- King distinguishes the auction winner from the effective buyer in setup, review, HUD and player labels. Opponent elements hide under festa decision panels and return during play. The final score sheet shows the full «0 · confere» at 320×640. Auction history and scoring rules are unchanged.
+- Spades holds 13/13 on the completed-round panel and resets to 1/13 when the next round starts.
+- The author accepted F4.2 Web and F4.2E.2 is closed. R09 is closed with screenshots of a single King of Hearts carrying all three penalty labels in classic and midnight. Internal scrolling in King festa setup at 320×640 is a minor, non-blocking reservation.
+- Existing validation: 2470 tests passed, 1 skipped; TypeScript, production build and development fixture entry-point exclusion passed. Evidence: `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E.2\REPORT.md`. Android validation has not started; F4.2 overall remains in progress.
+
 ### F4.2E and F4.2E.1 (2026-12-18)
 - Consolidates the Spades and King visual pass with the F4.2E.1 refinement on `release/01-solo`. Author visual acceptance is with reservations. F4.2E is closed with reservations. F4.2 stays in progress. Android validation has not started. No production promotion and no APK.
-- Open reservations: long side names meet the top corners of the Blind Nil panel; at 320×640 the human auction history shows about one line; the eleven-event chronicle is a development fixture. R09 is partially validated: queens are labelled «Damas»; grouping several penalties on one card is unit-tested and was not shown in the browser.
+- Reservations at that checkpoint: long side names meet the top corners of the Blind Nil panel; at 320×640 the human auction history shows about one line; the eleven-event chronicle is a development fixture. R09 was partially validated: queens were labelled «Damas»; grouping several penalties on one card was shown only in a unit test.
 - Future evolution, not implemented: a full player name distinct from the avatar presentation name, with an indicative limit of 10 characters.
 - Reports: `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E\F4.2E_IMPLEMENTATION_REPORT.md` and `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E.1\F4.2E.1_REPORT.md`.
 

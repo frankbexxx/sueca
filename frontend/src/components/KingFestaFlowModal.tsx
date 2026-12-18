@@ -21,7 +21,10 @@ import {
   resolveKingFestaUiView,
   resolveNegotiationOwnerActionsAvailability
 } from '../models/games/king/kingFestaActionAvailability';
-import { buildFestaSetupSummaryLines } from '../models/games/king/kingFestaSetupSummary';
+import {
+  buildFestaSetupSummaryLines,
+  resolveEffectiveFestaPresentation
+} from '../models/games/king/kingFestaSetupSummary';
 import { KingAuctionTimeline } from './KingAuctionTimeline';
 import { useLanguage } from '../i18n/useLanguage';
 import { CanonicalDecisionSurface } from './CanonicalDecisionSurface';
@@ -913,13 +916,11 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
                 ? `Beneficiary: ${owner?.name}`
                 : `Festa de ${owner?.name} · Beneficiário`}
             </p>
-            {!king.bestBid ? (
-              <p className="variant-modal-hint king-festa-context-hint">
-                {en
-                  ? 'Festa not sold. There is no buyer and no transfer.'
-                  : 'Festa não vendida. Não há comprador nem transferência.'}
-              </p>
-            ) : null}
+            <p className="variant-modal-hint king-festa-context-hint">
+              {en
+                ? 'Festa not sold. There is no buyer and no transfer.'
+                : 'Festa não vendida. Não há comprador nem transferência.'}
+            </p>
             <p className="variant-modal-hint king-festa-context-hint">
               {kingFallbackBody(
                 king.fallbackReason,
@@ -950,16 +951,27 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
     const effectiveNoTrump = forceNoTrump || setupNoTrump;
     const effectiveTrump = effectiveNoTrump ? null : setupTrump;
     const setupReady = trumpChosen && firstPlayer != null;
-    const winnerIdx = king.bestBid?.bidderIndex ?? king.benefitOwnerIndex;
-    const agreedPrice = king.bestBid ? bidAbsoluteValue(king.bestBid) : null;
+    const effective = resolveEffectiveFestaPresentation({
+      festaOwnerIndex: king.festaOwnerIndex,
+      bestBid: king.bestBid,
+      activeContract: king.activeContract
+    });
+    const agreedPrice = effective.acceptedOffer
+      ? bidAbsoluteValue(effective.acceptedOffer)
+      : null;
+    const buyerName =
+      effective.buyerIndex == null
+        ? null
+        : effective.buyerIndex === localPlayerIndex
+          ? en
+            ? 'You'
+            : 'Tu'
+          : gameState.players[effective.buyerIndex]?.name ?? `P${effective.buyerIndex + 1}`;
     const summary = buildFestaSetupSummaryLines({
-      winnerName:
-        winnerIdx != null
-          ? gameState.players[winnerIdx]?.name ?? `P${winnerIdx + 1}`
-          : '—',
-      winnerIndex: winnerIdx,
+      winnerName: buyerName ?? '—',
+      winnerIndex: effective.buyerIndex,
       localPlayerIndex,
-      bid: king.bestBid,
+      bid: effective.acceptedOffer,
       festaMode: king.festaMode,
       noTrump: effectiveNoTrump,
       trump: trumpChosen ? effectiveTrump : null,
@@ -1001,7 +1013,17 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
         }
         >
           <div className="king-festa-winner-box king-festa-winner-box--setup">
-            <p className="king-festa-winner-box__line">{summary.winnerLine}</p>
+            {effective.sold && buyerName ? (
+              <p className="king-festa-winner-box__line">
+                {en ? `Buyer: ${buyerName}` : `Comprador: ${buyerName}`}
+              </p>
+            ) : (
+              <p className="king-festa-winner-box__line">
+                {en
+                  ? 'Festa not sold. There is no buyer and no transfer.'
+                  : 'Festa não vendida. Não há comprador nem transferência.'}
+              </p>
+            )}
             {summary.offerLine ? (
               <p className="king-festa-winner-box__line">{summary.offerLine}</p>
             ) : null}
@@ -1079,11 +1101,17 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
             {en ? 'Nulls · no trump' : 'Nulos · sem trunfo'}
           </p>
         ) : null}
-        {agreedPrice != null ? (
+        {effective.sold && agreedPrice != null ? (
           <p className="variant-modal-hint king-festa-setup-hint">
             {en ? `Agreed price: ${agreedPrice} pts` : `Preço acordado: ${agreedPrice} pts`}
           </p>
-        ) : null}
+        ) : (
+          <p className="variant-modal-hint king-festa-setup-hint">
+            {en
+              ? 'Festa not sold. There is no buyer and no transfer.'
+              : 'Festa não vendida. Não há comprador nem transferência.'}
+          </p>
+        )}
         <div className="king-festa-setup-row king-festa-player-grid">
           <span className="king-festa-setup-row__label">{en ? 'First player' : '1.º jogador'}</span>
           <div className="king-festa-choice-grid king-festa-player-grid__cells" role="group" aria-label={en ? 'First player' : 'Primeiro jogador'}>
@@ -1106,6 +1134,11 @@ export const KingFestaFlowModal: React.FC<KingFestaFlowModalProps> = ({
           </div>
         </div>
         <div className="king-festa-winner-box king-festa-winner-box--setup king-festa-winner-box--preview">
+          {effective.sold && buyerName ? (
+            <p className="king-festa-winner-box__line">
+              {en ? `Buyer: ${buyerName}` : `Comprador: ${buyerName}`}
+            </p>
+          ) : null}
           {summary.offerLine ? (
             <p className="king-festa-winner-box__line">{summary.offerLine}</p>
           ) : null}

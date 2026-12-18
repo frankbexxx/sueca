@@ -1454,7 +1454,7 @@
 .king-score-sheet td.king-score-sheet-label,
 .king-score-sheet tr.king-score-sheet-total > td:first-child {
   text-align: left;
-  width: 28%;
+  width: 22%;
   white-space: normal;
   overflow: visible;
   text-overflow: unset;
@@ -1465,9 +1465,23 @@
   text-align: right;
 }
 
-.king-score-sheet th:not(:first-child),
-.king-score-sheet td:not(:first-child) {
-  width: 16.5%;
+.king-score-sheet th:not(:first-child):not(:last-child),
+.king-score-sheet td:not(:first-child):not(:last-child) {
+  width: 14.5%;
+}
+
+.king-score-sheet th:last-child,
+.king-score-sheet td:last-child {
+  width: 20%;
+}
+
+.king-score-sheet td.king-score-sheet-control {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.15;
+  font-size: 0.62rem;
+  text-align: right;
 }
 
 .king-score-sheet-row--active {

@@ -1,6 +1,8 @@
 # SUECÃO — Estado actual
 
-**Data:** 2026-12-13
+**Última actualização:** 2026-12-18
+
+F4.2E.2 encerrada; F4.2 Web aceite pelo autor. Validação Android não iniciada; F4.2 global em curso.
 
 ## Objectivo actual
 
@@ -196,7 +198,9 @@ Checkpoint Git, 2026-12-17: a F4.2 até à F4.2D.6 entra em `release/01-solo`. A
 
 F4.2E e F4.2E.1, 2026-12-18: o autor aceita visualmente com reservas. A F4.2E fica encerrada com reservas. A F4.2 permanece em curso. A validação Android não começou. Não há promoção de produção nem APK. Os relatórios estão em `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E\F4.2E_IMPLEMENTATION_REPORT.md` e `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E.1\F4.2E.1_REPORT.md`.
 
-Reservas visuais que ficam abertas: no Blind Nil, os nomes laterais longos tocam os cantos superiores do painel e truncam-se; os botões não cobrem os montes. A 320×640, durante a oferta humana, o histórico do leilão mostra cerca de uma linha e desloca-se por dentro. O histórico de onze eventos, com passes, é a fixture de desenvolvimento v08/v09 e não uma partida livre. Um fecho legal com dez ou mais vozes termina em 3 nulos, e essa negociação fica com três botões. O R09 está parcialmente validado: as damas aparecem com o rótulo «Damas»; o agrupamento de várias penalizações na mesma carta está no teste unitário e não foi demonstrado no browser.
+Reservas da F4.2E: no Blind Nil, os nomes laterais longos tocam os cantos superiores do painel e truncam-se; os botões não cobrem os montes. A 320×640, durante a oferta humana, o histórico do leilão mostra cerca de uma linha e desloca-se por dentro. O histórico de onze eventos, com passes, é a fixture de desenvolvimento v08/v09 e não uma partida livre. Um fecho legal com dez ou mais vozes termina em 3 nulos, e essa negociação fica com três botões. O R09 era parcial nesta passagem: as damas apareciam com o rótulo «Damas» e o agrupamento estava demonstrado apenas em teste unitário.
+
+Checkpoint Web F4.2E.2, 2026-12-18: o autor aceita visualmente a F4.2 Web e a F4.2E.2 fica encerrada. O King distingue vencedor do leilão de comprador efectivo, esconde os adversários sob os painéis de decisão da festa e mostra «0 · confere» por inteiro. O Spades mantém 13/13 até começar a ronda seguinte. O R09 fica encerrado: as capturas a 320×640 em classic e midnight mostram um único Rei de Copas com «Copas · Homens · Rei de copas». A configuração da festa requer algum scroll interno a 320×640; é uma reserva menor, não bloqueante. A F4.2 global permanece em curso; a validação Android não começou. Validação existente: 2470 testes passaram, 1 ignorado; TypeScript e build de produção passaram; os cinco parâmetros das fixtures não estão no JavaScript de produção. Relatório e capturas em `E:\SUECAO_EVIDENCE\2026-12-18\F4.2E.2\`, com inventário em `REPORT.md`.
 
 Evolução futura, sem implementação nesta passagem: distinguir o nome completo do jogador do nome de apresentação do avatar. O limite indicativo desse nome de apresentação é 10 caracteres.
 

@@ -58,11 +58,8 @@ export function isKingFestaSheetActive(
 ): boolean {
   if (!king || !waitingForRoundStart) return false;
   if (king.phase === 'koh_reveal') return false;
-  return (
-    king.festaPhase === 'auction' ||
-    king.festaPhase === 'auction_result' ||
-    king.festaPhase === 'negotiation' ||
-    king.festaPhase === 'negotiation_counter' ||
+  return Boolean(
+    king.festaPhase != null ||
     king.waitingForFallback ||
     king.waitingForFestaSetup ||
     king.eightOrNullsPending

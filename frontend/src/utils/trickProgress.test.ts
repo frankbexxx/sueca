@@ -109,6 +109,22 @@ describe('trickProgress UX-P3.4a — single source of truth', () => {
       });
       expect(formatTrickProgressLabel({ current: 7, total: 13 }, 'pt')).toBe('Vaza 7/13');
     });
+
+    it('holds 13/13 while the completed round is still on screen', () => {
+      expect(
+        resolveTrickProgress(
+          withHands(0, 0, { waitingForRoundEnd: true }),
+          'spades'
+        )
+      ).toEqual({ current: 13, total: 13 });
+      expect(
+        resolveTrickProgress(withHands(0, 0, { isGameOver: true }), 'spades')
+      ).toEqual({ current: 13, total: 13 });
+      expect(resolveTrickProgress(withHands(13, 0), 'spades')).toEqual({
+        current: 1,
+        total: 13
+      });
+    });
   });
 
   describe('Hearts', () => {

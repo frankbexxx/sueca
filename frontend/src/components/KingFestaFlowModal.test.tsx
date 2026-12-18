@@ -578,6 +578,53 @@ describe('King festa decision surfaces', () => {
     expect(wraps[2]?.classList.contains('king-festa-choice-btn--span')).toBe(true);
   });
 
+  it('does not present a refused auction offer as an accepted contract', () => {
+    renderKing((king) => {
+      king.festaPhase = 'setup';
+      king.waitingForFestaSetup = true;
+      king.festaMode = 'positive';
+      king.festaOwnerIndex = 0;
+      king.benefitOwnerIndex = 0;
+      king.activeContract = null;
+      king.bestBid = { bidderIndex: 1, bidType: 'positive', amount: 4 };
+      king.auctionHistory = [
+        { sequence: 1, seat: 1, action: 'bid', bidType: 'positive', amount: 4 }
+      ];
+    });
+    const text = container.textContent ?? '';
+    expect(text).toContain('Beneficiário');
+    expect(text).toContain('Ana');
+    expect(text).toContain('Festa não vendida');
+    expect(text).not.toContain('Preço acordado');
+    expect(text).not.toContain('Oferta aceite');
+    expect(text).not.toContain('Comprador');
+  });
+
+  it('presents the buyer and the accepted offer after a sale', () => {
+    renderKing(
+      (king) => {
+        king.festaPhase = 'setup';
+        king.waitingForFestaSetup = true;
+        king.festaMode = 'positive';
+        king.festaOwnerIndex = 0;
+        king.benefitOwnerIndex = 1;
+        king.activeContract = {
+          bidType: 'positive',
+          amount: 4,
+          bidderIndex: 1,
+          beneficiaryIndex: 0
+        };
+        king.bestBid = { bidderIndex: 1, bidType: 'positive', amount: 4 };
+      },
+      1
+    );
+    const text = container.textContent ?? '';
+    expect(text).toContain('Beneficiário: Ana');
+    expect(text).toContain('Comprador: Tu');
+    expect(text).toContain('Preço acordado: 100 pts');
+    expect(text).toContain('Oferta aceite: 4 positivas · 100');
+  });
+
   it('selects trump and first player, then starts play from the review step', () => {
     const setups: Array<[string | null, boolean, number]> = [];
     renderKing(

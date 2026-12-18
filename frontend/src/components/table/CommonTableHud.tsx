@@ -19,7 +19,10 @@ import {
 } from '../../models/games/king/kingContracts';
 import { shouldShowKingPenaltyCards } from '../../models/games/king/kingHudPenaltyDisplay';
 import { resolveKingNegativeHudScore } from '../../models/games/king/kingHudScoreDisplay';
-import { formatFestaPlayHudDetail } from '../../models/games/king/kingFestaSetupSummary';
+import {
+  formatFestaPlayHudDetail,
+  resolveEffectiveFestaPresentation
+} from '../../models/games/king/kingFestaSetupSummary';
 import { isKingPtEnginePreset, isKingSyntheticSession } from '../../models/games/king/kingSyntheticMode';
 import { resolvePresetId } from '../../constants/rulesPresets';
 import { KingScoreSheetModal } from '../KingScoreSheetModal';
@@ -271,13 +274,11 @@ export const CommonTableHud: React.FC<CommonTableHudProps> = ({
     const fourByThree = king?.roundBreakdown?.lines?.[0] === '4×3×3';
     const festaDetail = king && king.phase === 'festa_play' && !fourByThree
       ? formatFestaPlayHudDetail({
-          bid: king.activeContract
-            ? {
-                bidderIndex: king.activeContract.bidderIndex,
-                bidType: king.activeContract.bidType,
-                amount: king.activeContract.amount
-              }
-            : king.bestBid,
+          bid: resolveEffectiveFestaPresentation({
+            festaOwnerIndex: king.festaOwnerIndex,
+            bestBid: king.bestBid,
+            activeContract: king.activeContract
+          }).acceptedOffer,
           festaMode: king.festaMode,
           noTrump: king.noTrumpChosen,
           trump: king.chosenTrump ?? gameState.trumpSuit,

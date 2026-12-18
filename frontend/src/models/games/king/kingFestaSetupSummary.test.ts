@@ -2,7 +2,8 @@ import {
   buildFestaSetupSummaryLines,
   buildKingHudFestaPlayLines,
   formatFestaFinalContract,
-  formatFestaPlayHudDetail
+  formatFestaPlayHudDetail,
+  resolveEffectiveFestaPresentation
 } from './kingFestaSetupSummary';
 
 describe('kingFestaSetupSummary', () => {
@@ -190,6 +191,32 @@ describe('king HUD festa_play contract lines', () => {
     expect(lines.primary).toBe('Festa de Player 1');
     expect(lines.detail).toBe('Nulos');
     expect(lines.firstPlayer).toBe('1.º jogador: Player 3');
+  });
+
+  it('ignores a refused auction offer on the live contract line', () => {
+    const presentation = resolveEffectiveFestaPresentation({
+      festaOwnerIndex: 0,
+      bestBid: { bidderIndex: 1, bidType: 'positive', amount: 4 },
+      activeContract: null
+    });
+    expect(presentation.sold).toBe(false);
+    expect(presentation.buyerIndex).toBeNull();
+    expect(presentation.auctionWinnerIndex).toBe(1);
+    const lines = buildKingHudFestaPlayLines({
+      gameIndex: 6,
+      phase: 'festa_play',
+      festaOwnerName: 'Player 1',
+      activeContract: null,
+      bestBid: { bidderIndex: 1, bidType: 'positive', amount: 4 },
+      festaMode: 'positive',
+      noTrumpChosen: false,
+      chosenTrump: 'hearts',
+      firstPlayerIndex: 1,
+      firstPlayerName: 'Player 2'
+    });
+    expect(lines.detail).toBe('Positivas · ♥ Copas');
+    expect(lines.detail).not.toContain('100');
+    expect(lines.detail).not.toContain('4 positivas');
   });
 
   it('omits detail outside festa_play', () => {

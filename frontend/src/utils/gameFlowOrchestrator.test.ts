@@ -125,6 +125,12 @@ describe('gameFlowOrchestrator', () => {
     expect(
       isKingFestaSheetActive(kingStub({ phase: 'koh_reveal', festaPhase: 'auction' }), true)
     ).toBe(false);
+    expect(
+      isKingFestaSheetActive(kingStub({ phase: 'festa_setup', festaPhase: 'modality' }), true)
+    ).toBe(true);
+    expect(
+      isKingFestaSheetActive(kingStub({ phase: 'festa_play', festaPhase: null }), true)
+    ).toBe(false);
   });
 
   it('prioritises overlays over trick-end continue', () => {
